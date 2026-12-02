@@ -1,0 +1,30 @@
+{
+  "pages": [
+    "pages/galaxy/index",
+    "pages/search/index",
+    "pages/offline/index"
+  ],
+  "subPackages": [
+    {
+      "root": "pkg-data",
+      "name": "data",
+      "pages": []
+    }
+  ],
+  "preloadRule": {
+    "pages/galaxy/index": {
+      "network": "all",
+      "packages": ["data"]
+    }
+  },
+  "window": {
+    "navigationBarTitleText": "诗云宇宙",
+    "navigationBarBackgroundColor": "#05060f",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#05060f",
+    "backgroundTextStyle": "light"
+  },
+  "lazyCodeLoading": "requiredComponents",
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

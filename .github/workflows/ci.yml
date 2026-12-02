@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Pinned: the bundled zstd version determines the exact bytes (and sha256) of every data file.
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            pipeline/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix pipeline
+      - run: npm run typecheck
+      - name: Contract tests (no data)
+        run: node --test test/contracts.test.mjs
+      - name: Cache upstream chinese-poetry files
+        uses: actions/cache@v4
+        with:
+          path: pipeline/.cache
+          key: chinese-poetry-${{ hashFiles('pipeline/source.lock.json') }}
+      - name: Build data
+        run: npm run build:data
+      - name: Verify data (also checks manifests/v1.json is up to date)
+        run: npm run verify
+      - name: All tests (services and pages run against the built data)
+        run: npm test

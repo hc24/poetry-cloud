@@ -1,1 +1,122 @@
-# poetry-cloud
+# 诗云宇宙
+
+中国古诗词的三维星图，原生微信小程序。每位诗人是一颗星，作品越多越大越亮；轻点一颗星，看诗人小传和他的全部诗作。
+
+- 数据来自 [chinese-poetry](https://github.com/chinese-poetry/chinese-poetry)：344991 首、13441 位诗人，覆盖先秦、汉魏、唐、五代、宋、元、清。繁简异写的同一诗人已合并（如「陸游」和「陆游」）。
+- **诗人数据内置在小程序里**：星图、名字、字号、小传打开即用，不需要联网。
+- **诗作放在你自己的静态服务器上**，按朝代分包，像地图 App 的离线城市包一样下载到手机，之后完全离线阅读和搜索。服务器只需要 nginx，不需要数据库，也不需要服务端代码。
+- 首次打开可以选择「只看诗人」（不联网）或「诗作都要看」（按需取回，或下载整个朝代）。
+- 搜索：诗人名字和字号（输入「东坡」找到苏轼，繁体也能搜），诗题和词牌；可按朝代、体裁（诗、词、曲、诗经、楚辞）、格律（五绝、七律等）、词牌、选本（唐诗三百首、宋词三百首）筛选，不输入关键词就是分类浏览。
+
+## 快速开始
+
+需要 Node 22（版本见 `.nvmrc`）。
+
+```bash
+npm ci
+npm ci --prefix pipeline
+npm run build:data    # 下载上游数据并构建，约 35 秒
+npm run verify        # 校验构建结果
+npm test              # 契约、服务、页面测试
+```
+
+诗词数据不入库，所以 **clone 之后必须先跑一次 `npm run build:data`**，它会生成 `miniprogram/data/*.js`、`miniprogram/pkg-data/*.js` 和服务器目录 `dist/poetry/v1/`。
+
+### 在微信开发者工具里打开
+
+1. 用开发者工具打开**仓库根目录**（`project.config.json` 已指向 `miniprogram/`），没有 AppID 可以选游客模式。
+2. 不配置服务器也能跑：星图、搜索诗人、小传，以及内置的 865 首名家精选都可用。
+3. 想连诗库：在本机运行 `HOST=0.0.0.0 npm run preview`（会同时提供 `dist/poetry` 静态目录，支持 Range），把 `miniprogram/config.js` 的 `POETRY_BASE_URL` 设为 `http://<电脑局域网 IP>:4317/poetry`，并在开发者工具「详情 → 本地设置」勾选「不校验合法域名」。手机预览时手机和电脑需在同一局域网。
+
+### 浏览器预览
+
+```bash
+npm run preview       # http://127.0.0.1:4317/
+```
+
+预览页直接运行小程序的渲染引擎、解码器和搜索服务（esbuild 打包），用来在电脑上看星图效果、点星读诗、试搜索。它不是产品的一部分。
+
+## 发布
+
+1. **诗作数据 → 你的服务器**：`deploy/sync.sh` 用 rsync 上传 `dist/poetry/`，最后才替换 `manifest.json`；也可以在 GitHub Actions 手动触发 `deploy-data`。nginx 配置、密钥清单和上线复核见 [`deploy/README.md`](deploy/README.md)。
+2. **小程序后台**：域名需 ICP 备案、HTTPS（TLS 1.2+，iOS 不接受自签名证书），加入 **request** 和 **downloadFile** 两类合法域名；然后修改 `config.js` 的 `POETRY_BASE_URL`。
+3. **小程序代码**：用微信开发者工具上传。
+
+数据更新时（例如升级上游 commit），`DATA_VERSION` 加一、发布到新目录 `v2/`、同时发布新版小程序；旧目录不改不删。
+
+## 工作原理
+
+```mermaid
+flowchart LR
+  upstream["chinese-poetry 锁定 commit"] --> pipeline["pipeline: 构建与校验"]
+  pipeline --> mainPkg["主包 data: 星图名单 55KB + 搜索元数据 62KB"]
+  pipeline --> subPkg["数据分包 pkg-data: 小传 + 名家精选"]
+  pipeline --> dist["dist/poetry/v1: 离线包 + 单诗人文件 + manifest"]
+  dist --> server["你的 nginx"]
+  server -->|"downloadFile / Range 分片"| phone["手机本地 USER_DATA_PATH"]
+  phone -->|"fs 按偏移读取一位诗人"| sheet["诗人卡片"]
+```
+
+- **星图**：裸 WebGL，13441 颗星一次绘制（加 6000 粒星尘），CPU 投影拾取，单指旋转、双指缩放平移；帧率不足时自动只画最亮的 4000 颗并关闭闪烁。
+- **主包很小**：主包约 300KB（代码 + 数据）。星的坐标、大小不存储，而是由名字哈希确定性推导；小传等较大的数据放在没有页面的分包里，星图页打开时后台预下载。
+- **离线包**：每位诗人是一个独立的 zstd 帧，包头带按哈希排序的索引；读一位诗人只读他的那一段字节，宋代 36MB 的包也不需要整个读进内存。包末尾带一个搜索目录（catalog），用于离线搜诗题和分类浏览。
+- **下载**：小于 5MB 的包整个下载；大包按 2MB 分片用 Range 续传，可暂停，杀进程后重进能从断点继续；完成后做 SHA-256 校验。
+- **微信打包限制**：上传时只保留白名单后缀的文件，所以内置数据以 base64 字符串的 `.js` 模块入包。
+
+各模块之间的格式与接口定义在 [`docs/contracts.md`](docs/contracts.md)。
+
+## 体积
+
+| 内容 | 大小 |
+|---|---|
+| 小程序主包（代码 + 星图名单 + 搜索元数据） | 约 300KB |
+| 数据分包（全部 11388 条小传 + 名家精选 865 首） | 约 1.2MB |
+| 名家全作（240 位名家的 104414 首） | 13.2MB |
+| 唐 / 宋 / 元 | 7.8MB / 35.8MB / 2.1MB |
+| 先秦、汉魏、五代、清 | 合计约 0.2MB |
+| 单诗人文件（13441 个，中位数几百字节） | 合计 41.9MB |
+
+手机本地上限 200MB，全部朝代下载完约 46MB。
+
+## 目录
+
+```
+miniprogram/
+  app.js app.json app.wxss config.js   入口与配置（POETRY_BASE_URL 等）
+  shared/      两端共用：常量与编码、二进制布局、星图布局、UTF-8、SHA-256
+  types/       接口类型（contracts.d.ts）与运行时声明
+  data/        内置数据读取（index.js、loader.js）；构建产物 stars.js、search-meta.js
+  pkg-data/    数据分包；构建产物 bios.js、famous-selected.js
+  vendor/      fzstd（zstd 解压）
+  engine/      星图渲染引擎（不依赖 wx，可在浏览器运行）
+  services/    offlineStore 离线包与缓存、search 搜索、settings 设置
+  pages/       galaxy 星图、search 搜索、offline 离线诗库与设置
+  components/  poet-sheet 诗人卡片、offline-card 离线包卡片
+pipeline/      数据构建与校验（Node），锁定上游 commit
+deploy/        nginx 配置、上传脚本、上线复核
+preview/       浏览器预览与支持 Range 的静态服务器
+manifests/     已发布版本的 manifest 副本
+test/          契约、服务（端到端下载与搜索）、页面测试
+docs/          接口契约与示例
+```
+
+## 测试
+
+`npm test` 包含三组：
+
+- **契约**：编码、二进制布局、星图布局、manifest Schema，以及「仓库里没有诗词数据」的检查。不需要构建数据。
+- **服务**：在本地起一个支持 Range 的服务器，用 Node 实现的 `wx` 接口跑真实下载——小包整包下载、大包分片、暂停后「重启」续传、服务器不支持 Range 时的退化、校验失败、单诗人缓存、搜索与筛选。
+- **页面**：用一个最小的小程序运行时加载每个页面和组件，检查 WXML 里绑定的事件都有实现，并驱动搜索、诗人卡片、离线诗库的主要流程。
+
+CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑全部测试。
+
+## 已知限制
+
+- 无法在本环境运行微信开发者工具和真机；真机帧率、同层渲染与文件系统行为需要在设备上确认。
+- 格律只按句式判断（几句、每句几字），不校验平仄和押韵；超过 8 句的统一称「长篇」。
+- 诗作搜索只覆盖已下载的离线包和内置名家精选，不做全文检索。
+- 小传来自上游数据，部分为文言原文。
+
+## 数据与许可
+
+诗词与小传来自 chinese-poetry（MIT 许可），详见 [`NOTICE`](NOTICE)。诗词数据本身不存放在本仓库。

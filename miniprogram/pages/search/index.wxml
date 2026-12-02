@@ -1,0 +1,79 @@
+<view class="page">
+  <view class="header">
+    <view class="search-box">
+      <text class="search-icon">⌕</text>
+      <input
+        class="search-input"
+        value="{{query}}"
+        placeholder="{{tab === 'poets' ? '诗人名或字号，如 东坡、易安' : '诗题或词牌，如 静夜思、水调歌头'}}"
+        placeholder-class="placeholder"
+        confirm-type="search"
+        focus="{{true}}"
+        bindinput="onInput"
+        bindconfirm="onConfirm"
+      />
+      <text class="clear" wx:if="{{query}}" bindtap="clearQuery">×</text>
+    </view>
+    <view class="tabs">
+      <view class="tab {{tab === 'poets' ? 'on' : ''}}" data-tab="poets" bindtap="switchTab">诗人</view>
+      <view class="tab {{tab === 'poems' ? 'on' : ''}}" data-tab="poems" bindtap="switchTab">诗作</view>
+    </view>
+
+    <scroll-view class="chips" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+      <view wx:for="{{dynasties}}" wx:key="code" class="chip {{item.on ? 'on' : ''}}" data-k="{{index}}" bindtap="toggleDynasty">
+        <view class="dot" style="background: {{item.color}};"></view>{{item.name}}
+      </view>
+    </scroll-view>
+
+    <block wx:if="{{tab === 'poems'}}">
+      <scroll-view class="chips" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+        <view wx:for="{{genres}}" wx:key="code" class="chip {{genre === item.code ? 'on' : ''}}" data-code="{{item.code}}" bindtap="chooseGenre">{{item.name}}</view>
+        <view wx:for="{{anthologies}}" wx:key="flag" class="chip {{item.on ? 'on' : ''}}" data-k="{{index}}" bindtap="toggleAnthology">{{item.name}}</view>
+      </scroll-view>
+      <scroll-view class="chips" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" wx:if="{{genre === 1}}">
+        <view wx:for="{{forms}}" wx:key="code" class="chip small {{item.on ? 'on' : ''}}" data-k="{{index}}" bindtap="toggleForm">{{item.name}}</view>
+      </scroll-view>
+      <view wx:if="{{genre === 2}}" class="cipai">
+        <input class="cipai-input" value="{{cipaiQuery}}" placeholder="搜词牌（共 1400 余个）" placeholder-class="placeholder" bindinput="onCipaiInput" />
+        <scroll-view class="chips" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+          <view wx:for="{{cipaiList}}" wx:key="id" class="chip small {{cipaiId === item.id ? 'on' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="chooseCipai">
+            {{item.name}}<text class="count">{{item.count}}</text>
+          </view>
+        </scroll-view>
+      </view>
+    </block>
+  </view>
+
+  <scroll-view class="results" scroll-y="{{true}}" bindscrolltolower="loadMore" lower-threshold="300" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view class="missing" wx:if="{{tab === 'poems' && missing.length}}" bindtap="goOffline">
+      <text>只在已下载的诗作里搜索。{{missing.length > 3 ? '多个朝代' : missing}}的诗作还没下载，结果可能不全。</text>
+      <text class="link">去离线诗库 ›</text>
+    </view>
+
+    <view class="summary" wx:if="{{!loading || items.length}}">
+      <text wx:if="{{total}}">{{query ? '找到' : '共'}} {{total}} {{tab === 'poets' ? '位诗人' : '首'}}</text>
+    </view>
+
+    <view wx:for="{{items}}" wx:key="key" class="row" hover-class="row-pressed" data-poet="{{item.poetIndex}}" data-poem="{{item.poemIndex}}" bindtap="openItem">
+      <view class="dot big" style="background: {{item.color}};"></view>
+      <view class="row-main">
+        <view class="row-title">
+          <text>{{item.kind === 'poem' ? '《' + item.title + '》' : item.title}}</text>
+          <text class="alias" wx:if="{{item.alias}}">字号 {{item.alias}}</text>
+        </view>
+        <text class="row-sub">{{item.sub}}</text>
+      </view>
+      <text class="chev">›</text>
+    </view>
+
+    <view class="empty" wx:if="{{!loading && !items.length && !error}}">
+      <text wx:if="{{tab === 'poets'}}">没有找到这位诗人。试试名字的一部分，或者字号。</text>
+      <text wx:else>没有找到。诗作搜索只覆盖已下载的离线包和内置名家精选。</text>
+    </view>
+    <view class="empty" wx:if="{{error}}">{{error}}</view>
+    <view class="loading" wx:if="{{loading}}">
+      <view class="spinner"></view>
+    </view>
+    <view class="safe"></view>
+  </scroll-view>
+</view>

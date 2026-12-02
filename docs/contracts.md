@@ -1,0 +1,309 @@
+# 诗云宇宙 接口契约
+
+本文件是五路并行开发之间的唯一约定。每一路只依赖这里写明的格式和接口，不需要读别人的代码。
+
+契约在代码里的对应物：
+
+| 内容 | 文件 |
+|---|---|
+| 枚举、编码、存储键 | [`miniprogram/shared/constants.js`](../miniprogram/shared/constants.js) |
+| 二进制布局（偏移计算函数） | [`miniprogram/shared/formats.js`](../miniprogram/shared/formats.js) |
+| 全部 TypeScript 类型（数据结构、引擎 API、服务 API、组件事件） | [`miniprogram/types/contracts.d.ts`](../miniprogram/types/contracts.d.ts) |
+| manifest JSON Schema | [`pipeline/schema/manifest.schema.json`](../pipeline/schema/manifest.schema.json) |
+| manifest 示例（被测试校验） | [`docs/examples/manifest.example.json`](examples/manifest.example.json) |
+| 契约自检测试 | [`test/contracts.test.mjs`](../test/contracts.test.mjs) |
+
+文字和代码冲突时以代码为准，并且要把文字改正。
+
+---
+
+## 0. 通用约定
+
+- 整数一律**小端序**；文本一律 **UTF-8**；每个 typed array 段都从 **4 字节对齐**的位置开始。
+- 所有文字（诗人名、诗题、正文、小传）在构建期统一**转成简体**（OpenCC t2s）。客户端不做繁简转换，只对搜索输入做单字繁转简。
+- **dataVersion**：一次完整数据构建的版本号，当前为 `1`（`constants.DATA_VERSION`）。主包里的内置数据、服务器上的 `v{dataVersion}/` 目录、本地缓存目录三者的 dataVersion 必须一致，否则客户端拒绝读取（错误码 `VERSION`）。数据有任何变化都要升版本、发新目录、同时发新版小程序，旧目录不改不删。
+- **formatVersion**：单个文件格式的版本，写在各文件头里（`formats.FORMAT_VERSION`）。读取方遇到不认识的版本直接报 `CORRUPT`。
+- 压缩：zstd，固定压缩级别 19，每个 frame 独立、**带 content size**（解压前即可知道原始大小）。客户端用 fzstd 解压。
+- **内置数据以 JS 模块形式入包**：微信上传代码包时只保留白名单后缀（json、png、wasm 等），`.bin` / `.zst` 会被静默丢弃。所以 pipeline 把每个内置文件写成 `module.exports = "<base64>"` 的 `.js`，客户端 base64 解码后再 zstd 解压。服务器上的 `embedded/*.zst` 是同样的字节，用于预览页和校验。
+- **主包与数据分包**：主包只放启动就要用的 `data/stars.js`、`data/search-meta.js`（合计约 160KB）；小传 `pkg-data/bios.js` 和内置名家精选包 `pkg-data/famous-selected.js`（合计约 1.2MB）放在没有页面的分包 `pkg-data`，用 `require.async` 加载，星图页打开时预下载。读取入口统一是 [`miniprogram/data/index.js`](../miniprogram/data/index.js)：`getStars()`、`getSearchMeta()` 同步，`getBios()`、`getSelectedPack()` 返回 Promise。
+
+## 1. 标识符
+
+| 名称 | 类型 | 稳定性 | 说明 |
+|---|---|---|---|
+| `poetIndex` | 整数 0..N-1 | 仅在同一 dataVersion 内 | `stars.bin` 的行号，所有数组的下标 |
+| `poetId` | 7 位 base36 字符串 | 跨版本稳定 | 不透明 ID，用于 URL 和缓存文件名 |
+| `poetIdHash` | u32 | 跨版本稳定 | 与 `poetId` 一一对应：`formats.poetIdFromHash` / `hashFromPoetId` |
+| `poemIndex` | 整数 0..poemCount-1 | 仅在同一 dataVersion 内 | 该诗人**完整**诗作列表里的位置 |
+
+- `poetIdHash` = FNV-1a 32 位哈希，输入为诗人身份键（归一化后的简体名，同名不同人时由 pipeline 追加消歧后缀）。客户端从不计算哈希，只做转换。
+- 哈希冲突由 pipeline 检测并加后缀重算，客户端可以假设不冲突。
+- 诗人排序（即 poetIndex 的顺序）：作品数降序，再按朝代编码升序，再按名字码点升序。所以**前 K 颗星就是最亮的 K 颗**，引擎降级时可以直接只画前 K 个。
+- 诗作排序（即 poemIndex 的顺序）：按文集固定顺序（全唐诗、宋词、五代诗词、元曲、诗经、楚辞、曹操诗集、纳兰性德），再按源文件名，再按文件内顺序。
+
+## 2. stars.bin（主包内置，`miniprogram/data/stars.js`，服务器 `embedded/stars.bin.zst`）
+
+zstd 解压后的布局。偏移量一律用 `formats.starsLayout(count, overrideCount)` 计算。
+
+文件头 32 字节：
+
+| 偏移 | 类型 | 字段 |
+|---|---|---|
+| 0 | char[4] | magic `SYXT` |
+| 4 | u16 | formatVersion = 1 |
+| 6 | u16 | 保留，0 |
+| 8 | u32 | count（诗人数 N，≤ 65535） |
+| 12 | u32 | dataVersion |
+| 16 | u32 | namesBytes（名字区字节数） |
+| 20 | u32 | overrideCount |
+| 24..31 | | 保留，0 |
+
+之后按顺序排列的列（每列 4 字节对齐）：
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| poemCounts | Uint32 × N | 作品数 |
+| dynasty | Uint8 × N | 朝代编码 |
+| flags | Uint8 × N | `POET_FLAG` 位 |
+| overrides | (Uint32 poetIndex, Uint32 hash) × overrideCount | 哈希冲突时 pipeline 加了后缀的诗人，其 poetIdHash 不等于 `fnv1a32(名字)` |
+| names | UTF-8 | 全部名字用 `\n` 连接 |
+
+**坐标、尺寸、闪烁种子、poetIdHash 都不存储**，由 `parseStars` 用 [`shared/layout.js`](../miniprogram/shared/layout.js) 推导：`poetIdHash = fnv1a32(name)`（被 overrides 覆盖的除外），`layoutStar(hash, dynasty, poemCount, flags)` 给出坐标、尺寸和种子。布局规则：朝代决定半径带（先秦在中心，向外依次为汉魏、唐、五代、宋、元、清），加高斯展宽、4 条螺旋臂、中心鼓包；尺寸 `1.4 + 0.45 * log2(1 + poemCount)`，名家 ×2，夹在 1.2 到 20。这样 stars 只有约 55KB。
+
+## 3. bios.bin（数据分包，`miniprogram/pkg-data/bios.js`，服务器 `embedded/bios.bin.zst`）
+
+zstd 解压后：16 字节文件头（magic `SYBI`、u16 formatVersion、u16 保留、u32 count、u32 dataVersion），然后 `Uint32 offsets[count+1]`，然后 UTF-8 正文区。偏移用 `formats.biosLayout(count)` 计算。
+
+- count 等于 stars 的 count，**行顺序与 stars 相同**。
+- `offsets[i] === offsets[i+1]` 表示没有小传，卡片隐藏简介区。
+
+## 4. search-meta.json（主包内置，`miniprogram/data/search-meta.js`，服务器 `embedded/search-meta.json.zst`）
+
+zstd 压缩的 UTF-8 JSON，结构见 `SearchMeta` 类型：
+
+- `aliases`：别名到 poetIndex 列表。包括从小传里用严格正则抽出的「字」「号」，以及人工别名表（人工优先）；不包含诗人本名。
+- `t2s`：繁转简单字表，码点两两交替（繁、简、繁、简……）。只用于搜索输入归一。
+- `cipai`：词牌名，下标即 `cipaiId`，按全库出现次数降序；`cipaiCounts` 是对应次数。`cipaiId` 0xFFFF（`NO_CIPAI`）表示不是词。
+
+## 5. 离线包、诗人 frame、单诗人文件、catalog
+
+### 5.1 离线包文件（`.bin`，整体不压缩）
+
+用 `fs.open` + `fs.read(position, length)` 随机读取，**不要把整个包读进内存**。
+
+文件头 32 字节：
+
+| 偏移 | 类型 | 字段 |
+|---|---|---|
+| 0 | char[4] | magic `SYPK` |
+| 4 | u16 | formatVersion = 1 |
+| 6 | u16 | `PACK_FLAG` 位：bit0 有 catalog，bit1 complete |
+| 8 | u32 | poetCount |
+| 12 | u32 | dataVersion |
+| 16 | u32 | indexOffset（= 32） |
+| 20 | u32 | catalogOffset（无 catalog 时为 0） |
+| 24 | u32 | catalogBytes |
+| 28 | u32 | poemCount |
+
+索引区：poetCount 项，每项 16 字节，**按 poetIdHash 升序**，可二分查找：
+
+| 偏移 | 类型 | 字段 |
+|---|---|---|
+| 0 | u32 | poetIdHash |
+| 4 | u32 | frameOffset（从文件头算起的绝对偏移） |
+| 8 | u32 | frameBytes |
+| 12 | u32 | rawBytes（解压后字节数） |
+
+然后是各诗人的独立 zstd frame，最后是一个 catalog zstd frame。
+
+读取一位诗人：读文件头和索引区（32 + 16 × poetCount 字节），按 poetIdHash 二分，读出 `[frameOffset, frameOffset + frameBytes)`，解压，`JSON.parse`。
+
+### 5.2 诗人 frame（PoetFrame JSON）
+
+```json
+{
+  "v": 1,
+  "id": "0abc123",
+  "n": "李白",
+  "d": 2,
+  "complete": true,
+  "poems": [
+    { "i": 0, "t": "静夜思", "p": ["床前明月光，疑是地上霜。", "举头望明月，低头思故乡。"], "g": 1, "f": 1, "fl": 5 }
+  ]
+}
+```
+
+字段定义见 `PoetFrame` / `Poem` 类型。要点：
+
+- `complete: true` 时 `poems[k].i === k`。`famous-selected` 包的 frame 是 `complete: false`，只含选本里的诗，但每首的 `i` 仍是完整列表里的 poemIndex。
+- 词：`t` 是自有标题，没有就用词牌名；`r` 是词牌名；`pr` 是词序。
+- 校验：解压后 `JSON.parse` 成功；complete frame 的 `poems.length === stars.poemCounts[poetIndex]`。
+
+### 5.3 单诗人文件
+
+服务器路径 `poets/{dynastySlug}/{poetId}.zst`，用 `formats.singlePoetPath(dynasty, poetId)` 生成。内容就是该诗人在朝代包里的那个 zstd frame，**逐字节相同**，永远是 complete。下载后校验：能解压、`frame.id` 等于请求的 poetId、`poems.length === stars.poemCounts[poetIndex]`。
+
+解码函数都在 [`miniprogram/data/loader.js`](../miniprogram/data/loader.js)：`decodePackHeader`（32 字节）、`decodePackHead`（头 + 索引，返回 `find(poetIdHash)`）、`decodePoetFrame`、`decodeCatalog`。`decodeCatalog` 返回列式结构：`poetIndex`/`poemIndex`/`cipaiId`（Uint16Array）、`genreForm`/`flags`（Uint8Array）、全部诗题拼成的 `text` 和 `textOffsets`（UTF-16 偏移），以及 `refAt(k)`、`titleAt(k)`、`refIndexAtChar(pos)`。整库子串搜索就是在 `text` 上循环 `indexOf`。
+
+### 5.4 catalog（搜索目录）
+
+每个包末尾一个 zstd frame，解压后布局（`formats.catalogLayout(refCount)`）：
+
+- 文件头 16 字节：magic `SYML`、u16 formatVersion、u16 保留、u32 refCount、u32 titlesBytes。
+- refs：refCount 项，每项 12 字节，按 (poetIndex, poemIndex) 升序：
+
+| 偏移 | 类型 | 字段 |
+|---|---|---|
+| 0 | u16 | poetIndex |
+| 2 | u16 | poemIndex |
+| 4 | u16 | cipaiId（`NO_CIPAI` 表示不是词） |
+| 6 | u8 | `(genre << 4) \| form`，用 `formats.packGenreForm` / `unpackGenreForm` |
+| 7 | u8 | `POEM_FLAG` 位 |
+| 8 | u32 | titleOffset（相对诗题区起点） |
+
+- titles：UTF-8，第 k 条诗题是 `[titleOffset_k, titleOffset_{k+1})`，最后一条到 titlesBytes 结束。
+- 诗题内容：词为 `词牌·首句`（首句取到第一个标点为止），其他为诗题。这样搜「水调歌头」和「明月几时有」都能命中。
+- 同一首诗可能同时出现在 `famous-full` 和朝代包的 catalog 里，搜索按 (poetIndex, poemIndex) 去重。
+
+## 6. 分类规则（pipeline 实现，搜索使用）
+
+### 6.1 朝代与体裁
+
+| 文集 | 朝代 | 体裁 |
+|---|---|---|
+| 全唐诗 `poet.tang.*` | 唐 | 诗 |
+| 全唐诗 `poet.song.*` | 宋 | 诗 |
+| 宋词 | 宋 | 词 |
+| 五代诗词（花间集、南唐） | 五代 | 词 |
+| 元曲 | 元 | 曲 |
+| 诗经 | 先秦 | 诗经 |
+| 楚辞 | 先秦 | 楚辞 |
+| 曹操诗集 | 汉魏 | 诗 |
+| 纳兰性德 | 清 | 词 |
+
+一位诗人出现在多个文集时，诗人朝代取他作品最多的那个文集的朝代，相同时取较早的朝代。一位诗人的全部诗作只进他所属朝代的包。
+
+### 6.2 格律（只对体裁「诗」）
+
+1. 把所有段落连起来，按 `，。！？；：、,.!?;:` 切成句，每句只保留汉字（去掉 □ 等符号），丢弃空句。设句数为 n，句长集合为 L。
+2. L 只有一个值 5 或 7（下面记作「五言」或「七言」）：
+   - n = 4：绝句
+   - n = 8：律诗
+   - n 为偶数且 8 < n ≤ 40：长篇
+   - 其他：古诗
+3. L 只有一个值 4：四言。
+4. 句长不一：杂言。没有任何句子：其他。
+
+只看句式，**不校验平仄和押韵**。
+
+### 6.3 其他字段
+
+- 词牌：宋词取 `rhythmic`，五代词取 `rhythmic`，纳兰取标题；按 `·` 或 `・` 切开取前半，转简体后去空白。
+- `POEM_FLAG.TANG300` / `SONG300`：源数据 tags 含「唐诗三百首」/「宋词三百首」。
+- 选本标记：tags 含「唐诗三百首」「宋词三百首」「古诗三百首」「小学古诗」「初中古诗」「高中古诗」之一。
+- 名家（`POET_FLAG.FAMOUS`）：至少有一首诗带选本标记（实测 240 位）。
+- `famous-selected` 包：名家诗人 × 带选本标记的诗（实测 865 首）；`famous-full` 包：名家诗人的全部诗作（实测 104414 首）。
+
+## 7. 服务器目录与 manifest
+
+服务器根地址 `POETRY_BASE_URL`（例如 `https://poetry.example.com/poetry`），数据目录 `${POETRY_BASE_URL}/v${dataVersion}/`，用 `formats.dataBaseUrl()` 拼接。
+
+```
+v1/
+  manifest.json
+  embedded/stars.bin.zst  bios.bin.zst  search-meta.json.zst   与主包内置文件相同
+  packs/famous-selected.bin  famous-full.bin
+  packs/dynasty/{xianqin,hanwei,tang,wudai,song,yuan,qing}.bin
+  poets/{dynastySlug}/{poetId}.zst
+```
+
+- manifest 结构见 `Manifest` 类型和 JSON Schema。所有 `path` 都相对 manifest 所在目录。
+- 版本目录内容**不可变**：nginx 对 `packs/`、`poets/`、`embedded/` 发长期 immutable 缓存，对 `manifest.json` 发 `no-cache`。
+- 上传顺序：先传其他所有文件，**最后传 manifest.json**。
+- 服务器必须支持 `Range` 并返回 206，且对 `.bin` / `.zst` 关闭 gzip。
+- 客户端只请求与主包 dataVersion 相同的目录，没有 `latest.json`。
+
+## 8. 本地存储
+
+文件放在 `${wx.env.USER_DATA_PATH}/syu/v{dataVersion}/` 下，相对路径与服务器一致（`packs/...`、`poets/...`）。下载中的文件加 `.part` 后缀，校验通过后重命名。总配额 200MB。
+
+`wx.setStorage` 键（定义在 `constants.STORAGE_KEYS`）：
+
+| 键 | 值 | 写入方 | 读取方 |
+|---|---|---|---|
+| `syu.settings` | `Settings` | 页面（c 路） | 全部 |
+| `syu.offline.v{n}` | 各包下载状态与已下载字节，结构由 d 路自定 | 离线服务（d 路） | 仅 d 路 |
+| `syu.singles.v{n}` | 单诗人文件 LRU 索引，结构由 d 路自定 | 离线服务（d 路） | 仅 d 路 |
+
+只有 `syu.settings` 是跨路共享的；其他键只能通过 `OfflineStore` 接口访问。
+
+## 9. 渲染引擎 API（`miniprogram/engine/`）
+
+签名见 `Engine`、`EngineHost`、`EngineOptions`、`CreateEngine` 类型。入口：
+
+```js
+const { createEngine } = require('../../engine/index');
+const engine = createEngine(host, { width, height, pixelRatio, stars });
+```
+
+约束：
+
+- 引擎代码**不允许出现 `wx`、`window`、`document`**。宿主通过 `EngineHost` 注入 GL 上下文、`requestAnimationFrame` 和时钟，这样同一份引擎能在浏览器预览页里跑。
+- 坐标都是 **CSS 像素**，相对 canvas 左上角；`pixelRatio` 由宿主封顶到 2。
+- 手势由引擎处理：单指旋转，双指缩放和平移，未移动的短按触发 `tap` 事件。宿主只负责把 touch 事件原样转给 `handleTouch`。
+- 拾取在 CPU 上做（按当前视图投影矩阵投影全部星，取 12 像素内最近的可见星），不使用 `readPixels`。
+- `flyTo` 被用户触摸打断时也要 resolve。
+- `setDynastyHighlight(mask)`：第 i 位为 1 的朝代正常亮度，其他朝代压暗。初始值 0x7f（全亮）。
+- 无操作 5 秒后星系缓慢自转（有选中星时不转）。`cameraChange` 约 10Hz 节流，自转时 `auto: true`：宿主可以直接跟着移动标签，不必先隐藏。
+- 自适应降级：前 2 秒平均帧率低于 45 时自动切到 low（只画前 K 颗星、关闭闪烁），通过 `fps` 事件报告。
+
+## 10. 服务 API（`miniprogram/services/`）
+
+### 10.1 离线服务 `offlineStore.js`
+
+签名见 `OfflineStore` 类型。行为约定：
+
+- `POETRY_BASE_URL` 为空时：`getManifest` 和 `download` 以 `NO_SERVER` 失败；`famous-selected` 作为内置包始终是 `ready`。
+- 包体积小于 `config.SMALL_PACK_MAX_BYTES`（5MB）用 `wx.downloadFile`；否则用 `wx.request` 带 `Range`，每片 `config.RANGE_CHUNK_BYTES`（2MB）追加写入，支持暂停和断点续传。服务器返回 200（不支持 Range）时退化为整包下载。
+- 下载完成后校验 manifest 里的 sha256，失败删除并报 `CHECKSUM`。
+- `getPoetPoems` 查找顺序：已下载的 complete 包 > 单诗人缓存 > 网络拉单诗人文件（仅当 `allowNetwork` 为真）> 内置名家精选（`complete: false`）。都没有时以 `NETWORK` 或 `NO_SERVER` 失败。
+- 单诗人缓存总量超过 `config.SINGLE_CACHE_LIMIT_BYTES`（30MB）时按最久未访问淘汰。离线包不自动删除。
+- 错误统一抛 `{ code: OfflineErrorCode, message }`。
+
+### 10.2 搜索 `search.js`
+
+签名见 `SearchService` 类型。行为约定：
+
+- `normalizeQuery`：去首尾空白，NFC，按 `t2s` 单字转简体。
+- `searchPoets` 同步执行，只用内置数据。排序：完全匹配 > 前缀匹配 > 包含 > 别名匹配，同级按作品数降序。
+- `searchPoems` 只扫描**设备上已有的包**的 catalog（包括内置名家精选）。先按筛选条件过滤 refs，再对诗题做子串匹配；关键词为空时就是按分类浏览。按 (poetIndex, poemIndex) 去重，结果按 poetIndex 升序（即作品多的诗人在前），同一诗人内按 poemIndex。
+- 筛选里包含未下载的朝代时，把这些朝代放进 `missingDynasties`。
+- catalog 第一次使用时读入并解压，之后缓存在内存；搜索页 `onHide` / `onUnload` 调 `releaseCatalogs()`。
+
+## 11. 页面、组件与数据流
+
+```mermaid
+flowchart LR
+  galaxy["pages/galaxy 星图页"] -->|"poetIndex"| sheet["components/poet-sheet"]
+  sheet -->|"getPoetPoems"| store["services/offlineStore"]
+  galaxy -->|"navigateTo with events"| search["pages/search"]
+  search -->|"EventChannel openPoet"| galaxy
+  search -->|"searchPoets / searchPoems"| searchSvc["services/search"]
+  searchSvc -->|"catalog reads"| store
+  galaxy -->|"navigateTo"| offline["pages/offline 离线诗库与设置"]
+  offline -->|"download / pause / remove"| store
+  store -->|"dynastymask event"| galaxy
+  galaxy -->|"setDynastyHighlight / flyTo / setSelected"| engine["engine"]
+```
+
+- **星图页打开诗人**：引擎 `tap` 事件给出 poetIndex，星图页调 `engine.setSelected(i)`，把卡片的 `poetIndex` 属性设为 i，并暂停渲染循环；卡片 `close` 事件后恢复。
+- **从搜索页跳回**：星图页用 `wx.navigateTo({ url: '/pages/search/index', events: { openPoet(payload) {...} } })` 打开搜索页；搜索页选中结果后 `this.getOpenerEventChannel().emit('openPoet', payload)`，然后 `wx.navigateBack()`。payload 为 `OpenPoetPayload`。星图页收到后先 `flyTo`，再打开卡片并设置 `focusPoemIndex`。
+- **卡片属性与事件**：见 `PoetSheetProps`、`PoetSheetEvents` 类型。卡片头部（名字、朝代、作品数、小传）只用内置数据，立刻渲染；诗作列表通过 `offlineStore.getPoetPoems` 加载，`allowNetwork = settings.mode === 'poems'`。卡片需要下载包或切换模式时只发事件，由页面处理。
+- **下载状态体现在星空里**：星图页 `onShow` 时订阅 `offlineStore` 的 `dynastymask` 事件并调用 `engine.setDynastyHighlight`，`onHide` 时退订。
+- **模式**：首次启动弹出选择「只看诗人 / 诗作都要看」，写入 `syu.settings`。`poets` 模式下任何模块都不发网络请求；切到 `poems` 模式时提示下载「名家全作」，用户确认后才下载。
+
+## 12. 修改契约
+
+- 契约文件（本文、`constants.js`、`formats.js`、`contracts.d.ts`、`manifest.schema.json`）的改动必须单独提交，提交信息以 `contract:` 开头，并通知所有受影响的路。
+- 改动数值编码或二进制布局时必须升 `DATA_VERSION` 或对应的 `FORMAT_VERSION`。
+- `npm test` 里的契约测试必须保持通过。

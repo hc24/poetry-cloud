@@ -1,0 +1,22 @@
+诗云宇宙 (poetry-cloud)
+
+Poetry data
+-----------
+All poems, poet names and biographies are built at build time from
+chinese-poetry (https://github.com/chinese-poetry/chinese-poetry),
+pinned to the commit in pipeline/source.lock.json.
+
+  The MIT License (MIT)
+  Copyright (c) 2016 JackeyGao
+
+The data itself is not stored in this repository. Build outputs derived from it
+(the files under miniprogram/data/ and dist/) are distributed under the same
+MIT terms, with this notice.
+
+Traditional-to-simplified conversion uses OpenCC (Apache License 2.0).
+Decompression uses fzstd (MIT).
+
+Visual inspiration
+------------------
+The galaxy look is inspired by shiyun (https://github.com/Cohenjikan/shiyun,
+https://shiyun.cohenjikan.com/). No code from that project is included.

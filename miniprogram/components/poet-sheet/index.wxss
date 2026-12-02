@@ -1,0 +1,233 @@
+.mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(3, 4, 10, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s;
+}
+.mask.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 64vh;
+  background: rgba(14, 15, 32, 0.97);
+  border-top-left-radius: 32rpx;
+  border-top-right-radius: 32rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.08);
+  transform: translateY(105%);
+  transition: transform 0.22s ease-out;
+  display: flex;
+  flex-direction: column;
+}
+.sheet.open {
+  transform: translateY(0);
+}
+.handle-row {
+  height: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.handle {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background: rgba(255, 255, 255, 0.2);
+}
+.body {
+  flex: 1;
+  height: 0;
+  padding: 0 40rpx;
+  box-sizing: border-box;
+}
+.head {
+  padding-top: 8rpx;
+}
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+.name {
+  font-size: 48rpx;
+  letter-spacing: 8rpx;
+  color: #ece8f4;
+}
+.badge {
+  font-size: 20rpx;
+  color: #f3d58a;
+  border: 1rpx solid rgba(243, 213, 138, 0.5);
+  border-radius: 8rpx;
+  padding: 2rpx 10rpx;
+}
+.meta {
+  margin-top: 8rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  font-size: 24rpx;
+  color: #9a96ad;
+}
+.dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 7rpx;
+}
+.bio {
+  margin-top: 24rpx;
+  font-size: 26rpx;
+  line-height: 1.8;
+  color: #cfcade;
+}
+.bio-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.bio.expanded .bio-text {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+.bio-more {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #f3d58a;
+}
+.bio-skeleton {
+  margin-top: 24rpx;
+  height: 120rpx;
+  border-radius: 12rpx;
+  background: rgba(255, 255, 255, 0.04);
+}
+.section-title {
+  margin-top: 36rpx;
+  padding-bottom: 12rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 28rpx;
+  color: #ece8f4;
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.08);
+}
+.section-note {
+  font-size: 22rpx;
+  color: #6d6a80;
+}
+.notice {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: rgba(243, 213, 138, 0.08);
+  font-size: 24rpx;
+  color: #cfcade;
+  line-height: 1.6;
+}
+.link {
+  margin-top: 8rpx;
+  color: #f3d58a;
+}
+.state {
+  padding: 48rpx 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
+  font-size: 26rpx;
+  color: #9a96ad;
+  text-align: center;
+  line-height: 1.6;
+}
+.spinner {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  border: 4rpx solid rgba(255, 255, 255, 0.1);
+  border-top-color: #f3d58a;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.btn {
+  padding: 16rpx 40rpx;
+  border-radius: 40rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  color: #ece8f4;
+  font-size: 26rpx;
+}
+.btn.primary {
+  border-color: rgba(243, 213, 138, 0.6);
+  color: #f3d58a;
+}
+.poem {
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.06);
+}
+.poem-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16rpx;
+}
+.poem-title {
+  font-size: 30rpx;
+  color: #ece8f4;
+  flex: 1;
+}
+.poem.open .poem-title {
+  color: #f3d58a;
+}
+.poem-tag {
+  font-size: 20rpx;
+  color: #6d6a80;
+  white-space: nowrap;
+}
+.poem-first {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  color: #a9a4bb;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.poem-full {
+  margin-top: 16rpx;
+  display: flex;
+  flex-direction: column;
+}
+.poem-pre {
+  font-size: 24rpx;
+  color: #9a96ad;
+  line-height: 1.7;
+  margin-bottom: 12rpx;
+}
+.poem-line {
+  font-size: 32rpx;
+  line-height: 2;
+  color: #ece8f4;
+}
+.more,
+.end {
+  padding: 32rpx 0;
+  text-align: center;
+  font-size: 22rpx;
+  color: #6d6a80;
+}
+.safe {
+  height: calc(24rpx + env(safe-area-inset-bottom));
+}
