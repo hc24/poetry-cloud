@@ -5,6 +5,8 @@ const C = require('../../shared/constants');
 const config = require('../../config');
 const { getOfflineStore } = require('../../services/offlineStore');
 const { getSettings, updateSettings } = require('../../services/settings');
+const { readTopbar } = require('../../shared/topbar');
+const share = require('../../shared/share');
 
 const LABEL_LIMIT = 14;
 const LABEL_CANDIDATES = 300;
@@ -26,15 +28,18 @@ Page({
     focusPoemIndex: -1,
     labels: [],
     labelsVisible: false,
-    statusBarHeight: 20,
+    bar: { statusBarHeight: 20, top: 26, height: 32, left: 16, right: 110, bottom: 58 },
     showOnboarding: false,
     poetCount: 0,
     poemCount: 0,
   },
 
-  onLoad() {
-    const info = windowInfo();
-    this.setData({ statusBarHeight: info.statusBarHeight || 20 });
+  onLoad(options) {
+    this.setData({ bar: readTopbar() });
+    share.enableMenu();
+    // Deep link from a shared card: ?poet=<poetId> (friends: path query, Moments: query).
+    const sharedPoet = options && options.poet;
+    this.pendingPoetId = share.validPoetId(sharedPoet) ? sharedPoet : '';
     const settings = getSettings();
     if (!settings.onboarded) this.setData({ showOnboarding: true });
   },
@@ -103,7 +108,16 @@ Page({
         this.engine.start();
         this.setData({ status: 'ready' });
         this.scheduleLabels();
+        this.openSharedPoet();
       });
+  },
+
+  openSharedPoet() {
+    const id = this.pendingPoetId;
+    this.pendingPoetId = '';
+    if (!id || !this.stars) return;
+    const poetIndex = this.stars.indexOfPoetId(id);
+    if (poetIndex >= 0) this.flyAndOpen({ poetIndex });
   },
 
   fail(message) {
@@ -167,7 +181,7 @@ Page({
     const mask = this.highlightMask();
     const tryPlace = (i, selected) => {
       const p = this.engine.project(i);
-      if (!p.visible || p.y < this.data.statusBarHeight + 60) return;
+      if (!p.visible || p.y < this.data.bar.bottom + 30) return;
       for (const q of placed) if (Math.abs(q.x - p.x) < 64 && Math.abs(q.y - p.y) < 20) return;
       placed.push(p);
       labels.push({ i, name: this.stars.nameAt(i), x: Math.round(p.x), y: Math.round(p.y), selected });
@@ -271,7 +285,18 @@ Page({
 
   noop() {},
 
+  /* ---------- sharing ---------- */
+  sharedPoet() {
+    const i = this.data.poetIndex;
+    if (i < 0 || !this.stars) return null;
+    return { name: this.stars.nameAt(i), poemCount: this.stars.poemCounts[i], poetId: this.stars.poetIdAt(i) };
+  },
+
   onShareAppMessage() {
-    return { title: '诗云宇宙：一万三千位诗人组成的星空', path: '/pages/galaxy/index' };
+    return share.appMessage(this.sharedPoet(), 'app');
+  },
+
+  onShareTimeline() {
+    return share.timeline(this.sharedPoet(), 'app');
   },
 });

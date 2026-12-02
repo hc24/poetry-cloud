@@ -2,6 +2,7 @@
 const C = require('../../shared/constants');
 const { getOfflineStore } = require('../../services/offlineStore');
 const { getSettings, updateSettings } = require('../../services/settings');
+const share = require('../../shared/share');
 
 const DESCRIPTIONS = {
   'famous-selected': '唐诗三百首、宋词三百首等选本中的名篇，已内置',
@@ -37,6 +38,7 @@ Page({
   },
 
   onLoad(query) {
+    share.enableMenu({ timeline: false });
     this.store = getOfflineStore();
     const s = getSettings();
     this.setData({ mode: s.mode, confirmCellular: s.confirmCellular, hasServer: this.store.hasServer(), focus: (query && query.focus) || '' });
@@ -49,6 +51,10 @@ Page({
         this.setData({ loading: false });
         this.refresh();
       });
+  },
+
+  onShareAppMessage() {
+    return share.appMessage(null, 'offline');
   },
 
   onUnload() {

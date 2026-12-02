@@ -2,6 +2,7 @@
 const C = require('../../shared/constants');
 const data = require('../../data/index');
 const { getSearch } = require('../../services/search');
+const share = require('../../shared/share');
 
 const PAGE = 40;
 const FORM_OPTIONS = [C.FORM.WUJUE, C.FORM.QIJUE, C.FORM.WULV, C.FORM.QILV, C.FORM.WU_LONG, C.FORM.QI_LONG, C.FORM.WU_GU, C.FORM.QI_GU, C.FORM.SIYAN, C.FORM.ZAYAN].map(
@@ -20,9 +21,21 @@ const ANTHOLOGY_OPTIONS = [
   { flag: C.POEM_FLAG.SONG300, name: '宋词三百首' },
 ];
 
+const TAB_INDEX = { poets: 0, poems: 1 };
+const TAB_BY_INDEX = ['poets', 'poems'];
+// Must match .tab width in index.wxss (rpx).
+const TAB_WIDTH_RPX = 160;
+
+function emptyList() {
+  return { items: [], total: 0, loading: false, hasMore: false, error: '' };
+}
+
 Page({
   data: {
     tab: 'poets',
+    current: 0,
+    tabStep: 80,
+    pageWidth: 375,
     query: '',
     dynasties: C.DYNASTIES.map((d) => ({ code: d.code, name: d.name, color: d.color, on: false })),
     genres: GENRE_OPTIONS,
@@ -33,19 +46,30 @@ Page({
     cipaiList: [],
     cipaiId: -1,
     cipaiName: '',
-    items: [],
-    total: 0,
-    loading: false,
-    hasMore: false,
-    missing: [],
-    error: '',
+    poets: emptyList(),
+    poems: Object.assign(emptyList(), { missing: [] }),
   },
 
   onLoad() {
     this.stars = data.getStars();
     this.search = getSearch();
-    this.setData({ cipaiList: this.search.listCipai('').slice(0, 16) });
+    this.tokens = { poets: 0, poems: 0 };
+    this.offsets = { poets: 0, poems: 0 };
+    // The tab that is not on screen is searched when it is first shown (poem search is the heavy one).
+    this.dirty = { poets: false, poems: true };
+    const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    const width = win.windowWidth || 375;
+    this.setData({
+      cipaiList: this.search.listCipai('').slice(0, 16),
+      pageWidth: width,
+      tabStep: (TAB_WIDTH_RPX * width) / 750,
+    });
+    share.enableMenu({ timeline: false });
     this.run();
+  },
+
+  onShareAppMessage() {
+    return share.appMessage(null, 'search');
   },
 
   onUnload() {
@@ -72,10 +96,15 @@ Page({
     this.run();
   },
   switchTab(e) {
-    const tab = e.currentTarget.dataset.tab;
-    if (tab === this.data.tab) return;
-    this.setData({ tab });
-    this.run();
+    this.showTab(e.currentTarget.dataset.tab);
+  },
+  onSwiperChange(e) {
+    this.showTab(TAB_BY_INDEX[e.detail.current] || 'poets');
+  },
+  showTab(tab) {
+    if (tab === this.data.tab && this.data.current === TAB_INDEX[tab]) return;
+    this.setData({ tab, current: TAB_INDEX[tab] });
+    if (this.dirty[tab]) this.runTab(tab);
   },
   toggleDynasty(e) {
     const k = Number(e.currentTarget.dataset.k);
@@ -85,17 +114,17 @@ Page({
   chooseGenre(e) {
     const genre = Number(e.currentTarget.dataset.code);
     this.setData({ genre, cipaiId: genre === C.GENRE.CI ? this.data.cipaiId : -1 });
-    this.run();
+    this.runPoems();
   },
   toggleForm(e) {
     const k = Number(e.currentTarget.dataset.k);
     this.setData({ [`forms[${k}].on`]: !this.data.forms[k].on });
-    this.run();
+    this.runPoems();
   },
   toggleAnthology(e) {
     const k = Number(e.currentTarget.dataset.k);
     this.setData({ [`anthologies[${k}].on`]: !this.data.anthologies[k].on });
-    this.run();
+    this.runPoems();
   },
   onCipaiInput(e) {
     const q = e.detail.value;
@@ -105,7 +134,7 @@ Page({
     const id = Number(e.currentTarget.dataset.id);
     const same = id === this.data.cipaiId;
     this.setData({ cipaiId: same ? -1 : id, cipaiName: same ? '' : e.currentTarget.dataset.name });
-    this.run();
+    this.runPoems();
   },
 
   /* ---------- search ---------- */
@@ -122,43 +151,61 @@ Page({
     };
   },
 
+  /** Search the visible tab now; the other one is refreshed when it is shown. */
   run() {
-    const token = (this.token = (this.token || 0) + 1);
-    this.offset = 0;
-    this.setData({ loading: true, error: '', items: [], total: 0, hasMore: false, missing: [] });
-    this.fetchPage(token, true);
+    const other = this.data.tab === 'poets' ? 'poems' : 'poets';
+    this.dirty[other] = true;
+    this.runTab(this.data.tab);
   },
 
-  loadMore() {
-    if (!this.data.hasMore || this.data.loading) return;
-    this.setData({ loading: true });
-    this.fetchPage(this.token, false);
+  /** Filters that only the poems tab uses. */
+  runPoems() {
+    if (this.data.tab === 'poems') this.runTab('poems');
+    else this.dirty.poems = true;
   },
 
-  fetchPage(token, reset) {
+  runTab(tab) {
+    this.dirty[tab] = false;
+    const token = (this.tokens[tab] += 1);
+    this.offsets[tab] = 0;
+    const patch = { [`${tab}.loading`]: true, [`${tab}.error`]: '', [`${tab}.items`]: [], [`${tab}.total`]: 0, [`${tab}.hasMore`]: false };
+    if (tab === 'poems') patch['poems.missing'] = [];
+    this.setData(patch);
+    this.fetchPage(tab, token, true);
+  },
+
+  loadMore(e) {
+    const tab = (e && e.currentTarget.dataset.tab) || this.data.tab;
+    const list = this.data[tab];
+    if (!list.hasMore || list.loading) return;
+    this.setData({ [`${tab}.loading`]: true });
+    this.fetchPage(tab, this.tokens[tab], false);
+  },
+
+  fetchPage(tab, token, reset) {
     const f = this.filters();
-    if (this.data.tab === 'poets') {
-      const res = this.search.searchPoets(this.data.query, { dynasties: f.dynasties, offset: this.offset, limit: PAGE });
-      this.applyPage(token, reset, res.total, res.items.map((it) => this.poetItem(it)), []);
+    if (tab === 'poets') {
+      const res = this.search.searchPoets(this.data.query, { dynasties: f.dynasties, offset: this.offsets.poets, limit: PAGE });
+      this.applyPage(tab, token, reset, res.total, res.items.map((it) => this.poetItem(it)), []);
       return;
     }
     this.search
-      .searchPoems(this.data.query, f, { offset: this.offset, limit: PAGE })
-      .then((res) => this.applyPage(token, reset, res.total, res.items.map((r) => this.poemItem(r)), res.missingDynasties))
-      .catch((err) => token === this.token && this.setData({ loading: false, error: err.message || '搜索出错' }));
+      .searchPoems(this.data.query, f, { offset: this.offsets.poems, limit: PAGE })
+      .then((res) => this.applyPage(tab, token, reset, res.total, res.items.map((r) => this.poemItem(r)), res.missingDynasties))
+      .catch((err) => token === this.tokens[tab] && this.setData({ [`${tab}.loading`]: false, [`${tab}.error`]: err.message || '搜索出错' }));
   },
 
-  applyPage(token, reset, total, items, missing) {
-    if (token !== this.token) return;
-    const start = reset ? 0 : this.data.items.length;
-    const patch = { loading: false, total, hasMore: start + items.length < total };
+  applyPage(tab, token, reset, total, items, missing) {
+    if (token !== this.tokens[tab]) return;
+    const start = reset ? 0 : this.data[tab].items.length;
+    const patch = { [`${tab}.loading`]: false, [`${tab}.total`]: total, [`${tab}.hasMore`]: start + items.length < total };
     if (reset) {
-      patch.items = items;
-      patch.missing = missing.map((d) => C.DYNASTIES[d].name);
+      patch[`${tab}.items`] = items;
+      if (tab === 'poems') patch['poems.missing'] = missing.map((d) => C.DYNASTIES[d].name);
     } else {
-      items.forEach((it, k) => (patch[`items[${start + k}]`] = it));
+      items.forEach((it, k) => (patch[`${tab}.items[${start + k}]`] = it));
     }
-    this.offset = start + items.length;
+    this.offsets[tab] = start + items.length;
     this.setData(patch);
   },
 

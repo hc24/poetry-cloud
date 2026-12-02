@@ -83,10 +83,11 @@ flowchart LR
 ```
 miniprogram/
   app.js app.json app.wxss config.js   入口与配置（POETRY_BASE_URL 等）
-  shared/      两端共用：常量与编码、二进制布局、星图布局、UTF-8、SHA-256
+  shared/      两端共用：常量与编码、二进制布局、星图布局、UTF-8、SHA-256；小程序侧的 topbar（胶囊定位）、share（分享卡片）
   types/       接口类型（contracts.d.ts）与运行时声明
   data/        内置数据读取（index.js、loader.js）；构建产物 stars.js、search-meta.js
   pkg-data/    数据分包；构建产物 bios.js、famous-selected.js
+  assets/      图标和分享封面
   vendor/      fzstd（zstd 解压）
   engine/      星图渲染引擎（不依赖 wx，可在浏览器运行）
   services/    offlineStore 离线包与缓存、search 搜索、settings 设置
@@ -107,12 +108,13 @@ docs/          接口契约与示例
 - **契约**：编码、二进制布局、星图布局、manifest Schema，以及「仓库里没有诗词数据」的检查。不需要构建数据。
 - **服务**：在本地起一个支持 Range 的服务器，用 Node 实现的 `wx` 接口跑真实下载——小包整包下载、大包分片、暂停后「重启」续传、服务器不支持 Range 时的退化、校验失败、单诗人缓存、搜索与筛选。
 - **页面**：用一个最小的小程序运行时加载每个页面和组件，检查 WXML 里绑定的事件都有实现，并驱动搜索、诗人卡片、离线诗库的主要流程。
+- **交互与配置**：在 Node 里执行两个 WXS 模块（卡片拖拽、搜索标签指示条）、胶囊布局和分享卡片；`test/app-config.test.mjs` 检查 app.json 的页面、分包、preloadRule 和包体积。
 
 CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑全部测试。
 
 ## 已知限制
 
-- 无法在本环境运行微信开发者工具和真机；真机帧率、同层渲染与文件系统行为需要在设备上确认。
+- 无法在本环境运行微信开发者工具和真机；真机帧率、同层渲染与文件系统行为需要在设备上确认，WXS 手势（卡片拖拽、搜索标签跟手）、分享卡片和胶囊对齐也只在 Node 里做了逻辑测试。
 - 格律只按句式判断（几句、每句几字），不校验平仄和押韵；超过 8 句的统一称「长篇」。
 - 诗作搜索只覆盖已下载的离线包和内置名家精选，不做全文检索。
 - 小传来自上游数据，部分为文言原文。

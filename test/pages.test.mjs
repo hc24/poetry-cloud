@@ -100,30 +100,65 @@ test('galaxy page: onboarding, WebGL failure state, mode choice', { skip }, asyn
   assert.equal(typeof nav.events.openPoet, 'function');
 });
 
+test('galaxy page: share cards and deep link', { skip }, () => {
+  const page = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  const li = indexOf('李白');
+  const id = stars.poetIdAt(li);
+  page.onLoad({ poet: id });
+  assert.equal(page.pendingPoetId, id);
+  page.onReady();
+  const app = page.onShareAppMessage();
+  assert.equal(app.path, '/pages/galaxy/index');
+  assert.equal(app.title, '三千年诗人星空，找找你最爱的那颗星');
+  assert.equal(page.onShareTimeline().title, '每一位诗人都是一颗星，点亮你的诗云宇宙');
+
+  page.setData({ poetIndex: li });
+  const poet = page.onShareAppMessage();
+  assert.equal(poet.title, `李白在诗云里有 ${stars.poemCounts[li]} 首诗，来看看TA的星`);
+  assert.equal(poet.path, `/pages/galaxy/index?poet=${id}`);
+  assert.equal(page.onShareTimeline().query, `poet=${id}`);
+  assert.equal(stars.indexOfPoetId(id), li, 'shared id resolves back to the poet');
+
+  const ignored = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  ignored.onLoad({ poet: '../evil' });
+  assert.equal(ignored.pendingPoetId, '');
+});
+
 test('search page: poets, aliases, poems, filters, EventChannel result', { skip }, async () => {
   const emitted = [];
   const page = rt.loadPage(join(MP, 'pages/search/index.js'), { getOpenerEventChannel: () => ({ emit: (n, p) => emitted.push([n, p]) }) });
   page.onLoad({});
-  assert.ok(page.data.items.length > 0, 'browse lists poets');
-  assert.equal(page.data.items[0].title, stars.nameAt(0));
+  assert.ok(page.data.poets.items.length > 0, 'browse lists poets');
+  assert.equal(page.data.poets.items[0].title, stars.nameAt(0));
+  assert.equal(page.data.poems.items.length, 0, 'poems tab is searched lazily');
 
   page.setData({ query: '东坡' });
   page.run();
-  assert.ok(page.data.items.some((it) => it.title === '苏轼' && it.alias), '东坡 finds 苏轼 by alias');
+  assert.ok(page.data.poets.items.some((it) => it.title === '苏轼' && it.alias), '东坡 finds 苏轼 by alias');
 
-  page.switchTab({ currentTarget: { dataset: { tab: 'poems' } } });
   page.setData({ query: '静夜思' });
-  page.run();
-  assert.ok(await until(() => !page.data.loading));
-  const hit = page.data.items.find((it) => it.sub.startsWith('李白'));
+  page.switchTab({ currentTarget: { dataset: { tab: 'poems' } } });
+  assert.equal(page.data.current, 1, 'tab tap moves the swiper');
+  assert.ok(await until(() => !page.data.poems.loading));
+  const hit = page.data.poems.items.find((it) => it.sub.startsWith('李白'));
   assert.ok(hit, '静夜思 found in built-in selected pack');
-  assert.ok(page.data.missing.length > 0, 'missing dynasties reported');
+  assert.ok(page.data.poems.missing.length > 0, 'missing dynasties reported');
 
   page.chooseGenre({ currentTarget: { dataset: { code: 1 } } });
   page.toggleForm({ currentTarget: { dataset: { k: 1 } } });
-  assert.ok(await until(() => !page.data.loading));
-  assert.ok(page.data.items.every((it) => it.sub.endsWith('七言绝句')));
+  assert.ok(await until(() => !page.data.poems.loading));
+  assert.ok(page.data.poems.items.every((it) => it.sub.endsWith('七言绝句')));
 
+  // Swiping back: the poets list is refreshed for the changed query only when its tab is shown again.
+  page.setData({ query: '李白' });
+  page.run();
+  assert.ok(page.dirty.poets, 'hidden tab is marked stale');
+  page.onSwiperChange({ detail: { current: 0 } });
+  assert.equal(page.data.tab, 'poets');
+  assert.ok(page.data.poets.items.some((it) => it.title === '李白'));
+  assert.equal(page.dirty.poets, false);
+
+  page.onSwiperChange({ detail: { current: 1 } });
   page.openItem({ currentTarget: { dataset: { poet: hit.poetIndex, poem: hit.poemIndex } } });
   assert.deepEqual(emitted[0], ['openPoet', { poetIndex: hit.poetIndex, poemIndex: hit.poemIndex, from: 'search' }]);
   assert.ok(wxCalls.some(([n]) => n === 'navigateBack'));
@@ -162,6 +197,14 @@ test('poet sheet: bio, poems, focus, paging, poets-only mode', { skip }, async (
   assert.equal(sheet.events.pop().name, 'requestpack');
 
   sheet.close();
+  assert.ok(await until(() => sheet.events.some((e) => e.name === 'close'), 1000));
+
+  // Dragging the grabber past the threshold ends in onDragClosed (called from WXS).
+  sheet.events.length = 0;
+  sheet.setProp('poetIndex', li);
+  assert.equal(sheet.data.open, true);
+  sheet.onDragClosed();
+  assert.equal(sheet.data.open, false);
   assert.ok(await until(() => sheet.events.some((e) => e.name === 'close'), 1000));
 });
 

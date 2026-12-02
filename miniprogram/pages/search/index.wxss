@@ -41,19 +41,33 @@
   padding: 0 8rpx;
 }
 .tabs {
+  padding: 20rpx 40rpx 0;
+}
+.tab-wrap {
+  position: relative;
   display: flex;
-  gap: 48rpx;
-  padding: 20rpx 40rpx 8rpx;
+  width: 320rpx;
+  padding-bottom: 12rpx;
 }
 .tab {
-  font-size: 28rpx;
+  width: 160rpx;
+  text-align: center;
+  font-size: 30rpx;
+  line-height: 56rpx;
   color: #9a96ad;
-  padding-bottom: 8rpx;
-  border-bottom: 4rpx solid transparent;
 }
 .tab.on {
   color: #ece8f4;
-  border-bottom-color: #f3d58a;
+}
+.indicator {
+  position: absolute;
+  left: 52rpx;
+  bottom: 0;
+  width: 56rpx;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background: #f3d58a;
+  will-change: transform;
 }
 .chips {
   white-space: nowrap;
@@ -106,9 +120,12 @@
   font-size: 24rpx;
   color: #ece8f4;
 }
-.results {
+.pager {
   flex: 1;
   height: 0;
+}
+.results {
+  height: 100%;
 }
 .missing {
   margin: 20rpx 32rpx 0;

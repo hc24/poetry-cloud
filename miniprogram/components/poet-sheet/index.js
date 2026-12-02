@@ -158,6 +158,10 @@ Component({
       setTimeout(() => this.triggerEvent('close', {}), 220);
     },
 
+    onDragClosed() {
+      this.close();
+    },
+
     noop() {},
   },
 });

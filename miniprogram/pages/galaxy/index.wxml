@@ -21,17 +21,18 @@
     >{{item.name}}</view>
   </view>
 
-  <view class="topbar" style="padding-top: {{statusBarHeight + 6}}px;">
+  <view class="topbar" style="top: {{bar.top}}px; left: {{bar.left}}px; right: {{bar.right}}px; height: {{bar.height}}px;">
     <view class="brand">
-      <text class="title">诗云宇宙</text>
+      <text class="title" style="line-height: {{bar.height}}px;">诗云宇宙</text>
       <text class="subtitle" wx:if="{{status === 'ready'}}">{{poetCount}} 位诗人 · {{poemCount}} 首</text>
     </view>
-    <view class="actions">
-      <view class="icon-btn" hover-class="pressed" bindtap="goSearch" aria-role="button" aria-label="搜索">
-        <text class="icon">⌕</text>
+    <view class="actions" style="height: {{bar.height}}px;">
+      <view class="icon-btn" style="width: {{bar.height}}px; height: {{bar.height}}px;" hover-class="pressed" bindtap="goSearch" aria-role="button" aria-label="搜索">
+        <image class="icon" src="/assets/icon-search.png" mode="aspectFit" />
       </view>
-      <view class="icon-btn" hover-class="pressed" bindtap="goOffline" aria-role="button" aria-label="离线诗库">
-        <text class="icon">⇣</text>
+      <view class="pill-btn" style="height: {{bar.height}}px;" hover-class="pressed" bindtap="goOffline" aria-role="button" aria-label="离线诗库">
+        <image class="icon" src="/assets/icon-download.png" mode="aspectFit" />
+        <text class="pill-text">离线</text>
       </view>
     </view>
   </view>

@@ -301,6 +301,10 @@ flowchart LR
 - **卡片属性与事件**：见 `PoetSheetProps`、`PoetSheetEvents` 类型。卡片头部（名字、朝代、作品数、小传）只用内置数据，立刻渲染；诗作列表通过 `offlineStore.getPoetPoems` 加载，`allowNetwork = settings.mode === 'poems'`。卡片需要下载包或切换模式时只发事件，由页面处理。
 - **下载状态体现在星空里**：星图页 `onShow` 时订阅 `offlineStore` 的 `dynastymask` 事件并调用 `engine.setDynastyHighlight`，`onHide` 时退订。
 - **模式**：首次启动弹出选择「只看诗人 / 诗作都要看」，写入 `syu.settings`。`poets` 模式下任何模块都不发网络请求；切到 `poems` 模式时提示下载「名家全作」，用户确认后才下载。
+- **顶栏与胶囊**：星图页自定义顶栏，用 `wx.getMenuButtonBoundingClientRect()` 定位（`shared/topbar.js`）：控件与胶囊垂直对齐，右端停在胶囊左侧 10px；取不到胶囊时按状态栏高度估算。搜索页、离线页使用原生导航栏，不会和胶囊重叠。
+- **诗人卡片拖拽**：抓手（`handle-row`）由 `components/poet-sheet/drag.wxs` 驱动，跟手位移在渲染线程完成，不走 `setData`。下拽超过 96px（或卡片高度的 30%）或速度 ≥ 0.55px/ms 时收起并回调 `onDragClosed`，否则弹回。`open` 变化时 WXS 会清掉内联样式，交还给样式表。
+- **搜索页滑动切换**：`swiper` 两页（诗人 / 诗作），各自一份结果和分页状态（`poets`、`poems`）；`pages/search/tabs.wxs` 根据 `bindtransition` 的偏移量移动下划线并渐变标签颜色，点击标签通过 `current` 触发同样的动画。不在屏幕上的那一页在被显示时才重新搜索（`dirty`）。
+- **分享**：`shared/share.js` 生成分享卡片。星图页同时支持发给朋友（`onShareAppMessage`）和朋友圈（`onShareTimeline`）；搜索页、离线页只支持发给朋友，落地页都是星图页。卡片打开了诗人卡片时，分享内容带 `?poet=<poetId>`（朋友圈用 `query: 'poet=<poetId>'`），星图页 `onLoad(options.poet)` 用 `stars.indexOfPoetId` 找到诗人，引擎就绪后飞过去并打开卡片；`poetId` 跨数据版本稳定，非法 id 直接忽略。封面是主包里的 `assets/share-cover.jpg`（5:4）。
 
 ## 12. 修改契约
 

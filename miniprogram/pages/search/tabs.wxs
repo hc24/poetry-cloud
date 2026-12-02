@@ -1,0 +1,77 @@
+// Tab indicator that follows the swiper while it is dragged or animating. WXS runs on the
+// render thread so the indicator moves every frame without setData. ES5 only.
+//
+// Two tabs, so progress is 0 (first tab) .. 1 (second tab). swiper's transition event reports a
+// horizontal offset whose origin differs between base library versions (relative to the page the
+// gesture started on, or absolute from the first page), so the origin is detected from the first
+// event of each gesture instead of being assumed.
+
+var FROM = [154, 150, 173];
+var TO = [236, 232, 244];
+var state = { base: 0, first: true, relative: true };
+
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function progressFor(dx, width, base) {
+  var a = clamp01(Math.abs(dx) / width);
+  if (base === 0) return a;
+  if (state.first) {
+    state.relative = a < 0.5;
+    state.first = false;
+  }
+  return state.relative ? 1 - a : a;
+}
+
+function color(t) {
+  var c = [];
+  for (var i = 0; i < 3; i++) c.push(Math.round(FROM[i] + (TO[i] - FROM[i]) * t));
+  return 'rgb(' + c.join(',') + ')';
+}
+
+function paint(ownerInstance, p, step, animated) {
+  var bar = ownerInstance.selectComponent('.indicator');
+  if (bar) {
+    bar.setStyle({
+      transition: animated ? 'transform 0.26s cubic-bezier(0.22, 0.8, 0.3, 1)' : 'none',
+      transform: 'translateX(' + p * step + 'px)',
+    });
+  }
+  var tabs = ownerInstance.selectAllComponents('.tab');
+  if (tabs && tabs.length >= 2) {
+    tabs[0].setStyle({ color: color(1 - p) });
+    tabs[1].setStyle({ color: color(p) });
+  }
+}
+
+function onTransition(event, ownerInstance) {
+  var data = event.instance.getDataset();
+  var width = data.width || 375;
+  var step = data.step || 80;
+  var p = progressFor(event.detail.dx, width, state.base);
+  paint(ownerInstance, p, step, false);
+  return false;
+}
+
+function onAnimationFinish(event, ownerInstance) {
+  state.base = event.detail.current;
+  state.first = true;
+  var step = event.instance.getDataset().step || 80;
+  paint(ownerInstance, state.base, step, false);
+  return false;
+}
+
+// `current` changed in data (tab tapped, or a swipe settled): make sure the indicator ends on it.
+function onCurrentChange(newValue, oldValue, ownerInstance, instance) {
+  var step = instance.getDataset().step || 80;
+  paint(ownerInstance, newValue, step, true);
+}
+
+module.exports = {
+  onTransition: onTransition,
+  onAnimationFinish: onAnimationFinish,
+  onCurrentChange: onCurrentChange,
+  progressFor: progressFor,
+  state: state,
+};

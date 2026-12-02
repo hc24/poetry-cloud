@@ -1,12 +1,26 @@
+<wxs module="drag" src="./drag.wxs" />
 <view class="mask {{open ? 'open' : ''}}" catchtap="close" catchtouchmove="noop"></view>
-<view class="sheet {{open ? 'open' : ''}}" catchtouchmove="noop">
-  <view class="handle-row" catchtap="close"><view class="handle"></view></view>
+<view
+  class="sheet {{open ? 'open' : ''}}"
+  catchtouchmove="noop"
+  change:open="{{drag.onOpenChange}}"
+  open="{{open}}"
+>
+  <view
+    class="handle-row"
+    bindtouchstart="{{drag.touchStart}}"
+    catchtouchmove="{{drag.touchMove}}"
+    bindtouchend="{{drag.touchEnd}}"
+    bindtouchcancel="{{drag.touchEnd}}"
+    catchtap="close"
+  ><view class="handle"></view></view>
 
   <scroll-view class="body" scroll-y="{{true}}" scroll-into-view="{{scrollInto}}" bindscrolltolower="loadMore" lower-threshold="200" enhanced="{{true}}" show-scrollbar="{{false}}">
     <view id="sheet-top" class="head">
       <view class="name-row">
         <text class="name">{{name}}</text>
         <text class="badge" wx:if="{{famous}}">名家</text>
+        <button class="share-btn" open-type="share" hover-class="share-btn-pressed">分享</button>
       </view>
       <view class="meta">
         <view class="dot" style="background: {{dynastyColor}};"></view>

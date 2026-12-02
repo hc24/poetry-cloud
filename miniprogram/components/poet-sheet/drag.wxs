@@ -1,0 +1,114 @@
+// Touch-follow drag for the poet sheet grabber. Runs on the render thread (WXS), so the sheet
+// follows the finger without a setData round trip per frame. ES5 only.
+
+var CLOSE_DISTANCE = 96; // px dragged down to close
+var CLOSE_FRACTION = 0.3; // or this share of the sheet height
+var CLOSE_VELOCITY = 0.55; // px/ms, a flick
+var UP_RESISTANCE = 0.12; // dragging above the open position barely moves
+var state = { startY: 0, startT: 0, lastY: 0, lastT: 0, dy: 0, v: 0, active: false, height: 0 };
+
+function sheetOf(ownerInstance) {
+  return ownerInstance.selectComponent('.sheet');
+}
+
+function maskOf(ownerInstance) {
+  return ownerInstance.selectComponent('.mask');
+}
+
+function point(event) {
+  var t = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0]);
+  return t ? t.clientY : 0;
+}
+
+function stamp(event) {
+  return event.timeStamp || 0;
+}
+
+function dampen(dy) {
+  return dy < 0 ? dy * UP_RESISTANCE : dy;
+}
+
+function maskOpacity(dy, height) {
+  if (height <= 0) return 1;
+  var p = dy / height;
+  if (p < 0) p = 0;
+  if (p > 1) p = 1;
+  return 1 - p;
+}
+
+function touchStart(event, ownerInstance) {
+  var sheet = sheetOf(ownerInstance);
+  if (!sheet) return false;
+  var rect = sheet.getBoundingClientRect ? sheet.getBoundingClientRect() : null;
+  state.height = rect && rect.height ? rect.height : 0;
+  state.startY = state.lastY = point(event);
+  state.startT = state.lastT = stamp(event);
+  state.dy = 0;
+  state.v = 0;
+  state.active = true;
+  sheet.setStyle({ transition: 'none' });
+  var mask = maskOf(ownerInstance);
+  if (mask) mask.setStyle({ transition: 'none' });
+  return false;
+}
+
+function touchMove(event, ownerInstance) {
+  if (!state.active) return false;
+  var y = point(event);
+  var t = stamp(event);
+  var dt = t - state.lastT;
+  if (dt > 0) {
+    // Smooth the instantaneous velocity so one noisy sample does not decide the gesture.
+    var inst = (y - state.lastY) / dt;
+    state.v = state.v * 0.4 + inst * 0.6;
+  }
+  state.lastY = y;
+  state.lastT = t;
+  state.dy = dampen(y - state.startY);
+  var sheet = sheetOf(ownerInstance);
+  if (sheet) sheet.setStyle({ transform: 'translateY(' + state.dy + 'px)' });
+  var mask = maskOf(ownerInstance);
+  if (mask) mask.setStyle({ opacity: maskOpacity(state.dy, state.height) });
+  return false;
+}
+
+function shouldClose(dy, v, height) {
+  var limit = Math.min(CLOSE_DISTANCE, height > 0 ? height * CLOSE_FRACTION : CLOSE_DISTANCE);
+  if (dy >= limit) return true;
+  return dy > 8 && v >= CLOSE_VELOCITY;
+}
+
+function touchEnd(event, ownerInstance) {
+  if (!state.active) return false;
+  state.active = false;
+  var sheet = sheetOf(ownerInstance);
+  var mask = maskOf(ownerInstance);
+  if (!sheet) return false;
+  if (shouldClose(state.dy, state.v, state.height)) {
+    sheet.setStyle({ transition: 'transform 0.2s ease-out', transform: 'translateY(105%)' });
+    if (mask) mask.setStyle({ transition: 'opacity 0.2s', opacity: 0 });
+    ownerInstance.callMethod('onDragClosed', {});
+  } else {
+    sheet.setStyle({ transition: 'transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15)', transform: 'translateY(0px)' });
+    if (mask) mask.setStyle({ transition: 'opacity 0.28s', opacity: 1 });
+  }
+  return false;
+}
+
+// Runs whenever `open` changes: hand control back to the stylesheet (.sheet / .sheet.open).
+function onOpenChange(newValue, oldValue, ownerInstance) {
+  var sheet = sheetOf(ownerInstance);
+  var mask = maskOf(ownerInstance);
+  state.active = false;
+  if (sheet) sheet.setStyle({ transform: '', transition: '' });
+  if (mask) mask.setStyle({ opacity: '', transition: '' });
+}
+
+module.exports = {
+  touchStart: touchStart,
+  touchMove: touchMove,
+  touchEnd: touchEnd,
+  onOpenChange: onOpenChange,
+  shouldClose: shouldClose,
+  CLOSE_DISTANCE: CLOSE_DISTANCE,
+};

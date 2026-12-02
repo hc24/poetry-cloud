@@ -45,48 +45,62 @@
 
 .topbar {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding-left: 32rpx;
-  padding-right: 200rpx;
   pointer-events: none;
 }
 .brand {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .title {
   font-size: 40rpx;
   letter-spacing: 12rpx;
   color: #ece8f4;
+  white-space: nowrap;
 }
 .subtitle {
-  margin-top: 6rpx;
   font-size: 22rpx;
   color: #9a96ad;
+  white-space: nowrap;
 }
 .actions {
   display: flex;
+  align-items: center;
   gap: 16rpx;
+  flex-shrink: 0;
   pointer-events: auto;
 }
 .icon-btn {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: 36rpx;
+  border-radius: 50%;
   background: rgba(14, 15, 32, 0.8);
-  border: 1rpx solid rgba(255, 255, 255, 0.1);
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
 }
+.pill-btn {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 0 24rpx 0 18rpx;
+  box-sizing: border-box;
+  border-radius: 999rpx;
+  background: rgba(243, 213, 138, 0.16);
+  border: 1rpx solid rgba(243, 213, 138, 0.55);
+}
+.pill-text {
+  font-size: 24rpx;
+  color: #f3d58a;
+  letter-spacing: 2rpx;
+  white-space: nowrap;
+}
 .icon {
-  font-size: 36rpx;
-  color: #ece8f4;
+  width: 36rpx;
+  height: 36rpx;
 }
 .pressed {
   opacity: 0.6;
