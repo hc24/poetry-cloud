@@ -3,7 +3,7 @@
   "dataVersion": 1,
   "generatedAt": "2026-12-02T10:00:00Z",
   "source": { "repo": "chinese-poetry/chinese-poetry", "commit": "b8594f81a89752241442f2ce267d6f66f96704ee" },
-  "totals": { "poets": 13440, "poems": 344991 },
+  "totals": { "poets": 13441, "poems": 344991 },
   "embedded": {
     "stars": { "path": "embedded/stars.bin.zst", "bytes": 94707, "sha256": "0000000000000000000000000000000000000000000000000000000000000001" },
     "bios": { "path": "embedded/bios.bin.zst", "bytes": 716000, "sha256": "0000000000000000000000000000000000000000000000000000000000000002" },
@@ -11,10 +11,10 @@
     "famousSelected": { "path": "packs/famous-selected.bin", "bytes": 230000, "sha256": "0000000000000000000000000000000000000000000000000000000000000004" }
   },
   "packs": [
-    { "id": "famous-selected", "kind": "selected", "name": "名家精选", "path": "packs/famous-selected.bin", "bytes": 230000, "sha256": "0000000000000000000000000000000000000000000000000000000000000004", "poets": 167, "poems": 1383, "complete": false, "hasCatalog": true },
+    { "id": "famous-selected", "kind": "selected", "name": "名家精选", "path": "packs/famous-selected.bin", "bytes": 230000, "sha256": "0000000000000000000000000000000000000000000000000000000000000004", "poets": 240, "poems": 865, "complete": false, "hasCatalog": true },
     { "id": "famous-full", "kind": "famous", "name": "名家全作", "path": "packs/famous-full.bin", "bytes": 7750000, "sha256": "0000000000000000000000000000000000000000000000000000000000000005", "poets": 167, "poems": 70116, "complete": true, "hasCatalog": true },
     { "id": "dynasty-tang", "kind": "dynasty", "dynasty": 2, "name": "唐", "path": "packs/dynasty/tang.bin", "bytes": 7250000, "sha256": "0000000000000000000000000000000000000000000000000000000000000006", "poets": 3650, "poems": 57603, "complete": true, "hasCatalog": true },
     { "id": "dynasty-song", "kind": "dynasty", "dynasty": 4, "name": "宋", "path": "packs/dynasty/song.bin", "bytes": 34000000, "sha256": "0000000000000000000000000000000000000000000000000000000000000007", "poets": 9800, "poems": 275278, "complete": true, "hasCatalog": true }
   ],
-  "singles": { "pathTemplate": "poets/{dynastySlug}/{poetId}.zst", "count": 13440, "totalBytes": 39560000 }
+  "singles": { "pathTemplate": "poets/{dynastySlug}/{poetId}.zst", "count": 13441, "totalBytes": 41870000 }
 }
