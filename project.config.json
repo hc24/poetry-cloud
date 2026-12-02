@@ -7,7 +7,7 @@
   "libVersion": "3.6.0",
   "packOptions": {
     "ignore": [
-      { "type": "file", "value": "types/contracts.d.ts" },
+      { "type": "suffix", "value": ".d.ts" },
       { "type": "suffix", "value": ".md" }
     ],
     "include": []

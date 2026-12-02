@@ -7,14 +7,13 @@
   "subPackages": [
     {
       "root": "pkg-data",
-      "name": "data",
-      "pages": []
+      "pages": ["placeholder/index"]
     }
   ],
   "preloadRule": {
     "pages/galaxy/index": {
       "network": "all",
-      "packages": ["data"]
+      "packages": ["pkg-data"]
     }
   },
   "window": {

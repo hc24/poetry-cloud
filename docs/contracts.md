@@ -25,7 +25,7 @@
 - **formatVersion**：单个文件格式的版本，写在各文件头里（`formats.FORMAT_VERSION`）。读取方遇到不认识的版本直接报 `CORRUPT`。
 - 压缩：zstd，固定压缩级别 19，每个 frame 独立、**带 content size**（解压前即可知道原始大小）。客户端用 fzstd 解压。
 - **内置数据以 JS 模块形式入包**：微信上传代码包时只保留白名单后缀（json、png、wasm 等），`.bin` / `.zst` 会被静默丢弃。所以 pipeline 把每个内置文件写成 `module.exports = "<base64>"` 的 `.js`，客户端 base64 解码后再 zstd 解压。服务器上的 `embedded/*.zst` 是同样的字节，用于预览页和校验。
-- **主包与数据分包**：主包只放启动就要用的 `data/stars.js`、`data/search-meta.js`（合计约 160KB）；小传 `pkg-data/bios.js` 和内置名家精选包 `pkg-data/famous-selected.js`（合计约 1.2MB）放在没有页面的分包 `pkg-data`，用 `require.async` 加载，星图页打开时预下载。读取入口统一是 [`miniprogram/data/index.js`](../miniprogram/data/index.js)：`getStars()`、`getSearchMeta()` 同步，`getBios()`、`getSelectedPack()` 返回 Promise。
+- **主包与数据分包**：主包只放启动就要用的 `data/stars.js`、`data/search-meta.js`（合计约 160KB）；小传 `pkg-data/bios.js` 和内置名家精选包 `pkg-data/famous-selected.js`（合计约 1.2MB）放在纯数据分包 `pkg-data`（root 就是 `pkg-data`，没有 `name`；DevTools 要求分包至少有一个页面，所以放了一个不会被打开的占位页 `pkg-data/placeholder/index`），用 `require.async` 加载。`app.json` 的 `preloadRule` 用 root `pkg-data` 引用它（不要用 name，开发者工具 2.02.x 按 root 匹配），星图页打开时预下载。读取入口统一是 [`miniprogram/data/index.js`](../miniprogram/data/index.js)：`getStars()`、`getSearchMeta()` 同步，`getBios()`、`getSelectedPack()` 返回 Promise。
 
 ## 1. 标识符
 
