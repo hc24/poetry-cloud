@@ -7,7 +7,7 @@ const MAX_DISTANCE = 420;
 const PITCH_LIMIT = 1.45;
 
 function createCamera() {
-  const state = { target: [0, 0, 0], distance: 240, yaw: 0.45, pitch: 0.62 };
+  const state = { target: [0, -6, 0], distance: 250, yaw: 0.45, pitch: 0.78 };
   const view = M.mat4();
   const proj = M.mat4();
   const viewProj = M.mat4();

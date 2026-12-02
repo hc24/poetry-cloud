@@ -36,8 +36,8 @@ function buildStarColors(stars, palette) {
     const base = rgb[stars.dynasty[i]] || [1, 1, 1];
     const b = Math.min(1, Math.log2(1 + stars.poemCounts[i]) / 13);
     const famous = stars.flags[i] & 1;
-    const white = famous ? 0.55 : 0.12 + 0.4 * b;
-    const intensity = (0.5 + 0.5 * b) * (0.92 + 0.16 * stars.seeds[i]);
+    const white = famous ? 0.38 : 0.04 + 0.26 * b;
+    const intensity = (0.62 + 0.38 * b) * (0.9 + 0.2 * stars.seeds[i]);
     for (let c = 0; c < 3; c++) {
       const warm = [1, 0.96, 0.9][c];
       colors[i * 3 + c] = (base[c] * (1 - white) + warm * white) * intensity;
@@ -57,7 +57,7 @@ function buildDust(palette) {
   for (let i = 0; i < DUST_COUNT; i++) {
     const r = (GALAXY_RADIUS + 14) * Math.pow(rand(), 0.7);
     const arm = Math.floor(rand() * 4);
-    const theta = (arm / 4) * Math.PI * 2 + r * 0.045 * Math.PI + (rand() - 0.5) * 0.9;
+    const theta = (arm / 4) * Math.PI * 2 + 2.3 * Math.log(1 + r / 7) + (rand() - 0.5) * (0.5 + 6 / (r + 8));
     pos[i * 3] = Math.cos(theta) * r;
     pos[i * 3 + 1] = (rand() - 0.5) * (2 + 8 * Math.exp(-r / 20));
     pos[i * 3 + 2] = Math.sin(theta) * r;
@@ -139,7 +139,7 @@ function createEngine(host, options) {
   }
 
   function sizeScale() {
-    return height * pixelRatio * 0.22;
+    return height * pixelRatio * 0.28;
   }
 
   function apparentRadiusCss(i, viewZ) {

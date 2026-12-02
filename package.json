@@ -9,11 +9,13 @@
     "test": "node --test \"test/**/*.test.mjs\"",
     "typecheck": "tsc -p tsconfig.json",
     "build:data": "npm --prefix pipeline run build",
-    "verify": "npm --prefix pipeline run verify"
+    "verify": "npm --prefix pipeline run verify",
+    "preview": "node preview/server.mjs"
   },
   "devDependencies": {
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
+    "esbuild": "0.28.2",
     "typescript": "7.0.2"
   }
 }

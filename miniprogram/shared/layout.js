@@ -17,7 +17,9 @@ const BANDS = [
 ];
 const GALAXY_RADIUS = 106;
 const ARMS = 4;
-const TWIST = 0.045;
+// Logarithmic winding: angle grows with ln(1 + r / ARM_SCALE), about one turn across the disk.
+const ARM_WIND = 2.3;
+const ARM_SCALE = 7;
 
 function fnv1a32(str) {
   const bytes = encode(str);
@@ -61,9 +63,10 @@ function layoutStar(hash, dynasty, poemCount, flags) {
   r = Math.max(0.3, r + gauss(rand) * 1.8);
 
   const arm = Math.floor(rand() * ARMS);
-  const onArm = rand() < 0.72 + 0.25 * brightness;
-  const base = (arm / ARMS) * Math.PI * 2 + r * TWIST * Math.PI;
-  const spread = onArm ? 0.22 * (1 - 0.5 * brightness) : Math.PI;
+  const onArm = rand() < 0.68 + 0.27 * brightness;
+  const base = (arm / ARMS) * Math.PI * 2 + ARM_WIND * Math.log(1 + r / ARM_SCALE);
+  // Arms are a roughly constant linear width, so the angular spread shrinks outwards.
+  const spread = onArm ? (0.18 + 4.5 / (r + 8)) * (1 - 0.45 * brightness) : Math.PI;
   const theta = base + gauss(rand) * spread;
 
   const thickness = 1.0 + 5.5 * Math.exp(-r / 14);

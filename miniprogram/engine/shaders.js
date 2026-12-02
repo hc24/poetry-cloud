@@ -37,7 +37,8 @@ void main() {
   float d = length(gl_PointCoord - vec2(0.5));
   float core = smoothstep(0.5, 0.03, d);
   float glow = core * core;
-  gl_FragColor = vec4(vColor * 2.3, glow * vAlpha);
+  vec3 c = vColor * 1.35 + vec3(0.45) * glow * glow;
+  gl_FragColor = vec4(c, glow * vAlpha);
 }
 `;
 
