@@ -1,0 +1,1 @@
+<view wx:if="{{poetIndex >= 0}}" class="sheet">诗人卡片（待实现）</view>

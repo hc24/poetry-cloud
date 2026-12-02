@@ -1,0 +1,377 @@
+// Interface contracts between modules. Runtime code is plain JS with JSDoc
+// (`@typedef {import('../types/contracts').X}`); this file is checked by `npm run typecheck`.
+// Prose and rationale: docs/contracts.md. Numeric codes: miniprogram/shared/constants.js.
+
+/* ------------------------------------------------------------------ */
+/* 1. Shared codes                                                     */
+/* ------------------------------------------------------------------ */
+
+/** 0 先秦 | 1 汉魏 | 2 唐 | 3 五代 | 4 宋 | 5 元 | 6 清 */
+export type DynastyCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type DynastySlug = 'xianqin' | 'hanwei' | 'tang' | 'wudai' | 'song' | 'yuan' | 'qing';
+/** GENRE in constants.js: 0 unknown | 1 诗 | 2 词 | 3 曲 | 4 诗经 | 5 楚辞 */
+export type GenreCode = 0 | 1 | 2 | 3 | 4 | 5;
+/** FORM in constants.js (0 = not a 诗). */
+export type FormCode = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 15;
+/** Index into StarsData arrays. Only valid for one dataVersion. */
+export type PoetIndex = number;
+/** Index into PoetFrame.poems of the COMPLETE frame. Stable within one dataVersion. */
+export type PoemIndex = number;
+/** 7-char base36, stable across data versions. */
+export type PoetId = string;
+
+/* ------------------------------------------------------------------ */
+/* 2. Embedded data (main package), parsed                             */
+/* ------------------------------------------------------------------ */
+
+/** Result of parseStars(stars.bin). Typed arrays are views over one ArrayBuffer. */
+export interface StarsData {
+  count: number;
+  dataVersion: number;
+  /** length 3 * count; world units, galaxy radius about 100, Y up, disk in XZ plane. */
+  positions: Float32Array;
+  /** Relative magnitude, roughly 1.2 to 20 (famous poets doubled). */
+  sizes: Float32Array;
+  /** Per-star random in [0,1), drives twinkle phase. */
+  seeds: Float32Array;
+  poemCounts: Uint32Array;
+  poetIdHash: Uint32Array;
+  /** Compressed byte size of the poet's frame = size of poets/{slug}/{poetId}.zst. */
+  frameBytes: Uint32Array;
+  dynasty: Uint8Array;
+  /** POET_FLAG bits. */
+  flags: Uint8Array;
+  nameAt(i: PoetIndex): string;
+  poetIdAt(i: PoetIndex): PoetId;
+  /** Binary search over poetIdHash is NOT possible (sorted by poemCount); implementations keep a Map. */
+  indexOfPoetId(id: PoetId): PoetIndex | -1;
+}
+
+export interface BiosData {
+  count: number;
+  /** '' when the poet has no bio. */
+  bioAt(i: PoetIndex): string;
+}
+
+/** search-meta.json (stored as search-meta.json.zst in the main package). */
+export interface SearchMeta {
+  v: 1;
+  dataVersion: number;
+  /** alias (simplified) -> poet indices. Includes 字/号 and curated aliases; never the poet's own name. */
+  aliases: Record<string, PoetIndex[]>;
+  /** Traditional->simplified single-char map as alternating code points: "蘇苏軾轼..." */
+  t2s: string;
+  /** cipaiId -> name, sorted by count desc. */
+  cipai: string[];
+  /** cipaiId -> number of poems with that cipai across the whole corpus. */
+  cipaiCounts: number[];
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Server / pack data                                               */
+/* ------------------------------------------------------------------ */
+
+export interface FileRef {
+  /** Relative to the manifest's directory. */
+  path: string;
+  bytes: number;
+  /** lowercase hex */
+  sha256: string;
+}
+
+export interface PackEntry extends FileRef {
+  /** 'famous-selected' | 'famous-full' | 'dynasty-<slug>' */
+  id: string;
+  kind: 'selected' | 'famous' | 'dynasty';
+  /** Display name, e.g. '名家精选', '唐'. */
+  name: string;
+  /** Only for kind === 'dynasty'. */
+  dynasty?: DynastyCode;
+  poets: number;
+  poems: number;
+  /** false only for 'selected': frames hold a subset of each poet's poems. */
+  complete: boolean;
+  hasCatalog: boolean;
+}
+
+/** manifest.json at `${POETRY_BASE_URL}/v${dataVersion}/manifest.json`. JSON Schema: pipeline/schema/manifest.schema.json */
+export interface Manifest {
+  schema: 1;
+  dataVersion: number;
+  /** ISO 8601 UTC */
+  generatedAt: string;
+  source: { repo: 'chinese-poetry/chinese-poetry'; commit: string };
+  totals: { poets: number; poems: number };
+  /** Files shipped inside the mini program package (not on the server). */
+  embedded: {
+    stars: FileRef;
+    bios: FileRef;
+    searchMeta: FileRef;
+    famousSelected: FileRef;
+  };
+  packs: PackEntry[];
+  singles: {
+    /** Always 'poets/{dynastySlug}/{poetId}.zst' */
+    pathTemplate: string;
+    count: number;
+    totalBytes: number;
+  };
+}
+
+/** One poem inside a PoetFrame. Text is simplified Chinese. */
+export interface Poem {
+  /** Canonical PoemIndex (equals array position in complete frames). */
+  i: PoemIndex;
+  /** Title. For 词 without own title: the cipai name. */
+  t: string;
+  /** Paragraphs as in the source, punctuation kept. */
+  p: string[];
+  g: GenreCode;
+  f: FormCode;
+  /** Cipai name, only for genre 词. */
+  r?: string;
+  /** Preface (词序 / 题注), optional. */
+  pr?: string;
+  /** POEM_FLAG bits, omitted when 0. */
+  fl?: number;
+}
+
+/** Decompressed content of one zstd frame (pack frame or single poet file). UTF-8 JSON. */
+export interface PoetFrame {
+  v: 1;
+  id: PoetId;
+  /** Poet name, simplified. */
+  n: string;
+  d: DynastyCode;
+  /** false in famous-selected frames. */
+  complete: boolean;
+  poems: Poem[];
+}
+
+/** Decoded catalog row (see formats.catalogLayout). */
+export interface CatalogRef {
+  poetIndex: PoetIndex;
+  poemIndex: PoemIndex;
+  /** NO_CIPAI (0xffff) when not a 词 */
+  cipaiId: number;
+  genre: GenreCode;
+  form: FormCode;
+  flags: number;
+  /** For 词: `${cipai}·${first clause}`; otherwise the poem title. */
+  title: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Engine (miniprogram/engine) — platform agnostic, no wx/window     */
+/* ------------------------------------------------------------------ */
+
+export interface EngineHost {
+  /** WebGL1 context from canvas node `getContext('webgl')`. */
+  gl: WebGLRenderingContext;
+  /** canvas.requestAnimationFrame / cancelAnimationFrame of the same canvas. */
+  requestAnimationFrame(cb: (t: number) => void): number;
+  cancelAnimationFrame(id: number): void;
+  now(): number;
+}
+
+export interface EngineOptions {
+  /** CSS pixels */
+  width: number;
+  height: number;
+  /** Already capped by the host (<= 2). Drawing buffer = width * pixelRatio. */
+  pixelRatio: number;
+  stars: StarsData;
+  /** DynastyCode -> '#rrggbb'. Defaults to DYNASTIES colors. */
+  palette?: string[];
+  quality?: 'auto' | 'high' | 'low';
+}
+
+export interface CameraState {
+  target: [number, number, number];
+  distance: number;
+  /** radians, around Y */
+  yaw: number;
+  /** radians, clamped to (-PI/2, PI/2) */
+  pitch: number;
+}
+
+/** Touch point in CSS pixels relative to the canvas top-left. */
+export interface TouchPoint {
+  id: number;
+  x: number;
+  y: number;
+}
+
+export interface EngineEvents {
+  /** Short tap that did not move. poetIndex -1 when nothing within 12 css px. */
+  tap: { poetIndex: PoetIndex | -1; x: number; y: number };
+  cameraChange: CameraState;
+  /** Emitted about once per second. */
+  fps: { fps: number; quality: 'high' | 'low'; drawnCount: number };
+  contextLost: {};
+}
+
+export interface Engine {
+  start(): void;
+  stop(): void;
+  resize(width: number, height: number, pixelRatio: number): void;
+  /** Releases GL buffers/programs and stops the loop. Instance unusable afterwards. */
+  dispose(): void;
+
+  /** Feed raw touches; the engine does rotate (1 finger), pinch zoom + pan (2 fingers) and tap detection. */
+  handleTouch(phase: 'start' | 'move' | 'end' | 'cancel', touches: TouchPoint[]): void;
+  /** CPU projection pick, nearest visible star within radiusPx (default 12). */
+  pick(x: number, y: number, radiusPx?: number): PoetIndex | -1;
+  /** Screen position of a star, for label overlays. */
+  project(poetIndex: PoetIndex): { x: number; y: number; visible: boolean };
+
+  getCamera(): CameraState;
+  setCamera(state: Partial<CameraState>, opts?: { animate?: boolean; durationMs?: number }): Promise<void>;
+  /** Animate camera to frame the star (default 1200 ms). Resolves when done or cancelled by a touch. */
+  flyTo(poetIndex: PoetIndex, opts?: { durationMs?: number; distance?: number }): Promise<void>;
+
+  /** Selection ring/glow; -1 clears. */
+  setSelected(poetIndex: PoetIndex | -1): void;
+  /** Bit i set = dynasty i fully readable offline; others drawn dimmer. 0x7f = all bright. */
+  setDynastyHighlight(mask: number): void;
+  setQuality(q: 'auto' | 'high' | 'low'): void;
+
+  on<K extends keyof EngineEvents>(event: K, cb: (e: EngineEvents[K]) => void): () => void;
+}
+
+export type CreateEngine = (host: EngineHost, options: EngineOptions) => Engine;
+
+/* ------------------------------------------------------------------ */
+/* 5. Services (miniprogram/services)                                  */
+/* ------------------------------------------------------------------ */
+
+export type PackStatus = 'none' | 'queued' | 'downloading' | 'paused' | 'verifying' | 'ready' | 'error';
+
+export interface PackState {
+  id: string;
+  status: PackStatus;
+  bytesDone: number;
+  bytesTotal: number;
+  /** true for famous-selected (shipped in the main package). */
+  builtin: boolean;
+  error?: { code: OfflineErrorCode; message: string };
+}
+
+export type OfflineErrorCode =
+  | 'NO_SERVER' // POETRY_BASE_URL empty
+  | 'NETWORK'
+  | 'HTTP'
+  | 'CHECKSUM'
+  | 'QUOTA' // USER_DATA_PATH quota (200MB) exceeded
+  | 'VERSION' // manifest dataVersion != embedded dataVersion
+  | 'CORRUPT';
+
+export interface PoetPoemsResult {
+  /** Where the poems came from. */
+  source: 'pack' | 'single' | 'selected';
+  /** false when only famous-selected data was available. */
+  complete: boolean;
+  poems: Poem[];
+}
+
+export interface OfflineStoreEvents {
+  statechange: PackState;
+  /** Fired when the set of fully-readable dynasties changes. */
+  dynastymask: { mask: number };
+}
+
+export interface OfflineStore {
+  init(): Promise<void>;
+  /** Network fetch unless cached in memory; rejects with OfflineError on failure. */
+  getManifest(opts?: { refresh?: boolean }): Promise<Manifest>;
+  listPacks(): PackState[];
+  download(packId: string): Promise<void>;
+  pause(packId: string): void;
+  remove(packId: string): Promise<void>;
+  /** Bit i = every poet of dynasty i readable offline with complete poem lists. */
+  readyDynastyMask(): number;
+  /**
+   * Lookup order: complete packs > single-file cache > network single file (only if allowNetwork)
+   * > famous-selected (complete=false). Rejects with OfflineError when nothing is available.
+   */
+  getPoetPoems(poetIndex: PoetIndex, opts?: { allowNetwork?: boolean }): Promise<PoetPoemsResult>;
+  storageUsage(): Promise<{ usedBytes: number; quotaBytes: number }>;
+  on<K extends keyof OfflineStoreEvents>(event: K, cb: (e: OfflineStoreEvents[K]) => void): () => void;
+}
+
+export interface PoetSearchItem {
+  poetIndex: PoetIndex;
+  /** Set when matched through an alias, e.g. '东坡'. */
+  matchedAlias?: string;
+}
+
+export interface PoemSearchFilters {
+  /** Empty or omitted = all dynasties. */
+  dynasties?: DynastyCode[];
+  genre?: GenreCode;
+  /** Only used when genre === 诗. */
+  forms?: FormCode[];
+  /** Only used when genre === 词. */
+  cipaiId?: number;
+  /** POEM_FLAG bits that must all be set, e.g. TANG300. */
+  flags?: number;
+}
+
+export interface PoemSearchResult {
+  total: number;
+  items: CatalogRef[];
+  /** Requested dynasties whose poems are not on the device; UI shows a download hint. */
+  missingDynasties: DynastyCode[];
+}
+
+export interface SearchService {
+  /** Sync; uses embedded data only. Rank: exact > prefix > contains > alias, then poemCount desc. */
+  searchPoets(query: string, opts?: { dynasties?: DynastyCode[]; offset?: number; limit?: number }): {
+    total: number;
+    items: PoetSearchItem[];
+  };
+  /** Empty query + filters = browse. Scans only catalogs of packs on the device. */
+  searchPoems(query: string, filters?: PoemSearchFilters, page?: { offset?: number; limit?: number }): Promise<PoemSearchResult>;
+  listCipai(query?: string): { id: number; name: string; count: number }[];
+  /** Free decompressed catalogs (call from the search page onHide/onUnload). */
+  releaseCatalogs(): void;
+  /** Trim, NFC, traditional->simplified per char. Exposed for tests. */
+  normalizeQuery(q: string): string;
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Pages and components                                             */
+/* ------------------------------------------------------------------ */
+
+export interface Settings {
+  /** 'poets' = never touch the network; 'poems' = may fetch single poet files on demand. */
+  mode: 'poets' | 'poems';
+  /** Ask before downloading packs on non-Wi-Fi networks. */
+  confirmCellular: boolean;
+  /** First-launch mode chooser already shown. */
+  onboarded: boolean;
+}
+
+/** Payload sent from pages/search to pages/galaxy through the EventChannel event 'openPoet'. */
+export interface OpenPoetPayload {
+  poetIndex: PoetIndex;
+  /** Expand this poem once the sheet has loaded; -1 or omitted = none. */
+  poemIndex?: PoemIndex;
+  from: 'search';
+}
+
+/** components/poet-sheet properties. */
+export interface PoetSheetProps {
+  /** -1 = closed */
+  poetIndex: PoetIndex;
+  focusPoemIndex: PoemIndex;
+}
+
+/** components/poet-sheet triggerEvent names and detail payloads. */
+export interface PoetSheetEvents {
+  close: {};
+  /** User asked to download the pack containing this poet. */
+  requestpack: { packId: string };
+  /** User wants to switch Settings.mode to 'poems'. */
+  requestmode: { mode: 'poems' };
+}

@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "poem-item": "/components/poem-item/index"
+  }
+}

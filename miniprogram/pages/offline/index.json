@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "离线诗库",
+  "usingComponents": {
+    "offline-card": "/components/offline-card/index"
+  }
+}

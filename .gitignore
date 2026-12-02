@@ -1,0 +1,23 @@
+node_modules/
+
+# Poem data and build outputs never go into git (size and licensing).
+pipeline/.cache/
+dist/
+*.bin
+*.zst
+miniprogram/data/*
+!miniprogram/data/README.md
+!miniprogram/data/loader.js
+manifests/*
+!manifests/README.md
+!manifests/v*.json
+
+# WeChat devtools per-user settings and anything secret.
+project.private.config.json
+*.pem
+*.key
+private.*.key
+.env
+.env.*
+
+.DS_Store

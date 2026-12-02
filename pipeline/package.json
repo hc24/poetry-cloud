@@ -1,0 +1,10 @@
+{
+  "name": "poetry-cloud-pipeline",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node src/build.mjs",
+    "verify": "node src/verify.mjs"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "description": "诗云宇宙",
+  "miniprogramRoot": "miniprogram/",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "poetry-cloud",
+  "libVersion": "3.6.0",
+  "packOptions": {
+    "ignore": [
+      { "type": "file", "value": "types/contracts.d.ts" },
+      { "type": "suffix", "value": ".md" }
+    ],
+    "include": []
+  },
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": true,
+    "ignoreUploadUnusedFiles": true
+  },
+  "editorSetting": {
+    "tabIndent": "insertSpaces",
+    "tabSize": 2
+  }
+}

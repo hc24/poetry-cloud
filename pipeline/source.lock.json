@@ -1,0 +1,16 @@
+{
+  "repo": "chinese-poetry/chinese-poetry",
+  "commit": "b8594f81a89752241442f2ce267d6f66f96704ee",
+  "rawBase": "https://raw.githubusercontent.com/chinese-poetry/chinese-poetry/b8594f81a89752241442f2ce267d6f66f96704ee/",
+  "license": "MIT",
+  "collections": [
+    "全唐诗",
+    "宋词",
+    "五代诗词",
+    "元曲",
+    "诗经",
+    "楚辞",
+    "曹操诗集",
+    "纳兰性德"
+  ]
+}

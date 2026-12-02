@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/galaxy/index",
+    "pages/search/index",
+    "pages/offline/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "诗云宇宙",
+    "navigationBarBackgroundColor": "#05060f",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#05060f",
+    "backgroundTextStyle": "light"
+  },
+  "lazyCodeLoading": "requiredComponents",
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

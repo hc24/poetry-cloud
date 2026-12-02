@@ -1,0 +1,5 @@
+.placeholder {
+  padding: 200rpx 48rpx;
+  text-align: center;
+  opacity: 0.6;
+}

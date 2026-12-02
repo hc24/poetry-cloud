@@ -1,0 +1,1 @@
+<view class="poem">{{poem.t}}</view>

@@ -1,0 +1,2 @@
+<view class="placeholder">诗云宇宙 · 星图页（待实现）</view>
+<poet-sheet poet-index="{{poetIndex}}" focus-poem-index="{{focusPoemIndex}}" />
