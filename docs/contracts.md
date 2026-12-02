@@ -254,6 +254,7 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 - 拾取在 CPU 上做（按当前视图投影矩阵投影全部星，取 12 像素内最近的可见星），不使用 `readPixels`。
 - `flyTo` 被用户触摸打断时也要 resolve。
 - `setDynastyHighlight(mask)`：第 i 位为 1 的朝代正常亮度，其他朝代压暗。初始值 0x7f（全亮）。
+- 无操作 5 秒后星系缓慢自转（有选中星时不转）。`cameraChange` 约 10Hz 节流，自转时 `auto: true`：宿主可以直接跟着移动标签，不必先隐藏。
 - 自适应降级：前 2 秒平均帧率低于 45 时自动切到 low（只画前 K 颗星、关闭闪烁），通过 `fps` 事件报告。
 
 ## 10. 服务 API（`miniprogram/services/`）

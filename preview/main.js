@@ -128,11 +128,16 @@ async function main() {
       if (!l) return;
       el.textContent = stars.nameAt(l.i);
       el.className = l.cls;
+      el.dataset.i = String(l.i);
       el.style.left = `${l.x}px`;
       el.style.top = `${l.y}px`;
     });
   }
-  engine.on('cameraChange', () => {
+  engine.on('cameraChange', (e) => {
+    if (e.auto) {
+      updateLabels();
+      return;
+    }
     clearTimeout(labelTimer);
     $('labels').style.opacity = '0';
     labelTimer = setTimeout(() => {
@@ -219,6 +224,11 @@ async function main() {
   engine.on('tap', (e) => {
     if (e.poetIndex >= 0) openPoet(e.poetIndex);
   });
+  // Labels sit above their star; clicking the name opens that poet rather than a neighbour.
+  $('labels').addEventListener('click', (e) => {
+    const i = Number(e.target.dataset && e.target.dataset.i);
+    if (Number.isInteger(i) && i >= 0) openPoet(i);
+  });
 
   /* ---------- search ---------- */
   const input = $('q');
@@ -255,6 +265,7 @@ async function main() {
   }
   async function go(i, poem) {
     results.hidden = true;
+    input.value = '';
     input.blur();
     await engine.flyTo(i);
     openPoet(i, poem);

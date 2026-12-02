@@ -12,8 +12,8 @@ const DYNASTIES = [
   { code: 2, slug: 'tang', name: '唐', color: '#ffd27f' },
   { code: 3, slug: 'wudai', name: '五代', color: '#e58fb5' },
   { code: 4, slug: 'song', name: '宋', color: '#8fc8ff' },
-  { code: 5, slug: 'yuan', name: '元', color: '#a8e6cf' },
-  { code: 6, slug: 'qing', name: '清', color: '#c9b6ff' },
+  { code: 5, slug: 'yuan', name: '元', color: '#6fe3b2' },
+  { code: 6, slug: 'qing', name: '清', color: '#e09cff' },
 ];
 
 const GENRE = {

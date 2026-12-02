@@ -97,7 +97,7 @@ Page({
         this.engine.on('tap', (e) => {
           if (e.poetIndex >= 0) this.openPoet(e.poetIndex, -1);
         });
-        this.engine.on('cameraChange', () => this.scheduleLabels());
+        this.engine.on('cameraChange', (e) => (e.auto ? this.updateLabels() : this.scheduleLabels()));
         this.engine.on('contextLost', () => this.fail('图形上下文已丢失，请重新进入页面'));
         this.engine.setDynastyHighlight(this.highlightMask());
         this.engine.start();

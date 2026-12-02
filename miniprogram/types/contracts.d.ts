@@ -206,7 +206,8 @@ export interface TouchPoint {
 export interface EngineEvents {
   /** Short tap that did not move. poetIndex -1 when nothing within 12 css px. */
   tap: { poetIndex: PoetIndex | -1; x: number; y: number };
-  cameraChange: CameraState;
+  /** Throttled to about 10 Hz. `auto` is true when the only motion is the idle auto-rotation. */
+  cameraChange: CameraState & { auto: boolean };
   /** Emitted about once per second. */
   fps: { fps: number; quality: 'high' | 'low'; drawnCount: number };
   contextLost: {};

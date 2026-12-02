@@ -12,7 +12,7 @@ const { createGestures } = require('./gestures');
 const LOW_QUALITY_STARS = 4000;
 const DUST_COUNT = 6000;
 const DUST_SLOT = 7;
-const DIM_LEVEL = 0.3;
+const DIM_LEVEL = 0.12;
 const AUTO_FPS_WINDOW_MS = 2000;
 const AUTO_FPS_THRESHOLD = 45;
 const IDLE_ROTATE_AFTER_MS = 5000;
@@ -244,16 +244,17 @@ function createEngine(host, options) {
 
     let changed = camera.step(now);
     changed = gestures.step(dt) || changed;
-    if (!changed && !gestures.active() && selected < 0 && now - lastInteract > IDLE_ROTATE_AFTER_MS) {
+    let auto = false;
+    if (!changed && !cameraDirty && !gestures.active() && selected < 0 && now - lastInteract > IDLE_ROTATE_AFTER_MS) {
       camera.state.yaw += IDLE_ROTATE_SPEED * dt;
       camera.update();
-      changed = true;
+      auto = true;
     }
     if (changed) cameraDirty = true;
-    if (cameraDirty && now - lastCameraEmit >= CAMERA_EVENT_INTERVAL_MS) {
-      cameraDirty = false;
+    if ((cameraDirty || auto) && now - lastCameraEmit >= CAMERA_EVENT_INTERVAL_MS) {
       lastCameraEmit = now;
-      emit('cameraChange', camera.snapshot());
+      emit('cameraChange', Object.assign(camera.snapshot(), { auto: !cameraDirty }));
+      cameraDirty = false;
     }
     render(now);
     trackFps(now);
@@ -363,7 +364,8 @@ function createEngine(host, options) {
     flyTo(i, opts = {}) {
       if (i < 0 || i >= stars.count) return Promise.resolve();
       lastInteract = host.now();
-      const distance = opts.distance || Math.min(45, Math.max(14, 14 + stars.sizes[i] * 1.6));
+      // Far enough that neighbouring stars stay points instead of blooming into discs.
+      const distance = opts.distance || Math.min(90, Math.max(50, 44 + stars.sizes[i] * 2.2));
       const target = [stars.positions[i * 3], stars.positions[i * 3 + 1], stars.positions[i * 3 + 2]];
       return camera.animateTo({ target, distance, pitch: 0.32 }, opts.durationMs || 1200, host.now());
     },
