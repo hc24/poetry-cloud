@@ -26,7 +26,7 @@ npm test              # 契约、服务、页面测试
 
 1. 用开发者工具打开**仓库根目录**（`project.config.json` 已指向 `miniprogram/`），没有 AppID 可以选游客模式。
 2. 不配置服务器也能跑：星图、搜索诗人、小传，以及内置的 865 首名家精选都可用。
-3. 想连诗库：在本机运行 `npm run preview`（会同时提供 `dist/poetry` 静态目录，支持 Range），把 `miniprogram/config.js` 的 `POETRY_BASE_URL` 设为 `http://<电脑局域网 IP>:4317/poetry`，并在开发者工具「详情 → 本地设置」勾选「不校验合法域名」。手机预览时手机和电脑需在同一局域网。
+3. 想连诗库：在本机运行 `HOST=0.0.0.0 npm run preview`（会同时提供 `dist/poetry` 静态目录，支持 Range），把 `miniprogram/config.js` 的 `POETRY_BASE_URL` 设为 `http://<电脑局域网 IP>:4317/poetry`，并在开发者工具「详情 → 本地设置」勾选「不校验合法域名」。手机预览时手机和电脑需在同一局域网。
 
 ### 浏览器预览
 
