@@ -1,3 +1,85 @@
 .card {
-  padding: 24rpx;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx 28rpx;
+  margin-bottom: 16rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1rpx solid transparent;
+}
+.card.focus {
+  border-color: rgba(243, 213, 138, 0.5);
+}
+.dot {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 9rpx;
+  flex-shrink: 0;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+.title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 14rpx;
+}
+.name {
+  font-size: 30rpx;
+  color: #ece8f4;
+}
+.size {
+  font-size: 22rpx;
+  color: #9a96ad;
+}
+.desc {
+  font-size: 22rpx;
+  color: #9a96ad;
+  line-height: 1.5;
+}
+.progress {
+  margin-top: 8rpx;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: #f3d58a;
+}
+.error {
+  font-size: 22rpx;
+  color: #e06c75;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+.status {
+  font-size: 22rpx;
+  color: #9a96ad;
+}
+.status.ready {
+  color: #a8e6cf;
+}
+.btn {
+  font-size: 24rpx;
+  color: #05060f;
+  background: #f3d58a;
+  border-radius: 28rpx;
+  padding: 8rpx 26rpx;
+}
+.btn.ghost {
+  color: #cfcade;
+  background: transparent;
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
 }

@@ -1,1 +1,68 @@
-<view wx:if="{{poetIndex >= 0}}" class="sheet">诗人卡片（待实现）</view>
+<view class="mask {{open ? 'open' : ''}}" catchtap="close" catchtouchmove="noop"></view>
+<view class="sheet {{open ? 'open' : ''}}" catchtouchmove="noop">
+  <view class="handle-row" catchtap="close"><view class="handle"></view></view>
+
+  <scroll-view class="body" scroll-y="{{true}}" scroll-into-view="{{scrollInto}}" bindscrolltolower="loadMore" lower-threshold="200" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view id="sheet-top" class="head">
+      <view class="name-row">
+        <text class="name">{{name}}</text>
+        <text class="badge" wx:if="{{famous}}">名家</text>
+      </view>
+      <view class="meta">
+        <view class="dot" style="background: {{dynastyColor}};"></view>
+        <text>{{dynastyName}} · {{poemCount}} 首</text>
+      </view>
+    </view>
+
+    <view class="bio {{bioExpanded ? 'expanded' : ''}}" wx:if="{{bio}}" bindtap="toggleBio">
+      <text class="bio-text" user-select="{{true}}">{{bio}}</text>
+      <text class="bio-more">{{bioExpanded ? '收起' : '展开小传'}}</text>
+    </view>
+    <view class="bio-skeleton" wx:elif="{{bioLoading}}"></view>
+
+    <view class="section-title">
+      <text>诗作</text>
+      <text class="section-note" wx:if="{{state === 'ready' && source === 'single'}}">已缓存到本机</text>
+      <text class="section-note" wx:if="{{state === 'ready' && source === 'pack'}}">离线包</text>
+    </view>
+
+    <view class="notice" wx:if="{{state === 'ready' && !complete}}">
+      <text>这里只有内置的 {{loadedCount}} 首名家精选，全部 {{poemCount}} 首在「{{packName}}」离线包里。</text>
+      <view class="link" bindtap="requestPack">去下载</view>
+    </view>
+
+    <view class="state" wx:if="{{state === 'loading'}}">
+      <view class="spinner"></view>
+      <text>正在取诗…</text>
+    </view>
+
+    <view class="state" wx:if="{{state === 'error'}}">
+      <block wx:if="{{errorCode === 'POETS_MODE'}}">
+        <text>当前是「只看诗人」模式，不会联网获取诗作。</text>
+        <view class="btn primary" bindtap="requestMode">切换到「诗作都要看」</view>
+        <view class="btn" bindtap="requestPack">下载{{packName}}离线包</view>
+      </block>
+      <block wx:else>
+        <text>{{errorText}}</text>
+        <view class="btn primary" wx:if="{{errorCode === 'NETWORK' || errorCode === 'HTTP'}}" bindtap="retry">重试</view>
+      </block>
+    </view>
+
+    <view class="poems" wx:if="{{state === 'ready'}}">
+      <view wx:for="{{poems}}" wx:key="i" id="poem-{{item.i}}" class="poem {{expanded[item.i] ? 'open' : ''}}" data-i="{{item.i}}" bindtap="togglePoem">
+        <view class="poem-head">
+          <text class="poem-title">{{item.t}}</text>
+          <text class="poem-tag">{{item.tang300 ? '唐诗三百首' : item.song300 ? '宋词三百首' : item.tag}}</text>
+        </view>
+        <text class="poem-first" wx:if="{{!expanded[item.i]}}">{{item.first}}</text>
+        <view class="poem-full" wx:else>
+          <text class="poem-pre" wx:if="{{item.pr}}" user-select="{{true}}">{{item.pr}}</text>
+          <text wx:for="{{item.p}}" wx:for-item="line" wx:for-index="k" wx:key="k" class="poem-line" user-select="{{true}}">{{line}}</text>
+        </view>
+      </view>
+      <view class="more" wx:if="{{hasMore}}">继续上滑加载</view>
+      <view class="end" wx:else>— 共 {{loadedCount}} 首 —</view>
+    </view>
+    <view class="safe"></view>
+  </scroll-view>
+</view>

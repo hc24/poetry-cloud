@@ -1,1 +1,39 @@
-<view class="card">{{pack.name}}</view>
+<view class="card {{card.focus ? 'focus' : ''}}" wx:if="{{card}}">
+  <view class="dot" style="background: {{card.color}};"></view>
+  <view class="main">
+    <view class="title-row">
+      <text class="name">{{card.name}}</text>
+      <text class="size">{{card.size}}</text>
+    </view>
+    <text class="desc">{{card.desc}}{{card.counts ? ' · ' + card.counts : ''}}</text>
+    <view class="progress" wx:if="{{card.status === 'downloading' || card.status === 'paused' || card.status === 'queued' || card.status === 'verifying'}}">
+      <view class="progress-fill" style="width: {{card.percent}}%;"></view>
+    </view>
+    <text class="error" wx:if="{{card.status === 'error'}}">{{card.error}}</text>
+  </view>
+
+  <view class="side">
+    <text class="status ready" wx:if="{{card.status === 'ready' && card.builtin}}">已内置</text>
+    <block wx:elif="{{card.status === 'ready'}}">
+      <text class="status ready">已下载</text>
+      <text class="btn ghost" data-action="remove" bindtap="act">删除</text>
+    </block>
+    <block wx:elif="{{card.status === 'downloading'}}">
+      <text class="status">{{card.percent}}%</text>
+      <text class="btn ghost" data-action="pause" bindtap="act">暂停</text>
+    </block>
+    <text class="status" wx:elif="{{card.status === 'verifying'}}">校验中</text>
+    <block wx:elif="{{card.status === 'queued'}}">
+      <text class="status">排队中</text>
+      <text class="btn ghost" data-action="pause" bindtap="act">取消</text>
+    </block>
+    <block wx:elif="{{card.status === 'paused'}}">
+      <text class="status">已暂停 {{card.percent}}%</text>
+      <text class="btn" wx:if="{{canDownload}}" data-action="download" bindtap="act">继续</text>
+      <text class="btn ghost" data-action="remove" bindtap="act">删除</text>
+    </block>
+    <text class="btn" wx:elif="{{card.status === 'error' && canDownload}}" data-action="download" bindtap="act">重试</text>
+    <text class="btn" wx:elif="{{canDownload}}" data-action="download" bindtap="act">下载</text>
+    <text class="status" wx:else>未连接诗库</text>
+  </view>
+</view>

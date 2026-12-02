@@ -1,4 +1,5 @@
 {
   "navigationBarTitleText": "搜索",
+  "disableScroll": true,
   "usingComponents": {}
 }

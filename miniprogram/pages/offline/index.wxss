@@ -1,5 +1,131 @@
-.placeholder {
-  padding: 200rpx 48rpx;
+.page {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: #05060f;
+}
+.usage {
+  margin: 24rpx 32rpx 0;
+  padding: 28rpx 32rpx;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.04);
+}
+.usage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.usage-title {
+  font-size: 28rpx;
+  color: #ece8f4;
+}
+.usage-num {
+  font-size: 24rpx;
+  color: #9a96ad;
+}
+.bar {
+  margin-top: 20rpx;
+  height: 10rpx;
+  border-radius: 5rpx;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: #f3d58a;
+  border-radius: 5rpx;
+}
+.section {
+  margin: 40rpx 32rpx 0;
+}
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.section-title {
+  display: block;
+  font-size: 26rpx;
+  color: #9a96ad;
+  margin-bottom: 16rpx;
+  letter-spacing: 2rpx;
+}
+.all {
+  font-size: 24rpx;
+  color: #f3d58a;
+}
+.modes {
+  display: flex;
+  gap: 20rpx;
+}
+.mode {
+  flex: 1;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+.mode.on {
+  border-color: rgba(243, 213, 138, 0.7);
+  background: rgba(243, 213, 138, 0.08);
+}
+.mode-title {
+  font-size: 28rpx;
+  color: #ece8f4;
+}
+.mode-desc {
+  font-size: 22rpx;
+  color: #9a96ad;
+  line-height: 1.5;
+}
+.switch-row {
+  margin-top: 20rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 26rpx;
+  color: #cfcade;
+}
+.server-note {
+  margin: 32rpx 32rpx 0;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: rgba(143, 200, 255, 0.08);
+  font-size: 24rpx;
+  color: #cfcade;
+  line-height: 1.6;
+}
+.server-note.warn {
+  background: rgba(224, 108, 117, 0.1);
+}
+.loading {
+  padding: 80rpx 0;
+  display: flex;
+  justify-content: center;
+}
+.spinner {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  border: 4rpx solid rgba(255, 255, 255, 0.1);
+  border-top-color: #f3d58a;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.foot {
+  margin-top: 48rpx;
   text-align: center;
-  opacity: 0.6;
+  font-size: 22rpx;
+  color: #4a4760;
+}
+.safe {
+  height: calc(40rpx + env(safe-area-inset-bottom));
 }
