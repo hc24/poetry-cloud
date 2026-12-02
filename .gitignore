@@ -8,6 +8,9 @@ dist/
 miniprogram/data/*
 !miniprogram/data/README.md
 !miniprogram/data/loader.js
+!miniprogram/data/index.js
+miniprogram/pkg-data/*
+!miniprogram/pkg-data/README.md
 manifests/*
 !manifests/README.md
 !manifests/v*.json

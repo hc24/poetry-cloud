@@ -39,7 +39,9 @@ function align4(n) {
 
 // stars.bin (after zstd decompression). Columns in this exact order.
 // count = N poets, sorted by poemCount desc, then dynasty asc, then name by code point.
-function starsLayout(count) {
+// Positions, sizes, seeds and poetIdHash are NOT stored: they are derived with
+// shared/layout.js (layoutStar, fnv1a32) so the file stays small.
+function starsLayout(count, overrideCount = 0) {
   const N = count;
   let o = STARS_HEADER_BYTES;
   const take = (bytes) => {
@@ -48,23 +50,19 @@ function starsLayout(count) {
     return at;
   };
   const layout = {
-    positions: take(N * 3 * 4), // Float32 x,y,z world units, Y up, disk in XZ plane
-    sizes: take(N * 4), // Float32 relative magnitude
-    seeds: take(N * 4), // Float32 in [0,1)
     poemCounts: take(N * 4), // Uint32
-    poetIdHash: take(N * 4), // Uint32, see poetIdFromHash
-    frameBytes: take(N * 4), // Uint32 compressed size of the poet frame (single file size)
     dynasty: take(N), // Uint8 dynasty code
     flags: take(N), // Uint8 POET_FLAG bits
-    nameOffsets: take((N + 1) * 4), // Uint32 offsets into names blob, relative to names start
+    // Poets whose poetIdHash is not fnv1a32(name) (hash collisions): pairs of Uint32 (poetIndex, hash).
+    overrides: take(overrideCount * 8),
   };
-  layout.names = o; // UTF-8 blob, length = nameOffsets[N]
+  layout.names = o; // UTF-8 names joined by '\n', length = namesBytes
   return layout;
 }
 
 // stars.bin header (32 bytes):
 //  0 magic[4] 'SYXT' | 4 u16 formatVersion | 6 u16 reserved
-//  8 u32 count | 12 u32 dataVersion | 16 u32 namesBytes | 20..31 reserved (0)
+//  8 u32 count | 12 u32 dataVersion | 16 u32 namesBytes | 20 u32 overrideCount | 24..31 reserved (0)
 
 // bios.bin (after zstd decompression):
 //  header 16 bytes: 0 magic 'SYBI' | 4 u16 formatVersion | 6 u16 reserved | 8 u32 count | 12 u32 dataVersion

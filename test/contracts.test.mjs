@@ -43,19 +43,48 @@ test('flag bits fit in a byte and do not overlap', () => {
 });
 
 test('stars layout: sections in order and 4-byte aligned', () => {
-  for (const n of [1, 2, 3, 13440, 65535]) {
-    const L = F.starsLayout(n);
-    const order = ['positions', 'sizes', 'seeds', 'poemCounts', 'poetIdHash', 'frameBytes', 'dynasty', 'flags', 'nameOffsets', 'names'];
-    let prev = F.STARS_HEADER_BYTES - 1;
-    for (const key of order) {
-      assert.equal(L[key] % 4, 0, `${key} aligned for n=${n}`);
-      assert.ok(L[key] > prev, `${key} after previous for n=${n}`);
-      prev = L[key];
+  for (const n of [1, 2, 3, 13441, 65535]) {
+    for (const overrides of [0, 3]) {
+      const L = F.starsLayout(n, overrides);
+      const order = ['poemCounts', 'dynasty', 'flags', 'overrides', 'names'];
+      let prev = F.STARS_HEADER_BYTES - 1;
+      for (const key of order) {
+        assert.equal(L[key] % 4, 0, `${key} aligned for n=${n}`);
+        assert.ok(L[key] >= prev, `${key} after previous for n=${n}`);
+        prev = L[key];
+      }
+      assert.equal(L.poemCounts, F.STARS_HEADER_BYTES);
+      assert.equal(L.dynasty - L.poemCounts, n * 4);
+      assert.ok(L.flags - L.dynasty >= n);
+      assert.equal(L.names - L.overrides, overrides * 8);
     }
-    assert.equal(L.positions, F.STARS_HEADER_BYTES);
-    assert.equal(L.sizes - L.positions, n * 12);
-    assert.ok(L.flags - L.dynasty >= n);
-    assert.equal(L.names - L.nameOffsets, (n + 1) * 4);
+  }
+});
+
+test('shared layout is deterministic and inside the galaxy', () => {
+  const Lay = require('../miniprogram/shared/layout.js');
+  assert.equal(Lay.fnv1a32(''), 0x811c9dc5);
+  assert.equal(Lay.fnv1a32('a'), 0xe40c292c);
+  const a = Lay.layoutStar(Lay.fnv1a32('李白'), 2, 1207, C.POET_FLAG.FAMOUS);
+  const b = Lay.layoutStar(Lay.fnv1a32('李白'), 2, 1207, C.POET_FLAG.FAMOUS);
+  assert.deepEqual(a, b);
+  for (let d = 0; d < C.DYNASTIES.length; d++) {
+    for (let k = 0; k < 200; k++) {
+      const s = Lay.layoutStar(Lay.fnv1a32(`p${d}-${k}`), d, k, 0);
+      assert.ok(Math.hypot(s.x, s.z) < Lay.GALAXY_RADIUS + 10);
+      assert.ok(s.size >= 1.2 && s.size <= 20 && s.seed >= 0 && s.seed < 1);
+    }
+  }
+  assert.equal(Lay.starSize(0, false), 1.4);
+  assert.ok(Math.abs(Lay.starSize(9416, false) - 7.34) < 0.01);
+});
+
+test('utf8 round trip', () => {
+  const U = require('../miniprogram/shared/utf8.js');
+  for (const s of ['', 'abc', '诗云宇宙', '𠀀𪚥 mixed 字', '床前明月光，疑是地上霜。']) {
+    const bytes = U.encode(s);
+    assert.deepEqual(Buffer.from(bytes), Buffer.from(s, 'utf8'));
+    assert.equal(U.decode(bytes), s);
   }
 });
 

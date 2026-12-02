@@ -24,11 +24,14 @@ export type PoetId = string;
 /* 2. Embedded data (main package), parsed                             */
 /* ------------------------------------------------------------------ */
 
-/** Result of parseStars(stars.bin). Typed arrays are views over one ArrayBuffer. */
+/**
+ * Result of parseStars(stars.bin). positions/sizes/seeds/poetIdHash are derived at parse
+ * time with shared/layout.js (layoutStar, fnv1a32); the file only stores counts, dynasty, flags, names.
+ */
 export interface StarsData {
   count: number;
   dataVersion: number;
-  /** length 3 * count; world units, galaxy radius about 100, Y up, disk in XZ plane. */
+  /** length 3 * count; world units, galaxy radius about 106, Y up, disk in XZ plane. */
   positions: Float32Array;
   /** Relative magnitude, roughly 1.2 to 20 (famous poets doubled). */
   sizes: Float32Array;
@@ -36,8 +39,6 @@ export interface StarsData {
   seeds: Float32Array;
   poemCounts: Uint32Array;
   poetIdHash: Uint32Array;
-  /** Compressed byte size of the poet's frame = size of poets/{slug}/{poetId}.zst. */
-  frameBytes: Uint32Array;
   dynasty: Uint8Array;
   /** POET_FLAG bits. */
   flags: Uint8Array;

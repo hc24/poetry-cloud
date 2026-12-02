@@ -24,6 +24,8 @@
 - **dataVersion**：一次完整数据构建的版本号，当前为 `1`（`constants.DATA_VERSION`）。主包里的内置数据、服务器上的 `v{dataVersion}/` 目录、本地缓存目录三者的 dataVersion 必须一致，否则客户端拒绝读取（错误码 `VERSION`）。数据有任何变化都要升版本、发新目录、同时发新版小程序，旧目录不改不删。
 - **formatVersion**：单个文件格式的版本，写在各文件头里（`formats.FORMAT_VERSION`）。读取方遇到不认识的版本直接报 `CORRUPT`。
 - 压缩：zstd，固定压缩级别 19，每个 frame 独立、**带 content size**（解压前即可知道原始大小）。客户端用 fzstd 解压。
+- **内置数据以 JS 模块形式入包**：微信上传代码包时只保留白名单后缀（json、png、wasm 等），`.bin` / `.zst` 会被静默丢弃。所以 pipeline 把每个内置文件写成 `module.exports = "<base64>"` 的 `.js`，客户端 base64 解码后再 zstd 解压。服务器上的 `embedded/*.zst` 是同样的字节，用于预览页和校验。
+- **主包与数据分包**：主包只放启动就要用的 `data/stars.js`、`data/search-meta.js`（合计约 160KB）；小传 `pkg-data/bios.js` 和内置名家精选包 `pkg-data/famous-selected.js`（合计约 1.2MB）放在没有页面的分包 `pkg-data`，用 `require.async` 加载，星图页打开时预下载。读取入口统一是 [`miniprogram/data/index.js`](../miniprogram/data/index.js)：`getStars()`、`getSearchMeta()` 同步，`getBios()`、`getSelectedPack()` 返回 Promise。
 
 ## 1. 标识符
 
@@ -39,9 +41,9 @@
 - 诗人排序（即 poetIndex 的顺序）：作品数降序，再按朝代编码升序，再按名字码点升序。所以**前 K 颗星就是最亮的 K 颗**，引擎降级时可以直接只画前 K 个。
 - 诗作排序（即 poemIndex 的顺序）：按文集固定顺序（全唐诗、宋词、五代诗词、元曲、诗经、楚辞、曹操诗集、纳兰性德），再按源文件名，再按文件内顺序。
 
-## 2. stars.bin（主包内置，`miniprogram/data/stars.bin.zst`）
+## 2. stars.bin（主包内置，`miniprogram/data/stars.js`，服务器 `embedded/stars.bin.zst`）
 
-zstd 解压后的布局。偏移量一律用 `formats.starsLayout(count)` 计算。
+zstd 解压后的布局。偏移量一律用 `formats.starsLayout(count, overrideCount)` 计算。
 
 文件头 32 字节：
 
@@ -53,33 +55,29 @@ zstd 解压后的布局。偏移量一律用 `formats.starsLayout(count)` 计算
 | 8 | u32 | count（诗人数 N，≤ 65535） |
 | 12 | u32 | dataVersion |
 | 16 | u32 | namesBytes（名字区字节数） |
-| 20..31 | | 保留，0 |
+| 20 | u32 | overrideCount |
+| 24..31 | | 保留，0 |
 
 之后按顺序排列的列（每列 4 字节对齐）：
 
 | 列 | 类型 | 说明 |
 |---|---|---|
-| positions | Float32 × 3N | 世界坐标，Y 轴向上，银盘在 XZ 平面，半径约 100 |
-| sizes | Float32 × N | 相对星等，约 1.2 到 20；`1.4 + 0.45 * log2(1 + poemCount)`，名家 ×2 |
-| seeds | Float32 × N | [0,1) 随机数，用于闪烁相位 |
 | poemCounts | Uint32 × N | 作品数 |
-| poetIdHash | Uint32 × N | 见第 1 节 |
-| frameBytes | Uint32 × N | 该诗人 zstd frame 的字节数，等于单诗人文件大小，用于下载后校验 |
 | dynasty | Uint8 × N | 朝代编码 |
 | flags | Uint8 × N | `POET_FLAG` 位 |
-| nameOffsets | Uint32 × (N+1) | 相对名字区起点的偏移 |
-| names | UTF-8 | 名字 i = `names[nameOffsets[i] .. nameOffsets[i+1])` |
+| overrides | (Uint32 poetIndex, Uint32 hash) × overrideCount | 哈希冲突时 pipeline 加了后缀的诗人，其 poetIdHash 不等于 `fnv1a32(名字)` |
+| names | UTF-8 | 全部名字用 `\n` 连接 |
 
-坐标由 pipeline 确定性生成：朝代决定半径带（先秦在中心，向外依次为汉魏、唐、五代、宋、元、清），加高斯展宽、4 条螺旋臂、中心鼓包。同样的输入必须生成逐字节相同的文件。
+**坐标、尺寸、闪烁种子、poetIdHash 都不存储**，由 `parseStars` 用 [`shared/layout.js`](../miniprogram/shared/layout.js) 推导：`poetIdHash = fnv1a32(name)`（被 overrides 覆盖的除外），`layoutStar(hash, dynasty, poemCount, flags)` 给出坐标、尺寸和种子。布局规则：朝代决定半径带（先秦在中心，向外依次为汉魏、唐、五代、宋、元、清），加高斯展宽、4 条螺旋臂、中心鼓包；尺寸 `1.4 + 0.45 * log2(1 + poemCount)`，名家 ×2，夹在 1.2 到 20。这样 stars 只有约 55KB。
 
-## 3. bios.bin（主包内置，`miniprogram/data/bios.bin.zst`）
+## 3. bios.bin（数据分包，`miniprogram/pkg-data/bios.js`，服务器 `embedded/bios.bin.zst`）
 
 zstd 解压后：16 字节文件头（magic `SYBI`、u16 formatVersion、u16 保留、u32 count、u32 dataVersion），然后 `Uint32 offsets[count+1]`，然后 UTF-8 正文区。偏移用 `formats.biosLayout(count)` 计算。
 
 - count 等于 stars 的 count，**行顺序与 stars 相同**。
 - `offsets[i] === offsets[i+1]` 表示没有小传，卡片隐藏简介区。
 
-## 4. search-meta.json（主包内置，`miniprogram/data/search-meta.json.zst`）
+## 4. search-meta.json（主包内置，`miniprogram/data/search-meta.js`，服务器 `embedded/search-meta.json.zst`）
 
 zstd 压缩的 UTF-8 JSON，结构见 `SearchMeta` 类型：
 
@@ -143,7 +141,9 @@ zstd 压缩的 UTF-8 JSON，结构见 `SearchMeta` 类型：
 
 ### 5.3 单诗人文件
 
-服务器路径 `poets/{dynastySlug}/{poetId}.zst`，用 `formats.singlePoetPath(dynasty, poetId)` 生成。内容就是该诗人在朝代包里的那个 zstd frame，**逐字节相同**，永远是 complete。下载后校验文件大小等于 `stars.frameBytes[poetIndex]`。
+服务器路径 `poets/{dynastySlug}/{poetId}.zst`，用 `formats.singlePoetPath(dynasty, poetId)` 生成。内容就是该诗人在朝代包里的那个 zstd frame，**逐字节相同**，永远是 complete。下载后校验：能解压、`frame.id` 等于请求的 poetId、`poems.length === stars.poemCounts[poetIndex]`。
+
+解码函数都在 [`miniprogram/data/loader.js`](../miniprogram/data/loader.js)：`decodePackHeader`（32 字节）、`decodePackHead`（头 + 索引，返回 `find(poetIdHash)`）、`decodePoetFrame`、`decodeCatalog`。`decodeCatalog` 返回列式结构：`poetIndex`/`poemIndex`/`cipaiId`（Uint16Array）、`genreForm`/`flags`（Uint8Array）、全部诗题拼成的 `text` 和 `textOffsets`（UTF-16 偏移），以及 `refAt(k)`、`titleAt(k)`、`refIndexAtChar(pos)`。整库子串搜索就是在 `text` 上循环 `indexOf`。
 
 ### 5.4 catalog（搜索目录）
 
@@ -200,8 +200,9 @@ zstd 压缩的 UTF-8 JSON，结构见 `SearchMeta` 类型：
 
 - 词牌：宋词取 `rhythmic`，五代词取 `rhythmic`，纳兰取标题；按 `·` 或 `・` 切开取前半，转简体后去空白。
 - `POEM_FLAG.TANG300` / `SONG300`：源数据 tags 含「唐诗三百首」/「宋词三百首」。
-- 名家（`POET_FLAG.FAMOUS`）：至少有一首诗带上述任一标记（实测 167 位）。
-- `famous-selected` 包：名家诗人 × 带选本标记的诗（实测 1383 首）。
+- 选本标记：tags 含「唐诗三百首」「宋词三百首」「古诗三百首」「小学古诗」「初中古诗」「高中古诗」之一。
+- 名家（`POET_FLAG.FAMOUS`）：至少有一首诗带选本标记（实测 240 位）。
+- `famous-selected` 包：名家诗人 × 带选本标记的诗（实测 865 首）；`famous-full` 包：名家诗人的全部诗作（实测 104414 首）。
 
 ## 7. 服务器目录与 manifest
 
