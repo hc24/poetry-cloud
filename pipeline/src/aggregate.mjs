@@ -18,12 +18,35 @@ function bioPriority(dynastyCode) {
   return ['ci', 'song', 'tang', 'nantang'];
 }
 
+// Some upstream bios repeat the same paragraph several times, separated by spaces.
+function dropRepeatedSegments(text) {
+  const seen = new Set();
+  return text
+    .split('\n')
+    .map((line) =>
+      line
+        .split(' ')
+        .filter((seg) => {
+          if (seg.length < 12) return true;
+          if (seen.has(seg)) return false;
+          seen.add(seg);
+          return true;
+        })
+        .join(' ')
+        .trim()
+    )
+    .filter(Boolean)
+    .join('\n');
+}
+
 function cleanBio(text) {
-  return t2s(String(text || ''))
-    .replace(/\r/g, '')
-    .replace(/[ \t\u3000]+/g, ' ')
-    .replace(/\n{2,}/g, '\n')
-    .trim();
+  return dropRepeatedSegments(
+    t2s(String(text || ''))
+      .replace(/\r/g, '')
+      .replace(/[ \t\u3000]+/g, ' ')
+      .replace(/\n{2,}/g, '\n')
+      .trim()
+  );
 }
 
 export function aggregate(poems, bioSources, { log = console.log } = {}) {

@@ -18,8 +18,8 @@
     },
     "bios": {
       "path": "embedded/bios.bin.zst",
-      "bytes": 739501,
-      "sha256": "3706fd9c970cf0353d8dd4e67401dac1735da662ef819ad2e183f4c5749831ef"
+      "bytes": 738730,
+      "sha256": "64738ea6fcdcc0d0deafba9fd15a598eacc96af02f1b12f384669d219c9a931b"
     },
     "searchMeta": {
       "path": "embedded/search-meta.json.zst",

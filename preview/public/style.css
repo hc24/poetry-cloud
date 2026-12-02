@@ -58,7 +58,8 @@ canvas#galaxy { position: fixed; inset: 0; width: 100vw; height: 100vh; touch-ac
 }
 .sheet-head {
   position: sticky; top: 0; z-index: 1; padding: 22px 36px 12px 0; margin-right: -4px;
-  background: linear-gradient(rgba(14, 15, 32, 0.98) 80%, rgba(14, 15, 32, 0));
+  background: #0e0f20;
+  box-shadow: 0 10px 12px -6px #0e0f20;
 }
 .sheet .close { position: absolute; right: -10px; top: 12px; background: none; border: 0; color: var(--muted); font-size: 26px; cursor: pointer; padding: 4px 8px; }
 .sheet-head h2 { margin: 0; font-size: 26px; letter-spacing: 0.15em; font-weight: 500; }
