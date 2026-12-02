@@ -23,7 +23,8 @@ function offlineError(code, message) {
  * @param {() => import('../types/contracts').StarsData} deps.getStars
  * @param {() => Promise<Uint8Array>} deps.getSelectedPack
  * @param {{ decompress(b: Uint8Array): Uint8Array }} deps.fzstd
- * @returns {import('../types/contracts').OfflineStore & { getCatalogs(): Promise<any[]>, releaseCatalogs(): void, hasServer(): boolean, packForDynasty(d:number): string }}
+ * @returns {import('../types/contracts').OfflineStore & { getCatalogs(): Promise<any[]>, releaseCatalogs(): void, hasServer(): boolean,
+ *   packForDynasty(d:number): string, packEntries(): import('../types/contracts').PackEntry[], isReady(id: string): boolean }}
  */
 function createOfflineStore(deps) {
   const { wx, config, fzstd } = deps;
@@ -463,6 +464,7 @@ function createOfflineStore(deps) {
     return frame && frame.id === poetId && frame.complete && frame.poems.length === poemCount;
   }
 
+  /** @returns {Promise<import('../types/contracts').PoetPoemsResult>} */
   async function getPoetPoems(poetIndex, opts = {}) {
     await init();
     const stars = deps.getStars();

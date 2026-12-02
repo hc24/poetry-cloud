@@ -81,6 +81,7 @@ function createCamera() {
     }
   }
 
+  /** @returns {import('../types/contracts').CameraState} */
   function snapshot() {
     return { target: [state.target[0], state.target[1], state.target[2]], distance: state.distance, yaw: state.yaw, pitch: state.pitch };
   }
