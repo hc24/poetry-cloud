@@ -17,6 +17,7 @@ const PIPELINE = join(ROOT, 'pipeline');
 const DIST = join(ROOT, 'dist', 'poetry', `v${DATA_VERSION}`);
 const MP_DATA = join(ROOT, 'miniprogram', 'data');
 const MP_PKG_DATA = join(ROOT, 'miniprogram', 'pkg-data');
+const GENERATED_JS = ['stars.js', 'search-meta.js', 'bios.js', 'famous-selected.js'];
 
 async function put(path, buf) {
   await mkdir(dirname(path), { recursive: true });
@@ -136,6 +137,9 @@ export async function build({ log = console.log } = {}) {
   await put(join(ROOT, 'manifests', `v${DATA_VERSION}.json`), manifestJson);
 
   // Main package: what the galaxy needs at launch. Subpackage pkg-data: loaded with require.async.
+  for (const dir of [MP_DATA, MP_PKG_DATA]) {
+    for (const name of GENERATED_JS) await rm(join(dir, name), { force: true });
+  }
   await put(join(MP_DATA, 'stars.js'), toJsModule(starsZ));
   await put(join(MP_DATA, 'search-meta.js'), toJsModule(searchMetaZ));
   await put(join(MP_PKG_DATA, 'bios.js'), toJsModule(biosZ));

@@ -20,8 +20,22 @@ const EXPECTED = {
   poets: 13441,
   forms: { [FORM.QIJUE]: 83434, [FORM.QILV]: 68587, [FORM.WULV]: 60573, [FORM.WUJUE]: 17137, [FORM.SIYAN]: 4989 },
 };
-const EMBEDDED_MAIN_LIMIT = 400 * 1024;
+// WeChat limit is 2MB per package; keep headroom for growth.
+const MAIN_PACKAGE_LIMIT = 600 * 1024;
 const PKG_DATA_LIMIT = 1900 * 1024;
+
+// Files the uploader ships: everything except docs and type declarations.
+async function packageBytes(dir, include) {
+  const { readdir } = await import('node:fs/promises');
+  let total = 0;
+  for (const entry of await readdir(dir, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile()) continue;
+    const p = join(entry.parentPath || entry.path, entry.name);
+    if (p.endsWith('.md') || p.endsWith('.d.ts') || !include(p)) continue;
+    total += (await stat(p)).size;
+  }
+  return total;
+}
 
 let failures = 0;
 function check(ok, message) {
@@ -143,11 +157,12 @@ async function main() {
   check(singlesCount === manifest.singles.count, `single poet files: ${singlesCount}`);
 
   const b64 = (n) => Math.ceil(n / 3) * 4;
-  const mainBytes = (await stat(join(ROOT, 'miniprogram/data/stars.js'))).size + (await stat(join(ROOT, 'miniprogram/data/search-meta.js'))).size;
-  const pkgBytes = (await stat(join(ROOT, 'miniprogram/pkg-data/bios.js'))).size + (await stat(join(ROOT, 'miniprogram/pkg-data/famous-selected.js'))).size;
-  check(mainBytes <= EMBEDDED_MAIN_LIMIT, `main package data ${(mainBytes / 1024).toFixed(0)}KB <= ${EMBEDDED_MAIN_LIMIT / 1024}KB`);
+  const mainData = (await stat(join(ROOT, 'miniprogram/data/stars.js'))).size + (await stat(join(ROOT, 'miniprogram/data/search-meta.js'))).size;
+  check(mainData === b64(manifest.embedded.stars.bytes) + b64(manifest.embedded.searchMeta.bytes) + 2 * 'module.exports="";\n'.length, 'main package data modules match the manifest');
+  const mainBytes = await packageBytes(join(ROOT, 'miniprogram'), (p) => !p.includes('/pkg-data/'));
+  const pkgBytes = await packageBytes(join(ROOT, 'miniprogram', 'pkg-data'), () => true);
+  check(mainBytes <= MAIN_PACKAGE_LIMIT, `main package ${(mainBytes / 1024).toFixed(0)}KB <= ${MAIN_PACKAGE_LIMIT / 1024}KB`);
   check(pkgBytes <= PKG_DATA_LIMIT, `pkg-data subpackage ${(pkgBytes / 1024).toFixed(0)}KB <= ${PKG_DATA_LIMIT / 1024}KB`);
-  check(mainBytes >= b64(manifest.embedded.stars.bytes), 'embedded JS modules are present');
 
   console.log(failures === 0 ? 'verify: all checks passed' : `verify: ${failures} check(s) failed`);
   process.exit(failures === 0 ? 0 : 1);
