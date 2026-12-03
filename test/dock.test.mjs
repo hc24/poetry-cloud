@@ -105,9 +105,10 @@ test('star-dock: captions play once when first shown, then go away', () => {
   withFakeTimers((advance, timers) => {
     const rt = installRuntime({});
     const dock = rt.loadComponent(MP + 'components/star-dock/index.js');
+    dock.setProp('guide', false);
     dock.setProp('captions', true);
-    assert.equal(dock.data.intro, false, 'not while hidden');
-    dock.setProp('show', true);
+    assert.equal(dock.data.intro, false, 'not while something else (onboarding, the daily card) is in the way');
+    dock.setProp('guide', true);
     assert.equal(dock.data.intro, true);
     assert.deepEqual(dock.data.items.map((i) => i.label), ['今日之星', '我的星图', '真诗还是云诗']);
     const delays = dock.data.items.map((i) => i.delay);
@@ -118,8 +119,8 @@ test('star-dock: captions play once when first shown, then go away', () => {
     advance(8000);
     assert.equal(dock.data.intro, false);
 
-    dock.setProp('show', false);
-    dock.setProp('show', true);
+    dock.setProp('guide', false);
+    dock.setProp('guide', true);
     assert.equal(dock.data.intro, false, 'does not replay when the dock reappears');
     assert.equal(timers.length, 0);
   });
@@ -129,7 +130,7 @@ test('star-dock: no captions after the first launches', () => {
   withFakeTimers(() => {
     const dock = installRuntime({}).loadComponent(MP + 'components/star-dock/index.js');
     dock.setProp('captions', false);
-    dock.setProp('show', true);
+    dock.setProp('guide', true);
     assert.equal(dock.data.intro, false);
   });
 });
@@ -139,7 +140,7 @@ test('star-dock: the hint fades on its own or on the first tap, and reports once
     const rt = installRuntime({});
     const dock = rt.loadComponent(MP + 'components/star-dock/index.js');
     dock.setProp('hint', true);
-    dock.setProp('show', true);
+    dock.setProp('guide', true);
     assert.equal(dock.data.hintOn, true);
     assert.equal(dock.events.filter((e) => e.name === 'hintshown').length, 1);
     advance(9500);
@@ -148,7 +149,7 @@ test('star-dock: the hint fades on its own or on the first tap, and reports once
 
     const second = rt.loadComponent(MP + 'components/star-dock/index.js');
     second.setProp('hint', true);
-    second.setProp('show', true);
+    second.setProp('guide', true);
     second.tap({ currentTarget: { dataset: { key: 'game' } } });
     assert.equal(second.data.hintOn, false, 'the first tap dismisses it');
     assert.deepEqual(second.events.map((e) => e.name), ['hintshown', 'hintdone', 'game']);
@@ -173,6 +174,6 @@ test('dock markup: three distinct icons, clear touch targets, dots, nothing cros
   assert.match(wxml, /class="dot /);
   assert.match(wxml, /轻触下方的星，开始今天的诗云/);
   const galaxy = read('pages/galaxy/index.wxml');
-  assert.match(galaxy, /<star-dock\b[^>]*show="\{\{[^}]*poetIndex < 0[^}]*journeyOpen[^}]*posterOpen/s, 'hidden while a sheet or panel is open');
+  assert.match(galaxy, /<star-dock\b[^>]*away="\{\{[^}]*poetIndex !== -1[^}]*journeyOpen[^}]*posterOpen/s, 'tucked away only while a sheet or panel is open');
   assert.ok(!galaxy.includes('game-star'), 'the old cross-shaped game star is gone');
 });

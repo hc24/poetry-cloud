@@ -1,6 +1,6 @@
-<view class="hint {{show && hintOn ? 'on' : ''}}"><text>轻触下方的星，开始今天的诗云</text></view>
+<view class="hint {{!away && hintOn ? 'on' : ''}}"><text>轻触下方的星，开始今天的诗云</text></view>
 
-<view class="dock {{show ? 'show' : ''}}">
+<view class="dock {{away ? 'away' : ''}}">
   <view
     wx:for="{{items}}"
     wx:key="key"

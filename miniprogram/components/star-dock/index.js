@@ -12,7 +12,10 @@ const HINT_MS = 9000;
 
 Component({
   properties: {
-    show: { type: Boolean, value: false },
+    // Tucked away (invisible, not tappable) while a sheet or panel owns the screen. Visible by default.
+    away: { type: Boolean, value: false },
+    // Captions and the hint wait until nothing else (onboarding modal, today's card) is in the way.
+    guide: { type: Boolean, value: true },
     captions: { type: Boolean, value: false },
     hint: { type: Boolean, value: false },
     dailyDot: { type: Boolean, value: false },
@@ -27,8 +30,8 @@ Component({
   },
 
   observers: {
-    'show, captions, hint'(show, captions, hint) {
-      if (!show) return;
+    'guide, captions, hint'(guide, captions, hint) {
+      if (!guide) return;
       if (captions && !this.introPlayed) {
         this.introPlayed = true;
         this.setData({ intro: true });

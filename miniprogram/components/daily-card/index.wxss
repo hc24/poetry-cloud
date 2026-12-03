@@ -2,7 +2,8 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* Sits above the star dock (36rpx + 132rpx tall) so the dock stays visible and tappable. */
+  bottom: calc(176rpx + env(safe-area-inset-bottom));
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -18,16 +19,16 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
   top: -140rpx;
-  background: linear-gradient(to bottom, rgba(4, 5, 14, 0), rgba(4, 5, 14, 0.72) 38%, rgba(4, 5, 14, 0.86));
+  bottom: -60rpx;
+  background: linear-gradient(to bottom, rgba(4, 5, 14, 0), rgba(4, 5, 14, 0.72) 30%, rgba(4, 5, 14, 0.78) 72%, rgba(4, 5, 14, 0));
 }
 .body {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40rpx 64rpx calc(56rpx + env(safe-area-inset-bottom));
+  padding: 40rpx 64rpx 24rpx;
   text-align: center;
 }
 .wrap.on .r0,

@@ -18,6 +18,9 @@ const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
 const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index'];
 
+const dockAwayExpr = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8').match(/<star-dock\b[\s\S]*?away="\{\{([^"]*)\}\}"/)[1];
+const dockVisible = (data) => !new Function('scope', `with (scope) { return (${dockAwayExpr}); }`)(data);
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms = 5000) {
   const end = Date.now() + ms;
@@ -165,8 +168,11 @@ test('galaxy page: today\'s star, light-up, milestone, skins, panel', { skip }, 
   assert.deepEqual(calls.find((c) => c[0] === 'setLitStars'), ['setLitStars', stars.count]);
   clearTimeout(page.dailyTimer);
 
+  page.setData({ status: 'ready' });
+  assert.equal(dockVisible(page.data), true, 'dock is visible before the daily card');
   await page.showDaily({ auto: true });
   assert.equal(page.data.dailyVisible, true);
+  assert.equal(dockVisible(page.data), true, 'dock stays visible while the daily card is up');
   assert.equal(page.data.halo.show, true);
   assert.deepEqual([page.data.halo.x, page.data.halo.y], [120, 300]);
   const fly = calls.find((c) => c[0] === 'flyTo');
@@ -176,6 +182,7 @@ test('galaxy page: today\'s star, light-up, milestone, skins, panel', { skip }, 
 
   page.hideDaily();
   assert.equal(page.data.dailyVisible, false);
+  assert.equal(dockVisible(page.data), true, 'and after it');
   const flights = () => calls.filter((c) => c[0] === 'flyTo').length;
   await page.showDaily({ auto: true });
   assert.equal(flights(), 1, 'shown once per day');

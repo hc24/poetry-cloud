@@ -64,17 +64,9 @@
     <text class="error-text">{{errorMessage}}</text>
   </view>
 
-  <poet-sheet
-    poet-index="{{poetIndex}}"
-    focus-poem-index="{{focusPoemIndex}}"
-    bind:close="onSheetClose"
-    bind:requestpack="onRequestPack"
-    bind:requestmode="onRequestMode"
-    bind:viewed="onSheetViewed"
-  />
-
   <star-dock
-    show="{{status === 'ready' && poetIndex < 0 && !dailyVisible && !journeyOpen && !posterOpen && !showOnboarding}}"
+    away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
+    guide="{{status === 'ready' && !showOnboarding && !dailyVisible}}"
     captions="{{dockCaptions}}"
     hint="{{dockHint}}"
     daily-dot="{{dots.daily}}"
@@ -84,6 +76,15 @@
     bind:progress="openJourney"
     bind:game="goGame"
     bind:hintshown="onDockHintShown"
+  />
+
+  <poet-sheet
+    poet-index="{{poetIndex}}"
+    focus-poem-index="{{focusPoemIndex}}"
+    bind:close="onSheetClose"
+    bind:requestpack="onRequestPack"
+    bind:requestmode="onRequestMode"
+    bind:viewed="onSheetViewed"
   />
 
   <daily-card
