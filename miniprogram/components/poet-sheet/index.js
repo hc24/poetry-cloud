@@ -3,7 +3,8 @@ const data = require('../../data/index');
 const C = require('../../shared/constants');
 const { getOfflineStore } = require('../../services/offlineStore');
 const { getSettings } = require('../../services/settings');
-const { loadRelations, peekRelations } = require('../../services/relations');
+const { loadRelations, peekRelations, relationsLoadError } = require('../../services/relations');
+const { diagnosticsOn, missingFile } = require('../../services/debug');
 const { bioLayout, linesHeightPx, estimateLines } = require('../../shared/bioClamp');
 
 const PAGE = 30;
@@ -56,6 +57,7 @@ Component({
     packId: '',
     packName: '',
     friends: [],
+    friendsNote: '',
     // Biography: collapsed to three lines until the text is known to be longer, then a toggle.
     bioLong: false,
     bioClamp: true,
@@ -96,6 +98,7 @@ Component({
         packId: C.PACK_IDS.dynasty(dyn.slug),
         packName: dyn.name,
         friends: [],
+        friendsNote: '',
       });
 
       if (stars.flags[i] & C.POET_FLAG.HAS_BIO) {
@@ -116,7 +119,8 @@ Component({
         const friends = index
           ? index.neighbors(i).slice(0, MAX_FRIENDS).map((n) => ({ index: n.to, name: stars.nameAt(n.to), rel: n.chip, color: C.DYNASTIES[stars.dynasty[n.to]].color }))
           : [];
-        this.setData({ friends });
+        const note = friends.length || !diagnosticsOn() ? '' : index ? '诗友: 无记录' : `诗友: ${missingFile(relationsLoadError()) ? `缺少 ${missingFile(relationsLoadError())}` : '数据未加载'}`;
+        this.setData({ friends, friendsNote: note });
       };
       const ready = peekRelations();
       if (ready) show(ready);

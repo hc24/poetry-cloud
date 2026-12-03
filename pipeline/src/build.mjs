@@ -18,7 +18,8 @@ const PIPELINE = join(ROOT, 'pipeline');
 const DIST = join(ROOT, 'dist', 'poetry', `v${DATA_VERSION}`);
 const MP_DATA = join(ROOT, 'miniprogram', 'data');
 const MP_PKG_DATA = join(ROOT, 'miniprogram', 'pkg-data');
-const GENERATED_JS = ['stars.js', 'search-meta.js', 'bios.js', 'famous-selected.js', 'relations.js'];
+// relations.js is committed (see pipeline/src/relations/generate.mjs): the build rewrites it but never deletes it.
+const GENERATED_JS = ['stars.js', 'search-meta.js', 'bios.js', 'famous-selected.js'];
 
 async function put(path, buf) {
   await mkdir(dirname(path), { recursive: true });

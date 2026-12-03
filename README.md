@@ -23,7 +23,21 @@ npm run verify        # 校验构建结果
 npm test              # 契约、服务、页面测试
 ```
 
-诗词数据不入库，所以 **clone 之后必须先跑一次 `npm run build:data`**，它会生成 `miniprogram/data/*.js`、`miniprogram/pkg-data/*.js` 和服务器目录 `dist/poetry/v1/`。
+诗词数据不入库，所以 **clone 之后必须先跑一次 `npm run build:data`**，它会生成 `miniprogram/data/stars.js`、`search-meta.js`、`miniprogram/pkg-data/bios.js`、`famous-selected.js` 和服务器目录 `dist/poetry/v1/`。诗人关系数据 `pkg-data/relations.js` 已经入库，不需要构建（见下一节）。
+
+### 拉取（git pull）之后需要做什么
+
+一句话：`git pull && npm run doctor`。`doctor` 逐个检查小程序运行需要的文件，缺什么、怎么补会直接告诉你，并打印开发版/体验版真机星图左下角应显示的指纹。
+
+| 文件 | 来源 | 拉取后 |
+|---|---|---|
+| `miniprogram/pkg-data/relations.js`（关系边，约 4KB）、`relations-lib.js`、`view-layout.js` | **已入库** | 拉取即有，不需要构建 |
+| `miniprogram/data/stars.js`、`search-meta.js`，`miniprogram/pkg-data/bios.js`、`famous-selected.js` | 构建产物（来自上游诗词，按许可和体积不入库） | 第一次 clone 后跑 `npm ci && npm ci --prefix pipeline && npm run build:data`；之后只在 `pipeline/source.lock.json` 或编码格式变了才需要重跑 |
+| `dist/poetry/v1/`、`manifests/` | 构建产物 | 只有部署诗库服务器时需要 |
+
+关系边由 `npm run build:relations`（或 `npm run build:data`）从人工整理文件、排除清单和诗题挖掘重新生成并**提交**；`npm test` 会检查入库的 `relations.js` 与重新生成的结果逐字节一致，改了输入忘记重新生成会测试失败。构建不会删除它。
+
+开发版和体验版（`wx.getAccountInfoSync().miniProgram.envVersion` 不是 `release`，读不到时也按开发版处理）会显示诊断：点诗人后弹出「关系:…」提示（ok、无边、缺少 `pkg-data/relations.js`、setLinks 异常、GL 错误……），星图左下角有一行很小的指纹 `build r6 · rel 835#2a4b93`（代码修订号、边数和数据哈希，应与 `npm run doctor` 打印的一致），诗人卡片里没有「诗友」一行时会用灰色小字说明原因。想关掉：`wx.setStorageSync('shiyun:debug:v1', 'off')`，想在正式版打开：`'on'`。
 
 ### 在微信开发者工具里打开
 
@@ -93,7 +107,7 @@ miniprogram/
   shared/      两端共用：常量与编码、二进制布局、星图布局、UTF-8、SHA-256；小程序侧的 topbar（胶囊定位）、share（分享卡片）、countup（数字滚动）
   types/       接口类型（contracts.d.ts）与运行时声明
   data/        内置数据读取（index.js、loader.js）；构建产物 stars.js、search-meta.js
-  pkg-data/    数据分包；构建产物 bios.js、famous-selected.js、relations.js，入库的 relations-lib.js（关系数据的解码与索引）、view-layout.js（按朝代排布星图的算法）
+  pkg-data/    数据分包；构建产物 bios.js、famous-selected.js；入库的 relations.js（关系边）、relations-lib.js（关系数据的解码与线的几何）、view-layout.js（按朝代排布星图的算法）
   assets/      图标和分享封面
   vendor/      fzstd（zstd 解压）
   engine/      星图渲染引擎（不依赖 wx，可在浏览器运行）
@@ -145,7 +159,7 @@ CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑�
 
 点一颗诗人星，星图上会从它向有关系的诗人星画出淡淡的细弧线（诗云模式里不显示，朝代筛选掉的诗人也不画），诗人卡片里有「诗友」一行，点芯片飞到那位诗人。第一版只覆盖热门诗人：诗作数量前 500 的诗人加全部名家，约 840 条边，类型有师、友、唱和、亲、僚、敌。
 
-`npm run build:data` 会一并生成关系数据（`miniprogram/pkg-data/relations.js`，约 4KB，在数据分包里，不占主包），也可以只重算它：`npm run build:relations`，会打印每个来源的条数、各类型条数和核心诗人里没有任何边的人数。
+关系数据（`miniprogram/pkg-data/relations.js`，约 4KB，在数据分包里，不占主包）**入库**，拉取即有。`npm run build:data` 会一并重算它，也可以只重算：`npm run build:relations`，会打印每个来源的条数、各类型条数和核心诗人里没有任何边的人数；结果没变时文件不会有差异。
 
 数据来源和许可（都没有非商业限制）：
 

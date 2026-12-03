@@ -8,6 +8,7 @@ function createRelationsLoader({ loadLib, decode, starCount, delay = (ms) => new
   let index = null;
   let running = null;
   let mismatch = false;
+  let lastError = '';
 
   async function run() {
     for (let n = 0; ; n++) {
@@ -19,8 +20,10 @@ function createRelationsLoader({ loadLib, decode, starCount, delay = (ms) => new
           return null;
         }
         index = loaded;
+        lastError = '';
         return index;
       } catch (err) {
+        lastError = String(err && err.message ? err.message : err);
         warn(`[relations] subpackage not ready (${n + 1}/${RETRY_MS.length + 1}): ${err && err.message ? err.message : err}`);
         if (n >= RETRY_MS.length) return null;
         await delay(RETRY_MS[n]);
@@ -36,6 +39,8 @@ function createRelationsLoader({ loadLib, decode, starCount, delay = (ms) => new
       return running;
     },
     peek: () => index,
+    /** The message of the last failed load (empty after a success), e.g. which module was missing. */
+    lastError: () => lastError,
   };
 }
 
@@ -45,4 +50,4 @@ const loader = createRelationsLoader({
   starCount: () => data.getStars().count,
 });
 
-module.exports = { createRelationsLoader, loadRelations: loader.load, peekRelations: loader.peek };
+module.exports = { createRelationsLoader, loadRelations: loader.load, peekRelations: loader.peek, relationsLoadError: loader.lastError };

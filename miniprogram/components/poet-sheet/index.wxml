@@ -41,6 +41,8 @@
       </view>
     </view>
 
+    <view class="friends-note" wx:elif="{{friendsNote}}">{{friendsNote}}</view>
+
     <view class="bio {{bioExpanded ? 'expanded' : ''}}" wx:if="{{bio}}">
       <view class="bio-clip" style="max-height: {{bioMax}}px;">
         <view class="bio-text {{bioClamp ? 'clamp' : ''}}"><text user-select="{{bioExpanded}}">{{bio}}</text></view>

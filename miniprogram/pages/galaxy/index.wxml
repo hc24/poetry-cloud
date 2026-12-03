@@ -52,6 +52,7 @@
 
   <view class="bloom" wx:if="{{bloom}}"></view>
   <view class="whisper" wx:if="{{whisper}}"><text>{{whisper}}</text></view>
+  <view class="build-info" wx:if="{{buildInfo}}"><text>{{buildInfo}}</text></view>
 
   <view class="hint" wx:if="{{status === 'ready' && poetIndex < 0 && !dailyVisible && !journeyOpen && !dockHint && !fishVisible}}">{{cloudOn ? '轻点汉字，从云里捞一句诗' : '单指旋转 · 双指缩放 · 轻点星辰看诗人'}}</view>
 

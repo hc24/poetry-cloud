@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const shared = require('../../../miniprogram/pkg-data/relations-lib.js');
 
-export const { REL, REL_ORDER, REL_CHIPS, FORMAT_VERSION, HEADER_BYTES, EDGE_BYTES, decodeEdges, createIndex, chipText, primaryType } = shared;
+export const { REL, REL_ORDER, REL_CHIPS, FORMAT_VERSION, HEADER_BYTES, EDGE_BYTES, decodeEdges, createIndex, chipText, primaryType, dataHash } = shared;
 
 // Names used in the curated file and in reports.
 export const REL_NAMES = { [REL.TEACH]: '师承', [REL.FRIEND]: '友', [REL.CHANT]: '唱和', [REL.KIN]: '亲属', [REL.COLLEAGUE]: '同僚', [REL.RIVAL]: '对手' };

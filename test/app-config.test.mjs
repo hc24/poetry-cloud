@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, posix, relative, sep } from 'node:path';
+import { dirname, join, posix, relative, sep } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -155,8 +156,45 @@ test('each package stays under the 2MB limit', () => {
 
 test('require.async targets live in a declared subpackage', () => {
   const subRoots = (app.subPackages || app.subpackages || []).map((s) => s.root);
-  const src = readFileSync(join(MP, 'data', 'index.js'), 'utf8');
-  for (const m of src.matchAll(/require\.async\('\.\.\/([^']+)'\)/g)) {
-    assert.ok(subRoots.some((r) => m[1].startsWith(r + '/')), `${m[1]} is not inside a subpackage root`);
+  let found = 0;
+  for (const file of walk(MP).filter((f) => f.endsWith('.js'))) {
+    for (const m of readFileSync(file, 'utf8').matchAll(/require\.async\('([^']+)'\)/g)) {
+      found++;
+      const target = posix.relative(posixRel(MP), posix.join(dirname(posixRel(file)), m[1]));
+      assert.ok(subRoots.some((r) => target.startsWith(r + '/')), `${posixRel(file)}: ${m[1]} is not inside a subpackage root`);
+    }
   }
+  assert.ok(found >= 4, `${found} require.async calls`);
+});
+
+test('every require into pkg-data or data points at a file that exists after a clone (committed) or after npm run build:data (generated)', async () => {
+  const tracked = new Set(execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean));
+  const build = readFileSync(join(ROOT, 'pipeline/src/build.mjs'), 'utf8');
+  const generated = new Set(
+    [...build.match(/GENERATED_JS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].flatMap((m) => [`miniprogram/data/${m[1]}`, `miniprogram/pkg-data/${m[1]}`])
+  );
+  // The relation edges are written by pipeline/src/relations/generate.mjs and committed.
+  const { RELATIONS_JS } = await import('../pipeline/src/relations/generate.mjs');
+  assert.equal(relative(ROOT, RELATIONS_JS).split(sep).join('/'), 'miniprogram/pkg-data/relations.js');
+  assert.ok(tracked.has('miniprogram/pkg-data/relations.js'));
+  const subRoots = (app.subPackages || app.subpackages || []).map((p) => p.root);
+  assert.ok(subRoots.includes('pkg-data'));
+  let checked = 0;
+  for (const file of walk(MP).filter((f) => f.endsWith('.js'))) {
+    const src = readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/require(?:\.async)?\(\s*'(\.{1,2}\/[^']+)'\s*\)/g)) {
+      const raw = relative(ROOT, join(dirname(file), m[1])).split(sep).join('/');
+      const target = raw.endsWith('.js') ? raw : `${raw}.js`;
+      if (!/^miniprogram\/(pkg-data|data)\//.test(target)) continue;
+      checked++;
+      const where = `${relative(ROOT, file)} requires ${m[1]}`;
+      assert.match(m[1], /^\.{1,2}\//, `${where}: a relative path with ./ or ../`);
+      assert.ok(tracked.has(target) || generated.has(target), `${where}: ${target} is neither committed nor produced by npm run build:data`);
+      // Exact case: on a case-insensitive disk a wrong-case name would work locally and fail on the phone.
+      if (existsSync(join(ROOT, target))) assert.ok(readdirSync(dirname(join(ROOT, target))).includes(target.split('/').pop()), `${where}: file name case`);
+    }
+  }
+  assert.ok(checked >= 8, `${checked} requires checked`);
+  // A subpackage file may only be reached from outside through a path that stays inside the subpackage root.
+  for (const t of tracked) if (t.startsWith('miniprogram/pkg-data/') && t.endsWith('.js') && !t.includes('placeholder')) assert.ok(!/miniprogram\/(?!pkg-data)/.test(t.slice('miniprogram/pkg-data/'.length)));
 });

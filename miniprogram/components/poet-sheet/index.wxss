@@ -127,6 +127,11 @@
   height: 10rpx;
   border-radius: 5rpx;
 }
+.friends-note {
+  margin-top: 20rpx;
+  font-size: 20rpx;
+  color: #6f6c80;
+}
 .friends-label,
 .friend-rel {
   font-size: 20rpx;

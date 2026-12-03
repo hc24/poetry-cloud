@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { createWxMock } from './support/wx-mock.mjs';
 import { installRuntime } from './support/mp-runtime.mjs';
+import { fakeGl } from './support/fake-gl.mjs';
 import { encodeEdges, decodeEdges, createIndex, REL, REL_NAMES, REL_BY_NAME, typeNames } from '../pipeline/src/relations/runtime.mjs';
 import { buildKeyIndex, mineTitles, acceptMined, minedWeight } from '../pipeline/src/relations/mine-titles.mjs';
 import { buildRelations, validateCurated, CORE_TOP, NODE_TOP } from '../pipeline/src/relations/index.mjs';
@@ -346,6 +347,46 @@ test('poet sheet: 诗友 chips with the relation word, tapping one asks the page
 });
 
 
+function sheetWith(stub) {
+  const servicePath = require.resolve(join(MP, 'services/relations.js'));
+  const saved = require.cache[servicePath];
+  require.cache[servicePath] = { id: servicePath, filename: servicePath, loaded: true, exports: stub };
+  try {
+    const rt = installRuntime(globalThis.wx);
+    return rt.loadComponent(join(MP, 'components/poet-sheet/index.js'));
+  } finally {
+    require.cache[servicePath] = saved;
+  }
+}
+
+test('poet sheet: without relation data, or without edges, a development build says why the 诗友 row is missing; release stays quiet', { skip }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'syu-note-'));
+  try {
+    const wx = createWxMock({ userDataPath: dir });
+    installRuntime(wx);
+    require(join(MP, 'services/settings.js')).updateSettings({ mode: 'poets' });
+    const wait = () => new Promise((r) => setTimeout(r, 40));
+    const cases = [
+      ['develop', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => "module 'pkg-data/relations.js' is not defined" }, '诗友: 缺少 pkg-data/relations.js'],
+      ['develop', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => 'timeout' }, '诗友: 数据未加载'],
+      ['develop', { loadRelations: async () => fakeIndex({}), peekRelations: () => fakeIndex({}), relationsLoadError: () => '' }, '诗友: 无记录'],
+      ['release', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => '' }, ''],
+    ];
+    for (const [env, stub, note] of cases) {
+      await withWx(env, async () => {
+        const sheet = sheetWith(stub);
+        sheet.setProp('poetIndex', 3);
+        await wait();
+        assert.equal(sheet.data.friendsNote, note);
+        assert.deepEqual(sheet.data.friends, []);
+      });
+    }
+    assert.match(readFileSync(join(MP, 'components/poet-sheet/index.wxml'), 'utf8'), /wx:elif="\{\{friendsNote\}\}"/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 /* ---------- loading the subpackage ---------- */
 
 test('loader: a subpackage that is not ready is retried and logged, never cached as "no data"', async () => {
@@ -426,53 +467,6 @@ function mixinWith(stub) {
 }
 
 /* ---------- engine link layer ---------- */
-
-function fakeGl() {
-  const draws = [];
-  const uniforms = {};
-  const uploads = [];
-  const state = { error: 0 };
-  const parse = (program, kind) => {
-    const names = [];
-    for (const sh of program.shaders) for (const m of sh.src.matchAll(new RegExp(`${kind}\\s+(?:highp |mediump |lowp )?\\w+\\s+(\\w+)(\\[\\d+\\])?;`, 'g'))) if (!names.includes(m[1])) names.push(m[1]);
-    return names;
-  };
-  const target = {
-    ALIASED_POINT_SIZE_RANGE: 'range',
-    ARRAY_BUFFER: 'array',
-    ACTIVE_ATTRIBUTES: 'na',
-    ACTIVE_UNIFORMS: 'nu',
-    LINES: 1,
-    POINTS: 0,
-    TRIANGLES: 4,
-    FLOAT: 5126,
-    getParameter: () => [1, 63],
-    getShaderParameter: () => true,
-    createShader: () => ({ src: '' }),
-    shaderSource: (sh, src) => (sh.src = src),
-    createProgram: () => ({ shaders: [] }),
-    attachShader: (p, sh) => p.shaders.push(sh),
-    getProgramParameter: (p, what) => (what === 'na' ? parse(p, 'attribute').length : what === 'nu' ? parse(p, 'uniform').length : true),
-    getActiveAttrib: (p, i) => ({ name: parse(p, 'attribute')[i] }),
-    getActiveUniform: (p, i) => ({ name: parse(p, 'uniform')[i] }),
-    getAttribLocation: (p, name) => parse(p, 'attribute').indexOf(name),
-    getUniformLocation: (p, name) => name,
-    createBuffer: () => ({}),
-    isContextLost: () => false,
-    getError: () => state.error,
-    bufferData: (...a) => uploads.push(['bufferData', a[1] && a[1].length]),
-    bufferSubData: () => uploads.push(['bufferSubData']),
-    useProgram: (p) => (target.current = p),
-    uniform1f: (name, v) => (uniforms[name] = v),
-    uniform1fv: (name, v) => (uniforms[name] = Array.from(v)),
-    uniform3f: (name, ...v) => (uniforms[name] = v),
-    uniform2f: (name, ...v) => (uniforms[name] = v),
-    uniform4f: (name, ...v) => (uniforms[name] = v),
-    drawArrays: (mode, first, count) => draws.push({ mode, first, count, uniforms: { ...uniforms }, program: target.current }),
-  };
-  const gl = new Proxy(target, { get: (t, k) => (k in t ? t[k] : () => undefined) });
-  return { gl, draws, uniforms, uploads, state };
-}
 
 function engineSetup(n = 6, realStars) {
   const { createEngine } = require(join(MP, 'engine/index.js'));
@@ -739,7 +733,7 @@ test('page: data that arrives after the tap draws the lines then, and wakes the 
   }
 });
 
-test('page: each outcome logs one line and, outside release builds, one toast: empty, unloaded, error, GL error, not drawn', async () => {
+test('page: every selection logs one line and, in development and trial builds, shows one toast: empty, shown, unloaded (with the missing file), error, GL error, not drawn, skipped', async () => {
   const warn = mock.method(console, 'warn', () => {});
   const error = mock.method(console, 'error', () => {});
   mock.method(console, 'log', () => {});
@@ -750,34 +744,57 @@ test('page: each outcome logs one line and, outside release builds, one toast: e
       const log = [];
       const page = { ...mixinWith({ loadRelations: async () => empty, peekRelations: () => empty }), engine: mixinPageEngine(log), data: { poetIndex: -1 }, stars: {} };
       assert.equal(page.relationsShow(5), false);
+      page.relationsShow(5);
       page.relationsHide();
       page.relationsShow(6);
-      assert.equal(logged(warn).filter((m) => m.startsWith('[relations] empty')).length, 1, 'once, not per selection');
+      assert.equal(logged(warn).filter((m) => m.startsWith('[relations] empty')).length, 2, 'one line per selection');
       assert.ok(logged(warn).some((m) => /\[relations\] empty: poet 5, edges 800, links 0/.test(m)));
-      assert.deepEqual(toasts, ['关系:该诗人无边']);
+      assert.deepEqual(toasts, ['关系:该诗人无边', '关系:已显示', '关系:该诗人无边']);
 
-      const down = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: mixinPageEngine([]), data: { poetIndex: 2 }, stars: {} };
+      const notBuilt = "module 'pkg-data/relations.js' is not defined, require args is './relations.js'";
+      const down = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => notBuilt }), engine: mixinPageEngine([]), data: { poetIndex: 2 }, stars: {} };
+      toasts.length = 0;
       down.relationsShow(2);
       await new Promise((r) => setImmediate(r));
-      assert.ok(logged(error).some((m) => /\[relations\] unloaded: poet 2, edges n\/a.*npm run build:data/.test(m)));
-      assert.equal(toasts[1], '关系:子包未就绪');
+      assert.ok(logged(error).some((m) => /\[relations\] unloaded: poet 2, edges n\/a.*relations\.js' is not defined/.test(m)));
+      assert.deepEqual(toasts, ['关系:缺少 pkg-data/relations.js']);
+      const noLib = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => "module 'pkg-data/relations-lib.js' is not defined" }), engine: mixinPageEngine([]), data: { poetIndex: 2 }, stars: {} };
+      noLib.relationsShow(2);
+      await new Promise((r) => setImmediate(r));
+      assert.equal(toasts[1], '关系:缺少 pkg-data/relations-lib.js');
+      const slow = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => 'timeout' }), engine: mixinPageEngine([]), data: { poetIndex: 2 }, stars: {} };
+      slow.relationsShow(2);
+      await new Promise((r) => setImmediate(r));
+      assert.equal(toasts[2], '关系:子包未就绪');
 
+      toasts.length = 0;
       const boom = fakeIndex({ 7: [{ to: 1, weight: 1 }] });
       const bad = { ...mixinWith({ loadRelations: async () => boom, peekRelations: () => boom }), engine: { ...mixinPageEngine([]), setLinks: () => { throw new Error('INVALID_OPERATION: bufferData'); } }, data: { poetIndex: 7 }, stars: {} };
       assert.equal(bad.relationsShow(7), false, 'a throw never reaches the tap handler');
       assert.ok(logged(error).some((m) => /\[relations\] error: poet 7.*INVALID_OPERATION/s.test(m)));
-      assert.equal(toasts[2], '关系:setLinks异常 INVALID_OPERAT');
+      assert.deepEqual(toasts, ['关系:setLinks异常 INVALID_OPERAT']);
+      // openPoet's single call: even a throwing engine ends in a report and a scheduled stop.
+      toasts.length = 0;
+      const throwing = { ...mixinWith({ loadRelations: async () => boom, peekRelations: () => boom }), engine: { ...mixinPageEngine([]), setLinks: () => {}, revealAbove: () => { throw new Error('no camera'); } }, data: { poetIndex: 7 }, size: { height: 800 }, stars: {} };
+      throwing.relationsOpen(7);
+      assert.ok(toasts.some((t) => t.startsWith('关系:setLinks异常 no camera')), toasts.join('|'));
+      const missing = { ...mixinWith({ loadRelations: async () => boom, peekRelations: () => boom }), data: { poetIndex: 7 } };
+      toasts.length = 0;
+      missing.relationsShow(7);
+      assert.deepEqual(toasts, ['关系:未执行 skip: no engine']);
 
+      mock.timers.tick(1000);
+      toasts.length = 0;
       const idx = fakeIndex({ 1: [{ to: 2, weight: 1 }], 2: [{ to: 1, weight: 1 }] });
       const glBad = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: { ...mixinPageEngine([]), getLinkState: () => ({ vertices: 144, drawn: 4, glError: 0x502 }) }, data: { poetIndex: 1 }, stars: {} };
       glBad.relationsShow(1);
       mock.timers.tick(1000);
-      assert.equal(toasts[3], '关系:GL错误0x502');
+      assert.deepEqual(toasts, ['关系:GL错误0x502']);
+      toasts.length = 0;
       const undrawn = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: { ...mixinPageEngine([]), getLinkState: () => ({ vertices: 144, drawn: 0, glError: 0 }) }, data: { poetIndex: 2 }, stars: {} };
-      undrawn.relationsLogged = {};
       undrawn.relationsShow(2);
       mock.timers.tick(1000);
-      assert.equal(toasts[4], '关系:已设线但未绘制');
+      assert.deepEqual(toasts, ['关系:已设线但未绘制']);
     });
     await withWx('release', async (toasts) => {
       const idx = fakeIndex({ 1: [{ to: 2, weight: 1 }] });
@@ -786,15 +803,20 @@ test('page: each outcome logs one line and, outside release builds, one toast: e
       mock.timers.tick(1000);
       assert.deepEqual(toasts, [], 'release builds never toast');
     });
-    const none = globalThis.wx;
-    globalThis.wx = {};
-    try {
-      const idx = fakeIndex({ 1: [{ to: 2, weight: 1 }] });
-      const page = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: mixinPageEngine([]), data: { poetIndex: 1 }, stars: {} };
-      page.relationsShow(1);
-      mock.timers.tick(1000);
-    } finally {
-      globalThis.wx = none;
+    // The environment cannot be read: diagnostics are on, and neither a missing function nor an exception hides them.
+    for (const wx of [{ showToast: null }, { getAccountInfoSync: () => { throw new Error('boom'); } }, { getAccountInfoSync: () => ({}) }]) {
+      const shown = [];
+      const saved = globalThis.wx;
+      globalThis.wx = { showToast: (o) => shown.push(o.title), ...wx };
+      try {
+        const idx = fakeIndex({ 1: [{ to: 2, weight: 1 }] });
+        const page = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: mixinPageEngine([]), data: { poetIndex: 1 }, stars: {} };
+        page.relationsShow(1);
+        mock.timers.tick(1000);
+        assert.equal(shown.length, wx.showToast === null ? 0 : 1, JSON.stringify(Object.keys(wx)));
+      } finally {
+        globalThis.wx = saved;
+      }
     }
   } finally {
     mock.timers.reset();
@@ -812,9 +834,8 @@ test('page: the star is lifted into the band above the sheet, and the selection 
   const src = readFileSync(join(MP, 'pages/galaxy/index.js'), 'utf8');
   const wxml = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8');
   assert.match(src, /\.\.\.relationsMethods/);
-  assert.match(src, /const linked = this\.relationsShow\(poetIndex\)/);
-  assert.match(src, /const reveal = this\.relationsReveal\(poetIndex\)/);
-  assert.match(src, /this\.scheduleSheetStop\(Math\.max\(reveal \+ 100, linked \? this\.engine\.linkSettleMs : 0\)\)/);
+  assert.match(src, /this\.relationsOpen\(poetIndex\)/);
+  assert.match(src, /this\.relationsFingerprint\(\)/);
   assert.match(src, /this\.relationsHide\(\)/);
   assert.match(src, /onSheetOpenPoet\(e\) \{\s*this\.flyAndOpen\(\{ poetIndex: e\.detail\.poetIndex \}\)/, 'a friend chip goes through flyAndOpen (which also adds a hidden dynasty to the filter)');
   assert.match(wxml, /bind:openpoet="onSheetOpenPoet"/);
@@ -877,13 +898,13 @@ function engineSetupReal(stars) {
 
 /* ---------- packaging: the files a phone needs are in the upload ---------- */
 
-test('packaging: the relation library is tracked and not ignored, the data is a build output, and both are referenced by a literal require', () => {
+test('packaging: the relation library and its data are committed and not ignored, and both are referenced by a literal require', () => {
   const tracked = execFileSync('git', ['ls-files', 'miniprogram/pkg-data'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
   assert.ok(tracked.includes('miniprogram/pkg-data/relations-lib.js'), 'relations-lib.js is committed');
-  assert.ok(!tracked.includes('miniprogram/pkg-data/relations.js'), 'relations.js is a build output');
+  assert.ok(tracked.includes('miniprogram/pkg-data/relations.js'), 'relations.js is committed: a pull is enough, no build needed');
   const ignored = (f) => { try { execFileSync('git', ['check-ignore', '-q', f], { cwd: ROOT }); return true; } catch { return false; } };
   assert.equal(ignored('miniprogram/pkg-data/relations-lib.js'), false);
-  assert.equal(ignored('miniprogram/pkg-data/relations.js'), true);
+  assert.equal(ignored('miniprogram/pkg-data/relations.js'), false);
 
   const config = readJson('project.config.json');
   for (const f of ['miniprogram/pkg-data/relations-lib.js', 'miniprogram/pkg-data/relations.js']) {
@@ -900,6 +921,30 @@ test('packaging: the relation library is tracked and not ignored, the data is a 
   assert.ok(app.subPackages.some((s) => s.root === 'pkg-data'));
   assert.deepEqual(app.preloadRule['pages/galaxy/index'].packages, ['pkg-data']);
   const build = readFileSync(join(ROOT, 'pipeline/src/build.mjs'), 'utf8');
-  assert.match(build, /GENERATED_JS = \[[^\]]*'relations\.js'/);
+  assert.doesNotMatch(build, /GENERATED_JS = \[[^\]]*'relations\.js'/, 'a failed build must never delete the committed file');
   assert.match(build, /await generateRelations\(poets/);
+});
+
+test('the committed relations.js equals what the pipeline generates from the curated, exclude and mined inputs', { skip: existsSync(join(ROOT, 'pipeline/.cache/raw')) ? false : 'run `npm run build:data` first' }, async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { normalize, loadBioSources } = await import('../pipeline/src/normalize.mjs');
+  const { aggregate } = await import('../pipeline/src/aggregate.mjs');
+  const { generateRelations } = await import('../pipeline/src/relations/generate.mjs');
+  const lock = JSON.parse(await readFile(join(ROOT, 'pipeline/source.lock.json'), 'utf8'));
+  const rawDir = join(ROOT, 'pipeline/.cache/raw', lock.commit);
+  const poets = aggregate(await normalize(rawDir, { log() {} }), await loadBioSources(rawDir), { log() {} });
+  const { binary } = await generateRelations(poets, { log() {}, write: false });
+  const fzstd = require(join(MP, 'vendor/fzstd.js'));
+  const committed = readFileSync(join(MP, 'pkg-data/relations.js'), 'utf8').match(/^module\.exports="([A-Za-z0-9+/=]*)";\n$/);
+  assert.ok(committed, 'relations.js is a base64 module');
+  const bytes = fzstd.decompress(Buffer.from(committed[1], 'base64'));
+  assert.equal(Buffer.from(bytes).toString('hex'), Buffer.from(binary).toString('hex'), 'relations.js is stale: run `npm run build:relations` and commit it');
+});
+
+test('the fingerprint hash is a short, stable fingerprint of the decoded data', () => {
+  const a = lib.dataHash(Uint8Array.of(1, 2, 3));
+  assert.match(a, /^[0-9a-f]{6}$/);
+  assert.equal(lib.dataHash(Uint8Array.of(1, 2, 3)), a);
+  assert.notEqual(lib.dataHash(Uint8Array.of(1, 2, 4)), a);
+  assert.match(lib.dataHash(new Uint8Array(0)), /^[0-9a-f]{6}$/);
 });

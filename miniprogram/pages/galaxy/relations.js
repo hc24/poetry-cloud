@@ -1,18 +1,11 @@
 // Relation lines of the galaxy page (mixed into Page()): the engine draws them, the page decides when.
-const { loadRelations, peekRelations } = require('../../services/relations');
+const { loadRelations, peekRelations, relationsLoadError } = require('../../services/relations');
+const { CODE_REV, diagnosticsOn, toast, missingFile } = require('../../services/debug');
 
 // The poet sheet covers the lower 64% of the screen; the star is lifted into the band above it.
 const SHEET_TOP = 0.36;
 const REVEAL_MS = 700;
 const MIN_STOP_MS = 350;
-
-function isReleaseBuild() {
-  try {
-    return wx.getAccountInfoSync().miniProgram.envVersion === 'release';
-  } catch (err) {
-    return true;
-  }
-}
 
 const relationsMethods = {
   relationsLoad() {
@@ -21,7 +14,8 @@ const relationsMethods = {
 
   /** Shows the lines once per selection; true when there are lines now. Data arriving later sets them then and resumes rendering. */
   relationsShow(poetIndex) {
-    if (!this.engine || this.linkedPoet === poetIndex) return false;
+    if (!this.engine) return this.relationsReport(poetIndex, null, 0, null, 'skip: no engine'), false;
+    if (this.linkedPoet === poetIndex) return this.relationsReport(poetIndex, peekRelations(), -1), false;
     this.linkedPoet = poetIndex;
     const apply = (index, late) => {
       if (this.linkedPoet !== poetIndex || !this.engine) return false;
@@ -48,25 +42,25 @@ const relationsMethods = {
     return false;
   },
 
-  /** One console line, and a toast outside release builds, per kind of outcome (ok / empty / unloaded / error). */
-  relationsReport(poetIndex, index, links, err) {
-    const key = err ? 'error' : !index ? 'unloaded' : links ? 'ok' : 'empty';
-    this.relationsLogged = this.relationsLogged || {};
-    if (this.relationsLogged[key]) return;
-    this.relationsLogged[key] = true;
+  /** Every selection ends in one console line and, in development and trial builds, one toast (see services/debug.js). */
+  relationsReport(poetIndex, index, links, err, note) {
+    const key = note ? 'skipped' : err ? 'error' : links < 0 ? 'shown' : !index ? 'unloaded' : links ? 'ok' : 'empty';
     const head = `[relations] ${key}: poet ${poetIndex}, edges ${index ? index.edgeCount : 'n/a'}, links ${links}`;
-    const toast = (text) => {
-      if (!isReleaseBuild()) wx.showToast({ title: text, icon: 'none', duration: 2000 });
-    };
     if (key === 'error') {
       console.error(`${head}: ${err && err.stack ? err.stack : err}`);
       toast(`关系:setLinks异常 ${String((err && err.message) || err).slice(0, 14)}`);
     } else if (key === 'unloaded') {
-      console.error(`${head}: pkg-data/relations-lib.js or relations.js did not load (run npm run build:data before uploading)`);
-      toast('关系:子包未就绪');
+      const file = missingFile(relationsLoadError());
+      console.error(`${head}: ${relationsLoadError() || 'the relation data did not load'} (pkg-data/relations.js is committed: git pull, then npm run doctor)`);
+      toast(file ? `关系:缺少 ${file}` : '关系:子包未就绪');
     } else if (key === 'empty') {
       console.warn(head);
       toast('关系:该诗人无边');
+    } else if (key === 'skipped') {
+      console.warn(`${head}: ${note}`);
+      toast(`关系:未执行 ${note}`);
+    } else if (key === 'shown') {
+      toast('关系:已显示');
     } else {
       setTimeout(() => {
         const st = this.engine ? this.engine.getLinkState() : { vertices: 0, drawn: 0, glError: 0 };
@@ -75,6 +69,26 @@ const relationsMethods = {
         toast(text);
       }, 900);
     }
+  },
+
+  /** The one call openPoet makes: lines, the lift above the sheet and the pause of rendering; any failure becomes a report. */
+  relationsOpen(poetIndex) {
+    let delay = MIN_STOP_MS;
+    try {
+      const linked = this.relationsShow(poetIndex);
+      delay = Math.max(this.relationsReveal(poetIndex) + 100, linked ? this.engine.linkSettleMs : 0);
+    } catch (err) {
+      this.relationsReport(poetIndex, null, 0, err);
+    }
+    this.scheduleSheetStop(delay);
+  },
+
+  /** Development / trial builds: "build <code rev> · rel <edges>#<data hash>" in a corner, so a phone shows what it runs. */
+  relationsFingerprint() {
+    if (!diagnosticsOn()) return;
+    const show = (rel) => this.setData({ buildInfo: `build ${CODE_REV} · rel ${rel}` });
+    show('…');
+    loadRelations().then((index) => show(index ? `${index.edgeCount}#${index.hash}` : `✗${missingFile(relationsLoadError()) || '未加载'}`));
   },
 
   relationsReveal(poetIndex) {

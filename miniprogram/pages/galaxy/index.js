@@ -33,6 +33,7 @@ Page({
     ...journeyData,
     ...cloudData,
     ...filterData,
+    buildInfo: '',
     status: 'loading',
     errorMessage: '',
     poetIndex: -1,
@@ -56,6 +57,7 @@ Page({
     this.journeyLoad();
     this.cloudLoad();
     this.filterLoad();
+    this.relationsFingerprint();
   },
 
   onReady() {
@@ -223,12 +225,10 @@ Page({
     if (!this.engine) return;
     this.hideDaily();
     this.engine.setSelected(poetIndex);
-    const linked = this.relationsShow(poetIndex);
-    const reveal = this.relationsReveal(poetIndex);
+    // Lines, the lift above the sheet and the pause of rendering behind it (after the lines have faded in).
+    this.relationsOpen(poetIndex);
     this.setData({ poetIndex, focusPoemIndex: poemIndex >= 0 ? poemIndex : -1 });
     this.updateLabels();
-    // The sheet covers most of the canvas; stop rendering to save battery (after the star has moved up and the lines have faded in).
-    this.scheduleSheetStop(Math.max(reveal + 100, linked ? this.engine.linkSettleMs : 0));
   },
 
   onSheetClose() {

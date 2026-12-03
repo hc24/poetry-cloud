@@ -113,9 +113,17 @@ function buildLinks(from, list, stars) {
   return { vertices, halo: shown.map((l) => l.to) };
 }
 
-/** The index for the built data (`relations.js`, base64 of zstd); `decode` turns base64 into bytes and `decompress` undoes zstd. */
-function loadIndex(base64ToBytes, decompress) {
-  return createIndex(decodeEdges(decompress(base64ToBytes(require('./relations.js')))));
+/** Short fingerprint of the decoded data (FNV-1a, 6 hex digits): the same edges give the same text on every machine. */
+function dataHash(bytes) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193) >>> 0;
+  return `00000000${h.toString(16)}`.slice(-8, -2);
 }
 
-module.exports = { MAX_LINKS, SEGMENTS, VERTS_PER_SEGMENT, STRIDE, buildLinks, FORMAT_VERSION, HEADER_BYTES, EDGE_BYTES, REL, REL_ORDER, REL_CHIPS, REL_COLORS, primaryType, chipText, decodeEdges, createIndex, loadIndex };
+/** The index for `relations.js` (committed, base64 of zstd); `base64ToBytes` and `decompress` come from the main package. */
+function loadIndex(base64ToBytes, decompress) {
+  const bytes = decompress(base64ToBytes(require('./relations.js')));
+  return Object.assign(createIndex(decodeEdges(bytes)), { hash: dataHash(bytes) });
+}
+
+module.exports = { MAX_LINKS, SEGMENTS, VERTS_PER_SEGMENT, STRIDE, buildLinks, FORMAT_VERSION, HEADER_BYTES, EDGE_BYTES, REL, REL_ORDER, REL_CHIPS, REL_COLORS, primaryType, chipText, decodeEdges, createIndex, loadIndex, dataHash };
