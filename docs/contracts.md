@@ -263,10 +263,12 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
   - **实现**：着色器里一个 `uShow[8]` 的 uniform 数组（`aDyn` 当下标），`engine/dynastyFilter.js` 在 CPU 上每帧对 7 个浮点数做指数缓动（时间常数 170ms）。被隐藏的星乘上透明度并略微缩小，降到约 0 时顶点直接移出裁剪空间；**没有任何缓冲区被重建或 `bufferSubData`**，切换时每帧只多 8 个浮点的 uniform 上传。拾取在 CPU 上先跳过「目标为隐藏或还没淡入到 35%」的朝代，点击事件、`pick()` 都遵守；选中环在所属朝代被隐藏时不画。
   - **诗云模式**：打开时整片天空都显示（和之前一样），筛选的选择保留，退出后重新淡出被筛掉的朝代。
   - **给叠加层（如诗人关系连线）的约定**：被筛掉的诗人不画。线的两端各自按所属朝代读 `getDynastyFilter().show[d]`（或在着色器里复用同一个 `uShow[8]`，用 `aDyn` 当下标），线的透明度乘两端的较小值，所以一端的朝代淡出时整条线跟着淡出；点击和拾取用 `isPoetVisible(i)`。
-- **关系连线**（`setLinks(from, links)`、`clearLinks()`、`linkSettleMs`；数据与规则见第 13 节）：选中一位诗人时，页面把他的邻居（`{ to, rgb, weight }[]`，最多画 24 条）交给引擎，从这颗星向相关诗人星画细弧线：每条线 12 段弧，亮度从起点向终点渐弱并带缓慢的流光，起点处先出现、随淡入向终点「长」出去（约 1.1 秒，淡出约 0.5 秒），颜色是各关系类型的淡色，权重越大越亮；加性混合，亮度压在星星之下。已有一组线可见时，新的一组等旧的淡出后再画。
-  - **实现**：`engine/links.js` 的第三个程序，顶点一次生成、一次 `bufferData`，之后每帧只有几个 uniform 和一次 `drawArrays(LINES)`，**没有 `setData`，也没有逐帧上传缓冲区**；淡入淡出是 CPU 上的一个浮点数。
+- **关系连线**（`setLinks(from, links)`、`clearLinks()`、`getLinkState()`、`revealAbove(i, screenY)`、`linkSettleMs`；数据与规则见第 13 节）：选中一位诗人时，页面把他的邻居（`{ to, rgb, weight }[]`，最多画 24 条）交给引擎，从这颗星向相关诗人星画细弧线：每条线 12 段弧，亮度从起点（约 0.9）向终点（约 0.34）渐弱并带缓慢的流光，起点处先出现、随淡入向终点「长」出去（约 1.1 秒，淡出约 0.5 秒），颜色是各关系类型的淡色，权重越大越亮；加性混合，画在星、云之后、选中环之前，不被遮住。已有一组线可见时，新的一组等旧的淡出后再画。
+  - **为什么是细带不是 `gl.LINES`**：真机上 `gl.LINES` 固定约 1 个设备像素宽（高分屏上不到半个 CSS 像素），又细又淡，几乎看不见。每段弧是一个屏幕空间的四边形（顶点着色器按投影后的方向把两侧各推开 1.15 个 CSS 像素，宽度与缩放无关），片元按到中线的距离柔和衰减，看起来是约一个像素宽的亮线。顶点着色器用 `highp`（`mediump` 在手机上会让线和星错位几个像素）。
+  - **实现**：`engine/links.js` 的第三个程序，顶点一次生成（每段 6 个顶点，每顶点 15 个 float）、一次 `bufferData`，之后每帧只有几个 uniform 和一次 `drawArrays(TRIANGLES)`，**没有 `setData`，也没有逐帧上传缓冲区**；淡入淡出是 CPU 上的一个浮点数。`getLinkState()` 返回 `{ vertices, fade, visible }`，`vertices` 为 0 表示没有上传任何线。
   - **与其他层**：着色器复用朝代筛选的 `uShow[8]`，每个顶点带两端的朝代号，透明度乘较小值，所以被筛掉朝代的诗人不画线、筛选切换时线跟着淡出；诗云模式下线随云的过渡淡出，不显示；选中诗人所在朝代被隐藏时线随之消失。
-  - **渲染暂停**：诗人卡片打开后页面会停掉渲染循环；有线时要等 `linkSettleMs`（约 1.7 秒，覆盖旧线淡出加新线淡入）再停，线停在最后一帧。卡片关闭时页面 `clearLinks()` 并 `start()`，线自然淡出。
+  - **把星抬到卡片上方**：诗人卡片占下面 64% 的屏幕，被点的星常常正好在它下面，线也就看不见。`revealAbove(i, screenY)` 只移动相机目标（缩放和角度不变）让这颗星出现在 `screenY` 处；页面取顶栏下沿和卡片上沿（36%）的中间，打开卡片时调用，约 0.7 秒。
+  - **渲染暂停**：卡片打开后页面会停掉渲染循环；要等星抬完（0.7 秒）和线淡入完（`linkSettleMs`，约 1.7 秒，覆盖旧线淡出加新线淡入）再停，线停在最后一帧。关系数据在卡片打开之后才到（子包还没下载好）时，页面会重新 `start()` 并在 `linkSettleMs` 后再停。卡片关闭时页面 `clearLinks()` 并 `start()`，线自然淡出。
 - `setLitStars(flags)`：`flags[i] = 1` 的星画得更亮、略大，其余压暗到 0.55（不是全黑）；传 `null` 关闭这个效果，所有星正常亮度（默认）。`lightUp(i)`：把第 i 颗星在约 1.4 秒内从暗渐亮，每帧只更新这一颗的一个 float（`bufferSubData`），渲染循环暂停时不会推进，所以星图页在卡片关闭后才调用。`setSkin({ tint, clear })`：`tint`（rgb 0..1）乘到所有星和星尘的颜色上，`clear` 是背景色，传 `null` 恢复默认。星尘不受点亮影响。
 - **诗云模式**（致敬刘慈欣的《诗云》，不引用原文）：`setCloudMode(true)` 把星图散成一片缓缓盘旋的汉字云，诗人星保留并更亮（星色 ×1.45）；`false` 则聚拢回星图。过渡约 2.6 秒，进度按时钟线性推进，缓动和逐粒错开在着色器里完成，中途反向从当前进度继续。`setCloudAtlas(atlas)` 传入字形图集（原始 RGBA 字节，alpha 即字形，`cols × rows` 个格子，最常见的字在前）；没有图集时退化成柔和的光点。`getCloudState()` 返回 `{ on, progress, particles, atlas }`，`fps` 事件多一个 `cloudParticles`。
   - **实现**：第二个点精灵程序（`CLOUD_VS/FS`），粒子属性（轨道参数、起点、颜色、种子、大小、字形号）在第一次开启时由 `shared/cloud.js` 确定性生成并上传一次，随机顺序，所以取任意前缀都是均匀的稀释。每个粒子从一颗真实星的位置出发，滑向以相机目标为中心、半径随相机距离变化的缓慢旋转的壳层；顶点着色器里每粒子带一点倾斜，形成立体的旋涡。模式关闭且过渡结束后整层不绘制、不占 GPU。
@@ -444,9 +446,10 @@ flowchart LR
 
 ### 13.5 运行时
 
-- `pkg-data/relations-lib.js`（入库，数据分包）：解码、类型常量、芯片文字和线色、邻接索引。`services/relations.js`（主包，很小）用 `require.async` 加载它和 `relations.js`，`loadRelations()` 得到索引或 `null`（数据缺失或星数不符），`peekRelations()` 同步取已加载的索引。星图页启动时预加载。
+- `pkg-data/relations-lib.js`（入库，数据分包）：解码、类型常量、芯片文字和线色、邻接索引。`services/relations.js`（主包，很小）用 `require.async` 加载它和 `relations.js`：`loadRelations()` 得到索引或 `null`，`peekRelations()` 同步取已加载的索引，星图页启动时预加载。**真机上分包是异步下载的，第一次点击时可能还没就绪**，所以加载失败不会被缓存成「没有数据」：每次失败都 `console.warn('[relations] subpackage not ready (n/4): …')`，间隔 1.2、3、6 秒重试三次，全部失败返回 `null`，下一次调用从头再来；并发调用共用同一次加载。数据的星数与星表不符时只警告一次并关闭关系功能。`createRelationsLoader({ loadLib, decode, starCount, delay, warn })` 供测试注入。
 - 索引 `neighbors(i)` 返回 `{ to, mask, weight, chip, rgb }[]`，权重从大到小。
-- 星图页（`pages/galaxy/relations.js`，混入 `Page`）：`openPoet` 和 `flyAndOpen` 调 `relationsShow(poetIndex)`（同一位诗人只设一次），`onSheetClose` 调 `relationsHide()`；见第 9 节关于渲染暂停。
+- 星图页（`pages/galaxy/relations.js`，混入 `Page`）：`openPoet` 和 `flyAndOpen` 调 `relationsShow(poetIndex)`（同一位诗人只设一次；数据晚到时到了再设，并恢复渲染），`openPoet` 还调 `relationsReveal` 把星抬到卡片上方、用 `scheduleSheetStop` 安排停止渲染（后一次调用取代前一次），`onSheetClose` 调 `relationsHide()`；见第 9 节关于渲染暂停。
+- **诊断**：第一次选中诗人时按结果各打一行 `console` 日志（每种结果只打一次）：`[relations] ok: poet 12, edges 835, links 21, vertices 1512`（`console.log`），`[relations] empty: …`（这位诗人没有边）或 `[relations] unloaded: … edges n/a`（子包数据还没加载成功）（`console.warn`）。真机上打开调试（vConsole）就能看到；没有边的诗人卡片里不显示「诗友」一行。
 - 诗人卡片「诗友」一行（`components/poet-sheet`）：权重最大的最多 6 位，每个是一个小芯片（诗人名、朝代色点、关系文字）；点击触发 `openpoet { poetIndex }`，页面走 `flyAndOpen`，所以被筛掉朝代的诗人会先被加入显示，再飞过去。没有关系数据的诗人不显示这一行。
 
 ### 13.6 验证

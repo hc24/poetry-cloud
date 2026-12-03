@@ -242,6 +242,14 @@ export interface Engine {
   setLinks(from: PoetIndex, links: { to: PoetIndex; rgb?: [number, number, number]; weight?: number }[]): void;
   /** Fades the relation lines out (about 0.5 s). */
   clearLinks(): void;
+  /** `{ vertices, fade, visible }` of the line layer (vertices 0 = nothing uploaded), for diagnostics. */
+  getLinkState(): { vertices: number; fade: number; visible: boolean };
+  /**
+   * Slides the camera target (zoom and angle unchanged) so star `poetIndex` appears `screenY` (0 = top, 1 = bottom, a
+   * fraction of the height) of the way down; default 700 ms. The poet sheet covers the lower part of the screen, so the
+   * page lifts the selected star into the band above it. Resolves when done or interrupted by a touch.
+   */
+  revealAbove(poetIndex: PoetIndex, screenY: number, opts?: { durationMs?: number }): Promise<void>;
   /** Milliseconds after setLinks until the line animation is over; the host may pause rendering then. */
   readonly linkSettleMs: number;
   /** Light-up map: flags[i] = 1 draws star i bright (and slightly larger), 0 leaves it dim. null = feature off. */
