@@ -35,7 +35,7 @@ test('the hint is offered until it has been shown once, across restarts', () => 
   assert.equal(createDockState({ storage }).beginLaunch().hint, false);
 });
 
-test('daily dot stays until today\'s star is seen, and comes back the next day', () => {
+test('daily dot stays until today\'s star has been seen (card shown), and comes back the next day', () => {
   const dock = createDockState({ storage: memoryStorage() });
   assert.equal(dock.dots(summary(), '2026-12-03').daily, true);
   dock.markDailySeen('2026-12-03');

@@ -184,6 +184,9 @@ const journeyMethods = {
     const days = Math.min(ORBIT_MAX, progress.getSummary().streak.current);
     this.setData({ dailyVisible: true, halo: untouched && p.visible ? { show: true, x: Math.round(p.x), y: Math.round(p.y), days } : { show: false, x: 0, y: 0, days: 0 } });
     this.dailyHideTimer = setTimeout(() => this.hideDaily(), DAILY_AUTO_HIDE_MS);
+    // The card is on screen: today's star counts as seen, auto-popup included.
+    this.dockState.markDailySeen(dateKey);
+    this.refreshDots();
   },
 
   hideDaily() {

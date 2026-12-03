@@ -62,7 +62,7 @@ function createDockState(options) {
       state.hintDone = true;
       save();
     },
-    /** The user looked at today's star (opened it, its poster, or revisited it from the dock). */
+    /** Today's star was seen: its card appeared (auto-popup included), or the user opened it, its poster or the dock entry. */
     markDailySeen(dateKey) {
       load();
       state.dailySeen = dateKey;

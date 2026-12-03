@@ -222,7 +222,7 @@ test('galaxy page: today\'s star, light-up, milestone, skins, panel', { skip }, 
   clearTimeout(page.whisperTimer);
 });
 
-test('galaxy dock: dots follow the daily star, the game and progress; hint is one-time', { skip }, () => {
+test('galaxy dock: dots follow the daily star, the game and progress; hint is one-time', { skip }, async () => {
   const progress = require(join(MP, 'services/progress.js'));
   progress.getProgress().reset();
   globalThis.wx.setStorageSync('shiyun:dock:v1', {});
@@ -241,6 +241,20 @@ test('galaxy dock: dots follow the daily star, the game and progress; hint is on
   page.stars = stars;
   page.onDockDaily();
   assert.equal(page.data.dots.daily, false, 'tapping today\'s star clears its dot');
+
+  // The auto-popup counts as seen too, with no interaction at all.
+  globalThis.wx.setStorageSync('shiyun:dock:v1', { launches: 1, hintDone: true });
+  const auto = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  auto.onLoad({});
+  auto.setData({ showOnboarding: false });
+  auto.stars = stars;
+  auto.engine = { flyTo: async () => {}, project: () => ({ x: 10, y: 10, visible: true }), start: () => {}, stop: () => {}, dispose: () => {} };
+  assert.equal(auto.data.dots.daily, true, 'dot is on before the card appears');
+  await auto.showDaily({ auto: false });
+  assert.equal(auto.data.dailyVisible, true);
+  assert.equal(auto.data.dots.daily, false, 'dot clears as soon as the card is shown');
+  auto.onUnload();
+  clearTimeout(auto.dailyHideTimer);
 
   progress.recordGameResult({ correct: 3, total: 5 });
   assert.equal(page.data.dots.game, false, 'finishing today\'s game clears the game dot');
