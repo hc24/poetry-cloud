@@ -16,6 +16,8 @@ export const REQUIRED = [
   { path: 'miniprogram/pkg-data/famous-selected.js', how: 'build', note: '名家精选（数据分包）' },
   { path: 'miniprogram/pkg-data/relations.js', how: 'committed', note: '诗人关系边（数据分包）' },
   { path: 'miniprogram/pkg-data/relations-lib.js', how: 'committed', note: '关系数据的解码与线的几何（数据分包）' },
+  { path: 'miniprogram/pkg-data/poet-facts.js', how: 'committed', note: '诗人小信息：体裁分布、常写字、字号籍贯（数据分包）' },
+  { path: 'miniprogram/pkg-data/poet-facts-lib.js', how: 'committed', note: '小信息的解码与展示（数据分包）' },
   { path: 'miniprogram/pkg-data/view-layout.js', how: 'committed', note: '朝代星图的布局（数据分包）' },
 ];
 

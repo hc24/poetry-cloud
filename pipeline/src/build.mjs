@@ -9,6 +9,7 @@ import { normalize, loadBioSources } from './normalize.mjs';
 import { aggregate } from './aggregate.mjs';
 import { singleCharPairs } from './t2s.mjs';
 import { generateRelations } from './relations/generate.mjs';
+import { buildFacts, encodeFacts, formatFactsReport } from './poet-facts.mjs';
 import { encodeStars, encodeBios, encodeFrame, encodeCatalog, encodePack, refFor, zstd, sha256, toJsModule } from './encode.mjs';
 
 const { DATA_VERSION, DYNASTIES, GENRE, PACK_IDS, PACK_KIND } = constants;
@@ -18,7 +19,7 @@ const PIPELINE = join(ROOT, 'pipeline');
 const DIST = join(ROOT, 'dist', 'poetry', `v${DATA_VERSION}`);
 const MP_DATA = join(ROOT, 'miniprogram', 'data');
 const MP_PKG_DATA = join(ROOT, 'miniprogram', 'pkg-data');
-// relations.js is committed (see pipeline/src/relations/generate.mjs): the build rewrites it but never deletes it.
+// relations.js and poet-facts.js are committed (see pipeline/src/relations/generate.mjs): the build rewrites it but never deletes it.
 const GENERATED_JS = ['stars.js', 'search-meta.js', 'bios.js', 'famous-selected.js'];
 
 async function put(path, buf) {
@@ -147,6 +148,10 @@ export async function build({ log = console.log } = {}) {
   await put(join(MP_PKG_DATA, 'bios.js'), toJsModule(biosZ));
   await put(join(MP_PKG_DATA, 'famous-selected.js'), toJsModule(selectedBuf));
   await generateRelations(poets, { log });
+  const facts = buildFacts(poets);
+  const factsZ = zstd(encodeFacts(facts.payload));
+  await put(join(MP_PKG_DATA, 'poet-facts.js'), toJsModule(factsZ));
+  formatFactsReport(facts.stats, factsZ.length, log);
 
   const b64 = (b) => Math.ceil(b.length / 3) * 4;
   const kb = (n) => `${(n / 1024).toFixed(0)}KB`;

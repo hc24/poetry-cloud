@@ -52,6 +52,23 @@
 
   <scroll-view class="body" scroll-y="{{tier !== 0}}" scroll-into-view="{{scrollInto}}" bindscrolltolower="loadMore" lower-threshold="200" enhanced="{{true}}" show-scrollbar="{{false}}">
     <view id="sheet-top"></view>
+
+    <view class="facts" wx:if="{{rankText || genre || chars.length || ident}}">
+      <text class="rank" wx:if="{{rankText}}">{{rankText}}</text>
+      <view class="genre" wx:if="{{genre}}">
+        <view class="genre-bar">
+          <view wx:for="{{genre.segs}}" wx:key="k" class="genre-seg" style="flex: {{item.n}} 1 0%;" data-k="{{item.k}}" bindtap="tapGenre" bindlongpress="tapGenre" aria-role="button" aria-label="{{item.full}} {{item.n}} 首">
+            <view class="genre-fill {{genreSel === item.k ? 'on' : ''}} {{genreSel >= 0 && genreSel !== item.k ? 'dim' : ''}}" style="background: linear-gradient(90deg, {{item.color}}aa, {{item.color}}); box-shadow: 0 0 14rpx {{item.color}}88;"></view>
+          </view>
+        </view>
+        <text class="genre-note">{{genreNote}}</text>
+      </view>
+      <view class="chars" wx:if="{{chars.length}}">
+        <text class="facts-label">常写</text>
+        <text class="char" wx:for="{{chars}}" wx:key="*this" style="color: {{dynastyColor}}; text-shadow: 0 0 16rpx {{dynastyColor}}66;">{{item}}</text>
+      </view>
+      <text class="ident" wx:if="{{ident}}">{{ident}}</text>
+    </view>
     <view class="bio {{bioExpanded ? 'expanded' : ''}}" wx:if="{{bio}}">
       <view class="bio-clip" style="max-height: {{bioMax}}px;">
         <view class="bio-text {{bioClamp ? 'clamp' : ''}}"><text user-select="{{bioExpanded}}">{{bio}}</text></view>

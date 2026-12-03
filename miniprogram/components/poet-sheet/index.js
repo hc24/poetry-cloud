@@ -4,6 +4,8 @@ const C = require('../../shared/constants');
 const { getOfflineStore } = require('../../services/offlineStore');
 const { getSettings } = require('../../services/settings');
 const { loadRelations, peekRelations, relationsLoadError } = require('../../services/relations');
+const { loadFacts, peekFacts } = require('../../services/poetFacts');
+const { poetRank, rankText } = require('../../shared/poetRank');
 const { diagnosticsOn, missingFile } = require('../../services/debug');
 const { bioLayout, linesHeightPx, estimateLines } = require('../../shared/bioClamp');
 const { sheetTiers, DEFAULT_TIER } = require('../../shared/sheetTiers');
@@ -63,6 +65,13 @@ Component({
     packName: '',
     friends: [],
     friendsNote: '',
+    // Facts: rank from the star table, the rest from pkg-data (may arrive late).
+    rankText: '',
+    genre: null,
+    genreSel: -1,
+    genreNote: '',
+    chars: [],
+    ident: '',
     // Biography: collapsed to three lines until the text is known to be longer, then a toggle.
     bioLong: false,
     bioClamp: true,
@@ -133,6 +142,12 @@ Component({
         packName: dyn.name,
         friends: [],
         friendsNote: '',
+        rankText: rankText(poetRank(stars, i)),
+        genre: null,
+        genreSel: -1,
+        genreNote: '',
+        chars: [],
+        ident: '',
       });
 
       if (stars.flags[i] & C.POET_FLAG.HAS_BIO) {
@@ -143,6 +158,28 @@ Component({
       }
       this.loadPoems(i, token);
       this.loadFriends(i, token);
+      this.loadFacts(i, token);
+    },
+
+    loadFacts(i, token) {
+      const show = (facts) => {
+        if (token !== this.token || !facts) return;
+        const f = facts.get(i);
+        this.setData({ genre: f.genre, genreSel: -1, genreNote: f.genre ? f.genre.top : '', chars: f.chars, ident: f.ident });
+      };
+      const ready = peekFacts();
+      if (ready) show(ready);
+      else loadFacts().then(show);
+    },
+
+    /** Tap / long-press a genre segment: its exact number; the same one again goes back to the top three. */
+    tapGenre(e) {
+      const g = this.data.genre;
+      if (!g) return;
+      const k = Number(e.currentTarget.dataset.k);
+      if (k === this.data.genreSel) return this.setData({ genreSel: -1, genreNote: g.top });
+      const seg = g.segs.find((s) => s.k === k);
+      if (seg) this.setData({ genreSel: k, genreNote: `${seg.full} ${seg.n} 首 · ${seg.pct}%` });
     },
 
     /** 诗友: the strongest related poets, each with the relation in a word. Needs the relation data (pkg-data). */
