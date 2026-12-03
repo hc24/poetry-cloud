@@ -142,8 +142,10 @@ test('scrolling card: one fixed-size vertical swiper with peeking neighbours, fo
   // Vertical drags on the card never reach the galaxy: the card swallows touchmove and the canvas has its own handlers.
   assert.match(wxml, /<view class="wrap [^"]*" catchtouchmove="noop">/);
   const card = installRuntime({}).loadComponent(MP + 'components/fish-card/index.js');
-  card.onChange({ detail: { current: 3 } });
-  assert.deepEqual(card.events.pop(), { name: 'focus', detail: { index: 3 } });
+  card.onChange({ detail: { current: 3, source: 'touch' } });
+  assert.deepEqual(card.events.pop(), { name: 'focus', detail: { index: 3, source: 'touch' } });
+  card.onChange({ detail: { current: 1 } });
+  assert.deepEqual(card.events.pop().detail, { index: 1, source: '' }, 'programmatic changes carry an empty source');
 });
 
 test('hint and one-time swipe hint preference', () => {

@@ -1,7 +1,7 @@
 // The lines fished from the cloud: one featured couplet at a time in a vertical snap-scrolling area, the
 // neighbours peeking in dim and small. The card keeps one size. Gold = the tapped character. The action row
 // applies to the focused line. A faint stack of earlier catches sits above.
-// Events: focus {index}, favorite, gopoet, sharestack, close.
+// Events: focus {index, source}, favorite, gopoet, sharestack, close.
 Component({
   properties: {
     // Candidate lines for the tapped character, featured one first.
@@ -32,7 +32,8 @@ Component({
 
   methods: {
     onChange(e) {
-      this.triggerEvent('focus', { index: e.detail.current });
+      // source is 'touch' for a finger snap and '' for programmatic changes (the page buzzes only for touch).
+      this.triggerEvent('focus', { index: e.detail.current, source: e.detail.source || '' });
     },
     favorite() {
       this.triggerEvent('favorite', {});

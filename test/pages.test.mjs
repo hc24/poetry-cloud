@@ -473,6 +473,32 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
   page.onFishFavorite();
   assert.equal(progress.getSummary().poemsRead, 3, 'acting on a line counts it at once');
 
+  // Haptic tick on a finger snap to a new line: touch only, throttled, and it follows the switch.
+  const buzzes = vibes.length;
+  const realNow = Date.now;
+  let tick = 1000000;
+  Date.now = () => tick;
+  page.onFishFocus({ detail: { index: a, source: '' } });
+  assert.equal(vibes.length, buzzes, 'a programmatic change does not buzz');
+  page.onFishFocus({ detail: { index: b, source: 'touch' } });
+  assert.equal(vibes.length, buzzes + 1, 'a finger snap buzzes once');
+  assert.equal(vibes[vibes.length - 1], 'light');
+  tick += 60;
+  page.onFishFocus({ detail: { index: c, source: 'touch' } });
+  assert.equal(vibes.length, buzzes + 1, 'within 120ms it does not buzz again');
+  tick += 200;
+  page.onFishFocus({ detail: { index: a, source: 'touch' } });
+  assert.equal(vibes.length, buzzes + 2);
+  page.onFishFocus({ detail: { index: a, source: 'touch' } });
+  assert.equal(vibes.length, buzzes + 2, 'staying on the same line does nothing');
+  tick += 500;
+  page.fishPrefs.setHaptic(false);
+  page.onFishFocus({ detail: { index: b, source: 'touch' } });
+  assert.equal(vibes.length, buzzes + 2, 'the switch in the favorites panel turns it off');
+  page.fishPrefs.setHaptic(true);
+  Date.now = realNow;
+  vibes.length = buzzes;
+
   // The same character again features another line first.
   await page.onEngineTap({ cloudIndex: 8, poetIndex: -1 });
   assert.notEqual(page.data.fish.id, first.id, 'the same character gives another line the next time');

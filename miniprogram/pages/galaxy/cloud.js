@@ -40,6 +40,8 @@ const RECENT_MAX = 5;
 // A line counts as read once it has stayed in focus this long (fast flicks do not count lines passed over), or when acted on.
 const READ_AFTER_MS = 600;
 const SWIPE_HINT_MS = 4800;
+// One light vibration each time the card snaps to another line, never more often than this.
+const BUZZ_GAP_MS = 120;
 
 const cloudMethods = {
   cloudLoad() {
@@ -178,6 +180,15 @@ Object.assign(cloudMethods, {
     if (!entry || entry.id === (this.data.fish && this.data.fish.id)) return;
     this.setData({ fishFocus: e.detail.index, fish: entry, fishFav: progress.isFavorite(entry.id), fishStack: this.fishStackFor(entry) });
     this.scheduleFishRead(entry);
+    if (e.detail.source === 'touch') this.buzzFish();
+  },
+
+  /** Light haptic tick for a finger snap to a new line; honours the favorites panel switch and is throttled. */
+  buzzFish() {
+    const now = Date.now();
+    if (!this.fishPrefs.haptic() || !wx.vibrateShort || now - (this.lastFishBuzz || 0) < BUZZ_GAP_MS) return;
+    this.lastFishBuzz = now;
+    wx.vibrateShort({ type: 'light' });
   },
 
   scheduleFishRead(entry) {
