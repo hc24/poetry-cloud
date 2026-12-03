@@ -238,6 +238,7 @@ v1/
 | `syu.singles.v{n}` | 单诗人文件 LRU 索引，结构由 d 路自定 | 离线服务（d 路） | 仅 d 路 |
 
 | `shiyun:progress:v1` | 读过的诗人、连续天数、皮肤、游戏统计（见 10.4） | `services/progress.js` | 星图页、游戏页、各视图 |
+| `shiyun:filter:v1` | `{ mask }`：星图当前显示的朝代（7 位掩码，缺省或异常值都当作全选） | `services/filterPrefs.js` | 星图页（`pages/galaxy/filter.js`） |
 
 只有 `syu.settings` 和 `shiyun:progress:v1`（经 `progress.js`）是跨路共享的；其他键只能通过 `OfflineStore` 接口访问。
 
@@ -257,7 +258,11 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 - 手势由引擎处理：单指旋转，双指缩放和平移，未移动的短按触发 `tap` 事件。宿主只负责把 touch 事件原样转给 `handleTouch`。
 - 拾取在 CPU 上做（按当前视图投影矩阵投影全部星，取 12 像素内最近的可见星），不使用 `readPixels`。
 - `flyTo` 被用户触摸打断时也要 resolve。
-- `setDynastyHighlight(mask)`：第 i 位为 1 的朝代正常亮度，其他朝代压暗。初始值 0x7f（全亮）。
+- `setDynastyHighlight(mask)`：第 i 位为 1 的朝代正常亮度，其他朝代压暗（仍显示、仍可点）。初始值 0x7f（全亮）。页面用它表示「哪些朝代的诗作已下载」，与下面的筛选互不影响，两者叠加。
+- **朝代筛选**（`setDynastyFilter(mask, { immediate? })`）：第 i 位为 1 的朝代才绘制、才能拾取，其他朝代约 0.5 秒柔和淡出；`0` 当作全选，天空永远不会是空的；星尘不受影响。`getDynastyFilter()` 返回 `{ mask, show[7] }`（每个朝代此刻的不透明度），`isPoetVisible(i)` 判断一位诗人此刻是否显示，`frameDynasties(mask?)` 给出把这些朝代框进画面的相机目标和距离（全选就是默认视角，没有星则为 `null`），`flyToDynasties(mask?, { durationMs? })` 柔和地飞过去（默认 1.3 秒，只改目标和距离，不改朝向；用户一触摸就中断并 resolve）。
+  - **实现**：着色器里一个 `uShow[8]` 的 uniform 数组（`aDyn` 当下标），`engine/dynastyFilter.js` 在 CPU 上每帧对 7 个浮点数做指数缓动（时间常数 170ms）。被隐藏的星乘上透明度并略微缩小，降到约 0 时顶点直接移出裁剪空间；**没有任何缓冲区被重建或 `bufferSubData`**，切换时每帧只多 8 个浮点的 uniform 上传。拾取在 CPU 上先跳过「目标为隐藏或还没淡入到 35%」的朝代，点击事件、`pick()` 都遵守；选中环在所属朝代被隐藏时不画。
+  - **诗云模式**：打开时整片天空都显示（和之前一样），筛选的选择保留，退出后重新淡出被筛掉的朝代。
+  - **给叠加层（如诗人关系连线）的约定**：被筛掉的诗人不画。线的两端各自按所属朝代读 `getDynastyFilter().show[d]`（或在着色器里复用同一个 `uShow[8]`，用 `aDyn` 当下标），线的透明度乘两端的较小值，所以一端的朝代淡出时整条线跟着淡出；点击和拾取用 `isPoetVisible(i)`。
 - `setLitStars(flags)`：`flags[i] = 1` 的星画得更亮、略大，其余压暗到 0.55（不是全黑）；传 `null` 关闭这个效果，所有星正常亮度（默认）。`lightUp(i)`：把第 i 颗星在约 1.4 秒内从暗渐亮，每帧只更新这一颗的一个 float（`bufferSubData`），渲染循环暂停时不会推进，所以星图页在卡片关闭后才调用。`setSkin({ tint, clear })`：`tint`（rgb 0..1）乘到所有星和星尘的颜色上，`clear` 是背景色，传 `null` 恢复默认。星尘不受点亮影响。
 - **诗云模式**（致敬刘慈欣的《诗云》，不引用原文）：`setCloudMode(true)` 把星图散成一片缓缓盘旋的汉字云，诗人星保留并更亮（星色 ×1.45）；`false` 则聚拢回星图。过渡约 2.6 秒，进度按时钟线性推进，缓动和逐粒错开在着色器里完成，中途反向从当前进度继续。`setCloudAtlas(atlas)` 传入字形图集（原始 RGBA 字节，alpha 即字形，`cols × rows` 个格子，最常见的字在前）；没有图集时退化成柔和的光点。`getCloudState()` 返回 `{ on, progress, particles, atlas }`，`fps` 事件多一个 `cloudParticles`。
   - **实现**：第二个点精灵程序（`CLOUD_VS/FS`），粒子属性（轨道参数、起点、颜色、种子、大小、字形号）在第一次开启时由 `shared/cloud.js` 确定性生成并上传一次，随机顺序，所以取任意前缀都是均匀的稀释。每个粒子从一颗真实星的位置出发，滑向以相机目标为中心、半径随相机距离变化的缓慢旋转的壳层；顶点着色器里每粒子带一点倾斜，形成立体的旋涡。模式关闭且过渡结束后整层不绘制、不占 GPU。
@@ -346,6 +351,16 @@ flowchart LR
 - **星图页打开诗人**：引擎 `tap` 事件给出 poetIndex，星图页调 `engine.setSelected(i)`，把卡片的 `poetIndex` 属性设为 i，并暂停渲染循环；卡片 `close` 事件后恢复。
 - **从搜索页跳回**：星图页用 `wx.navigateTo({ url: '/pages/search/index', events: { openPoet(payload) {...} } })` 打开搜索页；搜索页选中结果后 `this.getOpenerEventChannel().emit('openPoet', payload)`，然后 `wx.navigateBack()`。payload 为 `OpenPoetPayload`。星图页收到后先 `flyTo`，再打开卡片并设置 `focusPoemIndex`。
 - **卡片属性与事件**：见 `PoetSheetProps`、`PoetSheetEvents` 类型。卡片头部（名字、朝代、作品数、小传）只用内置数据，立刻渲染；诗作列表通过 `offlineStore.getPoetPoems` 加载，`allowNetwork = settings.mode === 'poems'`。卡片需要下载包或切换模式时只发事件，由页面处理。
+- **朝代筛选**（`pages/galaxy/filter.js`、`components/dynasty-filter`、`shared/dynastySelect.js`、`services/filterPrefs.js`，对引擎的唯一入口是 `setDynastyFilter` 一族）：
+  - **三层概念，互不混淆**：① **筛选**（本条）——只显示所选朝代，其余不画、不可点；② **朝代亮度**（`setDynastyHighlight`，页面里 `highlightMask()`）——「诗作模式」下按已下载的朝代压暗，没下载的星仍显示、可点；③ **星云皮肤**（`setSkin`、进度面板「星云」）——整片星空的色调，与朝代无关，所以并不存在「星云选中」式的朝代选择。进度面板里原有的朝代图例（七个小标签）本来只是展示，现在它是**同一个筛选的第二个入口**，不另起一套：轻点标签等同轻点条上的胶囊，被筛掉的标签变暗，点完面板下方提示一句「只看 唐 · 3,551 位诗人」。面板布局和高度不变。
+  - **状态**：一个 7 位掩码（`filterMask`），默认全选 `0x7f`，永不为空。页面持有它，条、面板图例、引擎三处都从它派生。每次变化写入 `shiyun:filter:v1`；下次进入星图页时直接应用（不淡入）并把相机放到所选朝代的中心（不飞）。
+  - **入口**：顶栏下方（胶囊之下，不会碰到右上角胶囊；右端停在诗云开关之前）一条横向可滑动的朝代胶囊，第一个是「全部」，之后每个朝代一个：小圆点（朝代色）加名称，右边缘有渐隐提示还能滑动。默认（全选）时所有胶囊同样安静地亮着；一旦筛选，所选的胶囊描上朝代色的边并略发光，其余变暗、圆点缩小；条下面浮现一行「只看 唐、宋 · 13,192 位诗人」（超过三个朝代时写「N 个朝代」）和「清除」。整块占 ≈ 59px 高，667px 高的屏幕上不挤；有诗人卡片、进度面板、诗签、收藏、诗云模式时淡出并停用触摸。
+  - **选择规则**：从「全部」点一个朝代 = 只看它；之后再点是加入或移除；移掉最后一个或点「全部」/「清除」= 全选，选满七个也等于全选。
+  - **相机**：改变选择后停顿 0.42 秒（连点只飞一次），柔和飞到所选朝代的中心（`flyToDynasties`，被触摸打断）；进度面板打开时引擎是暂停的，所以飞行推迟到面板关闭；诗云模式和诗人卡片打开时不飞。
+  - **星名标签**：只从显示中的朝代里挑，并避开条和状态行（`labelTop()`）。
+  - **搜索、深链、每日之星、捞诗、收藏**：凡是要打开一位被筛掉的诗人（搜索结果、`?poet=` 深链、「诗人」按钮、收藏里点一句、点诗云里捞到的句子），`flyAndOpen` 先把他的朝代加入选择并保存，淡入后相机再飞过去，并轻声提示「已把「宋」加入显示」。每日之星在被筛掉的朝代时，**自动弹出跳过**（否则每天都会悄悄改写用户的选择，也不记为已展示），点底部「今日之星」则加入该朝代并展示。搜索页本身不受筛选影响，仍搜全库。
+  - **统计**：点亮数、进度面板的环、顶部的诗人数和诗作数、里程碑都是全库口径，不随筛选变化（筛选只是视图）；被筛掉的诗人在星图上不画，但点亮状态照常保存，读新诗人时仍会点亮。
+  - **关系连线**：见第 9 节「给叠加层的约定」。
 - **下载状态体现在星空里**：星图页 `onShow` 时订阅 `offlineStore` 的 `dynastymask` 事件并调用 `engine.setDynastyHighlight`，`onHide` 时退订。
 - **模式**：首次启动弹出选择「只看诗人 / 诗作都要看」，写入 `syu.settings`。`poets` 模式下任何模块都不发网络请求；切到 `poems` 模式时提示下载「名家全作」，用户确认后才下载。
 - **顶栏与胶囊**：星图页自定义顶栏，用 `wx.getMenuButtonBoundingClientRect()` 定位（`shared/topbar.js`）：控件与胶囊垂直对齐，右端停在胶囊左侧 10px；取不到胶囊时按状态栏高度估算。搜索页、离线页使用原生导航栏，不会和胶囊重叠。

@@ -256,8 +256,22 @@ export interface Engine {
   getCloudState(): { on: boolean; progress: number; particles: number; atlas: boolean };
   /** Nebula skin: tint multiplies star and dust colours, clear is the background colour (rgb 0..1). */
   setSkin(skin: { tint?: [number, number, number]; clear?: [number, number, number] } | null): void;
-  /** Bit i set = dynasty i fully readable offline; others drawn dimmer. 0x7f = all bright. */
+  /** Bit i set = dynasty i fully readable offline; others drawn dimmer (still visible and tappable). 0x7f = all bright. */
   setDynastyHighlight(mask: number): void;
+  /**
+   * Dynasty filter: only dynasties with their bit set are drawn and pickable; the others fade out in about half a
+   * second (`immediate` skips the fade). 0 means all. Dust is never filtered. While 诗云模式 is on the whole sky is shown;
+   * the mask is kept and applies again when the mode ends. Per-dynasty fades are one uniform array: no buffer is touched.
+   */
+  setDynastyFilter(mask: number, opts?: { immediate?: boolean }): void;
+  /** Current mask and the opacity (0..1) each dynasty is drawn with right now, for overlays that must follow the fade (e.g. relation lines: use min of both ends). */
+  getDynastyFilter(): { mask: number; show: number[] };
+  /** Whether the poet's dynasty is shown now (on, and not still mostly faded out). Draw nothing for a poet where this is false. */
+  isPoetVisible(poetIndex: PoetIndex): boolean;
+  /** Camera framing of the dynasties in `mask` (default: the current filter): target, distance and star count; all dynasties give the default view; null when there are no stars. */
+  frameDynasties(mask?: number): { target: [number, number, number]; distance: number; count: number } | null;
+  /** Gently flies to the centre of the dynasties in `mask` (default: the current filter), keeping yaw and pitch (default 1300 ms). A touch interrupts it and it resolves. */
+  flyToDynasties(mask?: number, opts?: { durationMs?: number }): Promise<void>;
   setQuality(q: 'auto' | 'high' | 'low'): void;
 
   on<K extends keyof EngineEvents>(event: K, cb: (e: EngineEvents[K]) => void): () => void;
