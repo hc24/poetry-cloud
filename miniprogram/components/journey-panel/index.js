@@ -6,14 +6,16 @@ const progress = require('../../services/progress');
 const { formatInt } = require('../../shared/countup');
 const { SKINS, ORDER } = require('../../shared/skins');
 const { readTopbar } = require('../../shared/topbar');
+const { panelMetrics } = require('../../shared/panelLayout');
 
 const C_MILESTONES = progress.MILESTONES;
-const RING_OUTER = 600;
-const RING_STEP = 64;
-const RING_WIDTH = 12;
+function windowInfo() {
+  return wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+}
 
-function ringStyle(i, color, lit, total) {
-  const size = RING_OUTER - i * RING_STEP;
+function ringStyle(i, color, lit, total, m) {
+  const size = m.ring - i * m.ringStep;
+  const RING_WIDTH = m.ringWidth;
   const fraction = total ? lit / total : 0;
   // A faint arc stays visible even when only a handful of poets are lit.
   const deg = lit > 0 ? Math.max(4, Math.round(fraction * 360)) : 0;
@@ -33,6 +35,7 @@ Component({
 
   data: {
     top: 44,
+    m: { ring: 340, ringStep: 33, ringWidth: 11, bigFont: 54, orbit: 260, swatch: 64, gap: 30, scroll: false },
     litCount: 0,
     totalPoets: 0,
     totalText: '0',
@@ -52,7 +55,10 @@ Component({
 
   lifetimes: {
     attached() {
-      this.setData({ top: readTopbar().top });
+      const top = readTopbar().top;
+      const win = windowInfo();
+      const safe = win.safeArea && win.screenHeight ? Math.max(0, win.screenHeight - win.safeArea.bottom) : 0;
+      this.setData({ top, m: panelMetrics({ windowWidth: win.windowWidth || 375, windowHeight: win.windowHeight || 667, topPx: top, safeBottomPx: safe }) });
     },
     detached() {
       clearTimeout(this.hintTimer);
@@ -71,7 +77,7 @@ Component({
           color: dyn.color,
           lit: d.lit,
           totalText: formatInt(d.total),
-          style: ringStyle(i, dyn.color, d.lit, d.total),
+          style: ringStyle(i, dyn.color, d.lit, d.total, this.data.m),
           dotStyle: `background: ${dyn.color}; color: ${dyn.color};`,
         };
       });

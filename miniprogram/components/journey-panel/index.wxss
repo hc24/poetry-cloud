@@ -54,20 +54,25 @@
 .scroll {
   height: 100%;
 }
+.fit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  box-sizing: border-box;
+  padding-bottom: 40rpx;
+}
 .section {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 120rpx 48rpx 0;
-}
-.section.first {
-  padding-top: 0;
-}
-.section.last {
-  padding-bottom: 120rpx;
+  width: 100%;
+  padding: 0 48rpx;
+  box-sizing: border-box;
 }
 .kicker {
   font-size: 22rpx;
+  line-height: 26rpx;
   letter-spacing: 16rpx;
   text-indent: 16rpx;
   color: rgba(243, 213, 138, 0.7);
@@ -75,16 +80,12 @@
 }
 .rings {
   position: relative;
-  width: 600rpx;
-  height: 600rpx;
-  margin-top: 64rpx;
 }
 .ring {
   position: absolute;
   left: 50%;
   top: 50%;
   border-radius: 50%;
-  margin-left: 0;
   transform: translate(-50%, -50%) rotate(-90deg);
   animation: ring-in 1.6s ease-out both;
 }
@@ -104,73 +105,83 @@
   align-items: center;
 }
 .big {
-  font-size: 64rpx;
   font-weight: 200;
   letter-spacing: 2rpx;
   color: #f6ecd0;
   text-shadow: 0 0 28rpx rgba(243, 213, 138, 0.35);
 }
 .of {
-  margin-top: 8rpx;
+  white-space: nowrap;
+  margin-top: 6rpx;
   font-size: 20rpx;
   letter-spacing: 4rpx;
   color: rgba(190, 186, 214, 0.65);
   font-weight: 300;
 }
 .legend {
-  margin-top: 72rpx;
-  width: 520rpx;
+  width: 654rpx;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 12rpx;
+}
+.chip {
+  width: 25%;
+  height: 58rpx;
   display: flex;
   flex-direction: column;
-  gap: 26rpx;
-}
-.legend-row {
-  display: flex;
   align-items: center;
   animation: fade-up 1s ease-out both;
 }
+.chip-top {
+  display: flex;
+  align-items: center;
+}
 .legend-dot {
-  width: 12rpx;
-  height: 12rpx;
+  width: 10rpx;
+  height: 10rpx;
   border-radius: 50%;
-  box-shadow: 0 0 14rpx 2rpx currentColor;
+  box-shadow: 0 0 12rpx 2rpx currentColor;
   opacity: 0.9;
 }
 .legend-name {
-  margin-left: 24rpx;
-  font-size: 26rpx;
-  letter-spacing: 8rpx;
+  white-space: nowrap;
+  margin-left: 12rpx;
+  font-size: 22rpx;
+  line-height: 30rpx;
+  letter-spacing: 4rpx;
   font-weight: 300;
-  color: rgba(236, 232, 244, 0.85);
-  flex: 1;
+  color: rgba(236, 232, 244, 0.88);
 }
-.legend-num {
+.chip-num {
+  white-space: nowrap;
+  margin-top: 2rpx;
   display: flex;
   align-items: baseline;
-  font-size: 26rpx;
+  font-size: 22rpx;
+  line-height: 26rpx;
   font-weight: 300;
   color: rgba(246, 236, 208, 0.9);
 }
 .legend-total {
-  font-size: 20rpx;
+  font-size: 18rpx;
   color: rgba(154, 150, 173, 0.6);
 }
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(16rpx);
+    transform: translateY(12rpx);
   }
 }
 .milestones {
-  margin-top: 72rpx;
   display: flex;
   gap: 96rpx;
+  height: 30rpx;
 }
 .milestone {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 14rpx;
+  gap: 12rpx;
   opacity: 0.4;
 }
 .m-dot {
@@ -197,9 +208,6 @@
 }
 .orbit-wrap {
   position: relative;
-  width: 520rpx;
-  height: 520rpx;
-  margin-top: 56rpx;
 }
 .orbit-center {
   position: absolute;
@@ -215,38 +223,41 @@
   align-items: baseline;
 }
 .streak-unit {
-  font-size: 24rpx;
+  white-space: nowrap;
+  font-size: 22rpx;
   color: rgba(190, 186, 214, 0.7);
   font-weight: 300;
 }
 .next {
-  margin-top: 56rpx;
-  font-size: 24rpx;
+  height: 36rpx;
+  font-size: 22rpx;
+  line-height: 36rpx;
   letter-spacing: 4rpx;
-  line-height: 1.8;
   color: rgba(190, 186, 214, 0.72);
   font-weight: 300;
   text-align: center;
 }
 .skins {
-  margin-top: 56rpx;
   display: flex;
-  gap: 40rpx;
+  justify-content: center;
 }
 .skin {
-  width: 128rpx;
+  width: 168rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14rpx;
   transition: opacity 0.4s ease-out;
 }
 .skin.locked {
   opacity: 0.38;
 }
+/* The box reserves room for the selected ring and glow so the labels never touch the swatch. */
+.swatch-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .swatch {
-  width: 88rpx;
-  height: 88rpx;
   border-radius: 50%;
   box-shadow: 0 0 36rpx 4rpx rgba(150, 140, 220, 0.25);
   transition: transform 0.5s ease-out, box-shadow 0.5s ease-out;
@@ -256,17 +267,21 @@
   box-shadow: 0 0 0 6rpx rgba(4, 5, 14, 0.96), 0 0 0 7rpx rgba(243, 213, 138, 0.55), 0 0 48rpx 8rpx rgba(243, 213, 138, 0.28);
 }
 .skin-name {
+  margin-top: 6rpx;
   font-size: 24rpx;
+  line-height: 32rpx;
   letter-spacing: 6rpx;
   text-indent: 6rpx;
   font-weight: 300;
   color: rgba(236, 232, 244, 0.85);
 }
 .skin-need {
+  margin-top: 8rpx;
+  height: 26rpx;
   font-size: 18rpx;
+  line-height: 26rpx;
   letter-spacing: 2rpx;
   color: rgba(243, 213, 138, 0.6);
-  min-height: 24rpx;
 }
 .hint {
   position: absolute;

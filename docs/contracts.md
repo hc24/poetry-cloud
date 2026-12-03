@@ -347,7 +347,7 @@ flowchart LR
   - **诗签**：`daily-card` 里点「诗签」，`poster-card` 用 canvas 2d 画 750×1100 的图（`shared/poster.js`：星空背景、星、诗句、诗人、日期、小程序名，配色跟当前星云），生成临时文件后作为分享封面：`onShareAppMessage` 在诗签打开时返回 `share.dailyMessage`（标题「今日之星 · 李白：「床前明月光」」，路径带 `?poet=`），也可以保存到相册。
   - **点亮星图**：诗人卡片展示出诗作后触发 `viewed` 事件，星图页调用 `progress.markPoetRead`，卡片关闭后对这颗星 `engine.lightUp`；启动时 `engine.setLitStars(progress.litFlags(stars))`。读过的星常亮，没读过的压暗。
   - **里程碑**：点亮第 10、50、100 颗星时出现一圈缓慢扩散的光和一行字，不拦截操作。解锁新星云时也有一行同样的轻提示。
-  - **进度面板**（底部星坞的「我的星图」）：`journey-panel`，七个朝代的同心弧环（`conic-gradient` + mask，错峰淡入）、中央的点亮总数（`count-up`）、10/50/100 里程碑、星轨（`orbit-ring`：每个连续活跃日一颗小星，每圈 30 天，最多 90 天，缓慢自转）和星云选择。面板打开时渲染循环暂停。
+  - **进度面板**（底部星坞的「我的星图」）：`journey-panel`，七个朝代的同心弧环（`conic-gradient` + mask，错峰淡入），朝代图例是一两行紧凑的小标签（圆点、名称、点亮/总数）。整个面板在 667–915px 高的手机上一屏放下：环、星轨和色板的尺寸由 `shared/panelLayout.js` 按可用高度平滑缩放，空余高度均匀分配，只有更小的屏幕才退回滚动。星云色板每个都有自己的占位盒，选中环和光晕不会碰到下面的名称与「使用中」、中央的点亮总数（`count-up`）、10/50/100 里程碑、星轨（`orbit-ring`：每个连续活跃日一颗小星，每圈 30 天，最多 90 天，缓慢自转）和星云选择。面板打开时渲染循环暂停。
   - **星云皮肤**：`shared/skins.js`（`midnight` 默认，`aurora` 7 天，`ember` 30 天，`violet` 100 天）。皮肤通过 `engine.setSkin` 改变星和星尘的色调与背景色，再叠一层 CSS 渐变星云；选择经 `progress.selectSkin` 持久化。
 
 - **底部星坞**（`components/star-dock`，状态在 `services/dock.js`，键 `shiyun:dock:v1`）：「今日之星」「我的星图」「真诗还是云诗」三个入口放在底部居中的一排，各自一个细线发光图标（`assets/icon-dock-*.png`：地平线上的星、北斗形星座、环中的「云」），触控区 168×132rpx，背后有缓慢呼吸的光晕，没有边框和方块。
