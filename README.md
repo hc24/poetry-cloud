@@ -42,7 +42,7 @@ npm run preview       # http://127.0.0.1:4317/
 ## 发布
 
 1. **诗作数据 → 你的服务器**：`deploy/sync.sh` 用 rsync 上传 `dist/poetry/`，最后才替换 `manifest.json`；也可以在 GitHub Actions 手动触发 `deploy-data`。nginx 配置、密钥清单和上线复核见 [`deploy/README.md`](deploy/README.md)。
-2. **小程序后台**：域名需 ICP 备案、HTTPS（TLS 1.2+，iOS 不接受自签名证书），加入 **request** 和 **downloadFile** 两类合法域名；然后修改 `config.js` 的 `POETRY_BASE_URL`。
+2. **小程序后台**：域名需 ICP 备案、HTTPS（TLS 1.2+，iOS 不接受自签名证书），加入 **request** 和 **downloadFile** 两类合法域名；然后确认 `config.js` 的 `POETRY_BASE_URL`（当前为 `https://do3x.com/poetry`，填 `''` 则不连服务器）。给 do3x.com 上传数据的通俗步骤见 [`deploy/UPLOAD.md`](deploy/UPLOAD.md)。
 3. **小程序代码**：用微信开发者工具上传。
 
 数据更新时（例如升级上游 commit），`DATA_VERSION` 加一、发布到新目录 `v2/`、同时发布新版小程序；旧目录不改不删。
