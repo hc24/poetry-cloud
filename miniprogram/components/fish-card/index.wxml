@@ -1,20 +1,30 @@
-<view class="wrap {{visible && entry ? 'on' : ''}}" catchtouchmove="noop">
+<view class="wrap {{visible && items.length ? 'on' : ''}}" catchtouchmove="noop">
   <view class="scrim"></view>
   <view class="stack" wx:if="{{older.length}}">
-    <view wx:for="{{older}}" wx:key="id" class="old" style="opacity: {{0.3 + index * 0.14}};">
+    <view wx:for="{{older}}" wx:key="id" class="old" style="opacity: {{0.4 + index * 0.2}};">
       <text>{{item.text}}</text>
       <text class="who">{{item.poet}}</text>
     </view>
     <view class="stack-share" hover-class="dim" bindtap="shareStack"><text>分享这几句</text></view>
   </view>
 
-  <view wx:for="{{list}}" wx:key="id" class="body">
-    <view class="poem">
-      <view wx:for="{{item.parts}}" wx:key="index" wx:for-item="line" class="line">
-        <text wx:for="{{line}}" wx:key="index" class="{{item.hi ? 'hi' : ''}}">{{item.t}}</text>
-      </view>
+  <view wx:for="{{shell}}" wx:key="*this" wx:for-item="sid" class="body">
+    <swiper class="pager" vertical="{{true}}" previous-margin="84rpx" next-margin="84rpx" current="{{current}}" duration="360" easing-function="easeOutCubic" bindchange="onChange">
+      <swiper-item wx:for="{{items}}" wx:key="id">
+        <view class="slide {{index === current ? 'on' : ''}}">
+          <view class="poem">
+            <view wx:for="{{item.parts}}" wx:key="index" wx:for-item="line" class="line">
+              <text wx:for="{{line}}" wx:key="index" class="{{item.hi ? 'hi' : ''}}">{{item.t}}</text>
+            </view>
+          </view>
+          <view class="meta"><text>{{item.poet}} · {{item.dynasty}} 《{{item.title}}》</text></view>
+        </view>
+      </swiper-item>
+    </swiper>
+    <view class="indicator {{swipeHint ? 'hinting' : ''}}">
+      <text class="count" wx:if="{{items.length > 1}}">{{current + 1}} / {{items.length}}</text>
+      <text class="swipe" wx:if="{{items.length > 1}}">上下滑动，看更多</text>
     </view>
-    <view class="meta"><text>{{item.poet}} · {{item.dynasty}} 《{{item.title}}》</text></view>
     <view class="actions">
       <view class="act {{fav ? 'on' : ''}}" hover-class="dim" bindtap="favorite" aria-role="button" aria-label="{{fav ? '已收藏' : '收藏'}}">
         <image class="act-icon" src="{{fav ? '/assets/icon-act-fav-on.png' : '/assets/icon-act-fav.png'}}" mode="aspectFit" />

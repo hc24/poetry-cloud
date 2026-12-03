@@ -57,7 +57,7 @@ test('fish card legibility: feathered scrim, larger brighter lyric type with a g
   assert.match(css.match(/\.line \.hi \{([^}]*)\}/)[1], /#f6d68a/);
 });
 
-test('the card stays clear of the dock and keeps at most three older lines', () => {
+test('the card stays clear of the dock and keeps at most two older lines', () => {
   const css = read('components/fish-card/index.wxss');
   const dock = read('components/star-dock/index.wxss');
   const lift = Number(css.match(/bottom: calc\((\d+)rpx \+ env/)[1]);
@@ -65,9 +65,11 @@ test('the card stays clear of the dock and keeps at most three older lines', () 
   assert.ok(lift >= top, 'above the star dock');
   const card = installRuntime({}).loadComponent(MP + 'components/fish-card/index.js');
   card.setProp('stack', Array.from({ length: 5 }, (_, i) => ({ id: String(i), text: `句${i}`, poet: '甲' })));
-  assert.deepEqual(card.data.older.map((o) => o.id), ['2', '3', '4']);
-  card.setProp('entry', { id: 'a' });
-  assert.deepEqual(card.data.list.map((l) => l.id), ['a']);
+  assert.deepEqual(card.data.older.map((o) => o.id), ['3', '4']);
+  card.setProp('session', 4);
+  assert.deepEqual(card.data.shell, [4], 'a new tap remounts the body');
+  card.setProp('session', 5);
+  assert.deepEqual(card.data.shell, [5]);
 });
 
 test('cloud mode hint, labels and counter do not meet the card or the stars', () => {
@@ -111,4 +113,48 @@ test('one-time favorites hint is remembered across launches', () => {
   assert.equal(F.createFishPrefs({ storage }).haptic(), false, 'the two preferences do not overwrite each other');
   const card = read('components/fish-card/index.wxml');
   assert.match(card, /<view class="tip" wx:if="\{\{tip\}\}"><text>\{\{tip\}\}<\/text><\/view>/);
+});
+
+test('scrolling card: one fixed-size vertical swiper with peeking neighbours, focus-driven brightness, indicator and hint', () => {
+  const wxml = read('components/fish-card/index.wxml');
+  const css = read('components/fish-card/index.wxss');
+  assert.match(wxml, /<swiper class="pager" vertical="\{\{true\}\}" previous-margin="84rpx" next-margin="84rpx" current="\{\{current\}\}"[^>]*bindchange="onChange"/);
+  assert.match(wxml, /easing-function="easeOutCubic"/);
+  assert.match(wxml, /<view class="slide \{\{index === current \? 'on' : ''\}\}">/);
+  assert.match(wxml, /\{\{current \+ 1\}\} \/ \{\{items\.length\}\}/);
+  assert.match(wxml, /上下滑动，看更多/);
+  // The window is one fixed height: the card never jumps when lines have different lengths.
+  const pager = css.match(/\.pager \{([^}]*)\}/)[1];
+  assert.match(pager, /height: \d+rpx/);
+  const height = Number(pager.match(/height: (\d+)rpx/)[1]);
+  const slideHeight = height - 2 * 84;
+  const line = Number(css.match(/\.line \{[^}]*font-size: (\d+)rpx/)[1]);
+  const meta = Number(css.match(/\.meta \{[^}]*font-size: (\d+)rpx/)[1]);
+  assert.ok(2 * line * 1.4 + 14 + 22 + meta * 1.4 <= slideHeight, `the featured couplet and its poet line fit the ${slideHeight}rpx slide`);
+  // Render-thread only: the dimming and shrinking is a CSS transition, nothing animates through setData.
+  const slide = css.match(/\.slide \{([^}]*)\}/)[1];
+  assert.match(slide, /opacity: 0\.2\d*/);
+  assert.match(slide, /transform: scale\(0\.8\)/);
+  assert.match(slide, /transition: opacity 0\.4s ease-out, transform 0\.4s ease-out/);
+  assert.match(css.match(/\.slide\.on \{([^}]*)\}/)[1], /opacity: 1;[\s\S]*scale\(1\)/);
+  assert.match(css, /\.indicator\.hinting \.swipe \{[^}]*animation: hint-in 4\.6s/);
+  assert.match(css, /\.swipe \{[^}]*opacity: 0/, 'the hint is invisible unless it is playing');
+  // Vertical drags on the card never reach the galaxy: the card swallows touchmove and the canvas has its own handlers.
+  assert.match(wxml, /<view class="wrap [^"]*" catchtouchmove="noop">/);
+  const card = installRuntime({}).loadComponent(MP + 'components/fish-card/index.js');
+  card.onChange({ detail: { current: 3 } });
+  assert.deepEqual(card.events.pop(), { name: 'focus', detail: { index: 3 } });
+});
+
+test('hint and one-time swipe hint preference', () => {
+  const store = new Map();
+  const storage = { get: (k) => (store.has(k) ? JSON.parse(store.get(k)) : null), set: (k, v) => store.set(k, JSON.stringify(v)) };
+  const prefs = F.createFishPrefs({ storage });
+  assert.equal(prefs.swipeHintSeen(), false);
+  prefs.markSwipeHintSeen();
+  assert.equal(F.createFishPrefs({ storage }).swipeHintSeen(), true);
+  prefs.markFavHintSeen();
+  prefs.setHaptic(false);
+  const all = F.createFishPrefs({ storage });
+  assert.deepEqual([all.swipeHintSeen(), all.favHintSeen(), all.haptic()], [true, true, false], 'preferences do not overwrite each other');
 });

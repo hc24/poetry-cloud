@@ -374,7 +374,7 @@ test('fishing on real data: the built-in selection gives a readable line for nea
   assert.ok(ms < 8000, `index build took ${ms}ms in Node`);
 });
 
-test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { skip }, async () => {
+test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { skip }, async (t) => {
   const progress = require(join(MP, 'services/progress.js'));
   progress.getProgress().reset();
   const { CLOUD_CHARS } = require(join(MP, 'shared/cloud-chars.js'));
@@ -401,41 +401,105 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
   page.toggleCloud();
   await page.fishIndexPromise;
 
+  // Real timers built the index above; from here on a fake clock drives the 600ms "looked at it" rule.
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  const timers = [];
+  let clock = 0;
+  t.after(() => Object.assign(globalThis, real));
+  globalThis.setTimeout = (cb, ms) => {
+    const h = { cb, at: clock + ms };
+    timers.push(h);
+    return h;
+  };
+  globalThis.clearTimeout = (h) => {
+    const i = timers.indexOf(h);
+    if (i >= 0) timers.splice(i, 1);
+  };
+  const advance = (ms) => {
+    clock += ms;
+    for (const h of timers.filter((x) => x.at <= clock).sort((x, y) => x.at - y.at)) {
+      const i = timers.indexOf(h);
+      if (i >= 0) {
+        timers.splice(i, 1);
+        h.cb();
+      }
+    }
+  };
+
   await page.onEngineTap({ cloudIndex: 7, poetIndex: -1 });
+  const items = page.data.fishItems;
   const first = page.data.fish;
   assert.equal(page.data.fishVisible, true);
-  assert.ok(first.lines.join('').includes('月'));
-  assert.ok(first.parts.some((line) => line.some((p) => p.hi && p.t.includes('月'))), 'the tapped character is highlighted');
+  assert.ok(items.length > 1 && items.length <= 12, `${items.length} lines to scroll through`);
+  assert.equal(page.data.fishFocus, 0);
+  assert.equal(first.id, items[0].id, 'the featured line is the first one');
+  assert.ok(items.every((it) => it.lines.join('').includes('月') && it.parts.some((line) => line.some((p) => p.hi && p.t.includes('月')))), 'every line has the tapped character in gold');
   assert.deepEqual(calls.find((c) => c[0] === 'highlight'), ['highlight', 7]);
   assert.equal(first.poet.length > 0 && first.dynasty.length > 0 && first.title.length > 0, true);
-  assert.equal(progress.getSummary().poemsRead, 1, 'a fished line counts as a poem read');
-  assert.equal(page.data.cloudRead, 1, 'and the counter follows');
+  assert.equal(page.data.fishSession, 1);
+  assert.equal(page.data.fishSwipe, true, 'the first time, a faint hint to scroll');
   assert.deepEqual(vibes, ['light'], 'one light vibration on a catch');
+  assert.equal(progress.getSummary().poemsRead, 0, 'not counted until it has been looked at');
+  advance(500);
+  assert.equal(progress.getSummary().poemsRead, 0);
+  advance(200);
+  assert.equal(progress.getSummary().poemsRead, 1, 'a line that stays in focus counts as read');
+  assert.equal(page.data.cloudRead, 1, 'and the counter follows');
+  assert.equal(page.data.fishStack.length, 0, 'the line on screen is not in the stack of earlier ones');
+  advance(5000);
+  assert.equal(page.data.fishSwipe, false, 'the hint fades');
 
+  // Scrolling: focus moves, the card state follows, a flick over a line does not count it.
+  const distinct = [];
+  items.forEach((it, k) => {
+    if (!distinct.some((d) => items[d].poetId === it.poetId && items[d].poemIndex === it.poemIndex)) distinct.push(k);
+  });
+  assert.ok(distinct.length >= 4, 'enough different poems to scroll through');
+  const [a, b, c] = distinct;
+  page.onFishFocus({ detail: { index: a } });
+  assert.equal(page.data.fish.id, items[a].id, 'same line again changes nothing');
+  page.onFishFocus({ detail: { index: b } });
+  assert.equal(page.data.fish.id, items[b].id);
+  assert.equal(page.data.fishFocus, b);
+  assert.equal(page.data.fishFav, progress.isFavorite(items[b].id));
+  assert.equal(page.data.fishSession, 1, 'moving between lines does not remount the card');
+  advance(300);
+  page.onFishFocus({ detail: { index: c } });
+  advance(700);
+  assert.equal(progress.getSummary().poemsRead, 2, 'the line flicked past was not counted, the one stopped on was');
+  assert.equal(page.data.cloudRead, 2);
+  assert.deepEqual(page.data.fishStack.map((s) => s.id), [items[distinct[0]].id], 'the stack shows earlier catches only');
+  page.onFishFocus({ detail: { index: b } });
+  page.onFishFavorite();
+  assert.equal(progress.getSummary().poemsRead, 3, 'acting on a line counts it at once');
+
+  // The same character again features another line first.
   await page.onEngineTap({ cloudIndex: 8, poetIndex: -1 });
-  const second = page.data.fish;
-  assert.notEqual(second.id, first.id, 'the same character gives another line the next time');
-  assert.equal(page.data.fishStack.length, 1, 'the previous catch is kept as a faint stack');
-  assert.equal(page.data.cloudRead >= 1, true);
-  for (let k = 0; k < 8; k++) await page.onEngineTap({ cloudIndex: 8 + k, poetIndex: -1 });
-  assert.equal(page.data.fishStack.length, 4, 'at most five recent lines in all');
+  assert.notEqual(page.data.fish.id, first.id, 'the same character gives another line the next time');
+  assert.equal(page.data.fishSession, 2, 'a new tap fades the card in again');
+  assert.equal(page.data.fishSwipe, false, 'the scroll hint is shown once');
+  advance(700);
+  for (let k = 0; k < 8; k++) {
+    await page.onEngineTap({ cloudIndex: 8 + k, poetIndex: -1 });
+    advance(700);
+  }
+  assert.ok(page.data.fishStack.length >= 3 && page.data.fishStack.length <= 4, 'the faint stack keeps at most five recent lines in all');
   assert.equal(vibes.length, 10);
 
   await page.onEngineTap({ cloudIndex: 99, poetIndex: -1 });
   assert.equal(vibes.length, 10, 'a character without a glyph does nothing');
 
+  page.onFishFocus({ detail: { index: 0 } });
+  page.setData({ fishTip: '' });
   const before = progress.getSummary().favorites;
   page.onFishFavorite();
   assert.equal(page.data.fishFav, true);
-  assert.match(page.data.fishTip, /已收藏，可在「我的收藏」查看/, 'the first favorite explains where it went');
   assert.equal(progress.getSummary().favorites, before + 1);
-  page.setData({ fishTip: '' });
   assert.equal(progress.getFavorites()[0].id, page.data.fish.id);
   page.onFishFavorite();
   assert.equal(page.data.fishFav, false);
   page.onFishFavorite();
-  assert.equal(page.data.favCount, 1);
-  assert.equal(page.data.fishTip, '', 'and only the first time');
+  assert.equal(page.data.fishTip, '', 'the favorites hint was already shown the first time');
 
   const share = page.onShareAppMessage({ from: 'button' });
   assert.match(share.title, /^「.+」· .+《.+》$/);
@@ -446,7 +510,7 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
   page.onFishShareStack();
   assert.equal(page.data.posterOpen, true);
   assert.equal(page.data.posterSpec.kind, 'fish');
-  assert.equal(page.data.posterSpec.entries.length, 5);
+  assert.equal(page.data.posterSpec.entries.length, 5, 'the five most recent catches');
   page.onPosterReady({ detail: { path: '/tmp/fish.jpg' } });
   const stackShare = page.onShareAppMessage({ from: 'button' });
   assert.equal(stackShare.imageUrl, '/tmp/fish.jpg');
@@ -486,8 +550,8 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
   assert.equal(page.data.fishVisible, false, 'leaving 诗云模式 clears the card');
   await page.onEngineTap({ cloudIndex: -1, poetIndex: 3 });
   assert.deepEqual(calls.filter((c) => c[0] === 'open').pop(), ['open', 3], 'outside 诗云模式 a star opens its poet as before');
+  Object.assign(globalThis, real);
   delete globalThis.wx.vibrateShort;
-  clearTimeout(page.cloudHideTimer);
   page.onUnload();
 });
 

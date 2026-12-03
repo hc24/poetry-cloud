@@ -133,11 +133,15 @@
   <journey-panel open="{{journeyOpen}}" bind:close="closeJourney" bind:skinchange="onSkinChange" bind:favorites="onJourneyFavorites" />
 
   <fish-card
-    entry="{{fish}}"
+    items="{{fishItems}}"
+    current="{{fishFocus}}"
+    session="{{fishSession}}"
+    swipe-hint="{{fishSwipe}}"
     stack="{{fishStack}}"
     visible="{{fishVisible && cloudOn}}"
     fav="{{fishFav}}"
     tip="{{fishTip}}"
+    bind:focus="onFishFocus"
     bind:favorite="onFishFavorite"
     bind:gopoet="onFishGoPoet"
     bind:sharestack="onFishShareStack"

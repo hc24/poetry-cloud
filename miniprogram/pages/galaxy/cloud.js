@@ -22,6 +22,10 @@ const cloudData = {
   cloudRead: 0,
   cloudLine: '',
   fish: null,
+  fishItems: [],
+  fishFocus: 0,
+  fishSession: 0,
+  fishSwipe: false,
   fishVisible: false,
   fishFav: false,
   fishStack: [],
@@ -33,11 +37,15 @@ const cloudData = {
 
 const CHAR_LIST = Array.from(CLOUD_CHARS);
 const RECENT_MAX = 5;
+// A line counts as read once it has stayed in focus this long (fast flicks do not count lines passed over), or when acted on.
+const READ_AFTER_MS = 600;
+const SWIPE_HINT_MS = 4800;
 
 const cloudMethods = {
   cloudLoad() {
     this.fishPrefs = fishing.createFishPrefs();
     this.fishRecent = [];
+    this.fishItems = [];
     this.fishTaps = {};
     this.fishToken = 0;
     this.setData({ fishHaptic: this.fishPrefs.haptic(), favCount: progress.getSummary().favorites });
@@ -46,6 +54,8 @@ const cloudMethods = {
   cloudUnload() {
     clearTimeout(this.cloudHideTimer);
     clearTimeout(this.fishTipTimer);
+    clearTimeout(this.fishReadTimer);
+    clearTimeout(this.fishSwipeTimer);
   },
 
   /** Renders the glyph atlas once, on first use: 256 characters on an offscreen canvas, uploaded as raw bytes. */
@@ -128,22 +138,61 @@ Object.assign(cloudMethods, {
     const index = await this.ensureFishIndex();
     if (token !== this.fishToken || !index) return;
     const tap = (this.fishTaps[ch] = (this.fishTaps[ch] || 0) + 1) - 1;
-    const clause = fishing.pickLine(index, ch, { dateKey: progress.dateKey(), tap, recent: this.fishRecent.map((r) => r.id) });
-    if (!clause) {
+    const clauses = fishing.pickLines(index, ch, { dateKey: progress.dateKey(), tap, recent: this.fishRecent.map((r) => r.id) });
+    if (!clauses.length) {
       this.whisperText('这个字今天还没捞到诗，换一个试试');
       return;
     }
-    const entry = this.makeFishEntry(clause, ch);
+    const items = clauses.map((c) => this.makeFishEntry(c, ch));
+    this.fishItems = items;
+    if (this.fishPrefs.haptic() && wx.vibrateShort) wx.vibrateShort({ type: 'light' });
+    const hint = items.length > 1 && !this.fishPrefs.swipeHintSeen();
+    this.setData({
+      fishItems: items,
+      fishFocus: 0,
+      fish: items[0],
+      fishSession: this.data.fishSession + 1,
+      fishVisible: true,
+      fishFav: progress.isFavorite(items[0].id),
+      fishStack: this.fishStackFor(items[0]),
+      fishSwipe: hint,
+    });
+    if (hint) {
+      this.fishPrefs.markSwipeHintSeen();
+      clearTimeout(this.fishSwipeTimer);
+      this.fishSwipeTimer = setTimeout(() => this.setData({ fishSwipe: false }), SWIPE_HINT_MS);
+    }
+    this.scheduleFishRead(items[0]);
+  },
+
+  /** Earlier catches (not the line on screen), as the faint stack above the card. */
+  fishStackFor(current) {
+    return this.fishRecent
+      .filter((r) => r.id !== current.id)
+      .map((r) => ({ id: r.id, text: r.lines[0].replace(/[，。？！；、]$/, ''), poet: r.poet }));
+  },
+
+  /** The user scrolled the card to another line. */
+  onFishFocus(e) {
+    const entry = this.fishItems[e.detail.index];
+    if (!entry || entry.id === (this.data.fish && this.data.fish.id)) return;
+    this.setData({ fishFocus: e.detail.index, fish: entry, fishFav: progress.isFavorite(entry.id), fishStack: this.fishStackFor(entry) });
+    this.scheduleFishRead(entry);
+  },
+
+  scheduleFishRead(entry) {
+    clearTimeout(this.fishReadTimer);
+    this.fishReadTimer = setTimeout(() => this.commitFish(entry), READ_AFTER_MS);
+  },
+
+  /** The line has been looked at (or acted on): it counts as read, joins the stack and updates the counter. */
+  commitFish(entry) {
+    if (!entry) return;
+    clearTimeout(this.fishReadTimer);
     this.fishRecent = this.fishRecent.filter((r) => r.id !== entry.id).concat(entry).slice(-RECENT_MAX);
     progress.markPoemRead(entry.poetId, entry.poemIndex);
     this.refreshCloudCounter();
-    if (this.fishPrefs.haptic() && wx.vibrateShort) wx.vibrateShort({ type: 'light' });
-    this.setData({
-      fish: entry,
-      fishVisible: true,
-      fishFav: progress.isFavorite(entry.id),
-      fishStack: this.fishRecent.slice(0, -1).map((r) => ({ id: r.id, text: r.lines[0].replace(/[，。？！；、]$/, ''), poet: r.poet })),
-    });
+    if (this.data.fish && this.data.fish.id === entry.id) this.setData({ fishStack: this.fishStackFor(entry) });
   },
 
   makeFishEntry(clause, ch) {
@@ -165,12 +214,14 @@ Object.assign(cloudMethods, {
   clearFish() {
     if (this.engine) this.engine.highlightCloud(-1);
     this.fishToken += 1;
-    if (this.data.fishVisible || this.data.fishTip) this.setData({ fishVisible: false, fishTip: '' });
+    clearTimeout(this.fishReadTimer);
+    if (this.data.fishVisible || this.data.fishTip) this.setData({ fishVisible: false, fishTip: '', fishSwipe: false });
   },
 
   onFishFavorite() {
     const e = this.data.fish;
     if (!e) return;
+    this.commitFish(e);
     const on = progress.toggleFavorite({ id: e.id, poetId: e.poetId, poemIndex: e.poemIndex, title: e.title, poet: e.poet, dynasty: e.dynasty, lines: e.lines, ch: e.ch });
     this.setData({ fishFav: on, favCount: progress.getSummary().favorites });
     if (on && !this.fishPrefs.favHintSeen()) {
@@ -184,6 +235,7 @@ Object.assign(cloudMethods, {
   onFishGoPoet() {
     const e = this.data.fish;
     if (!e) return;
+    this.commitFish(e);
     this.clearFish();
     this.flyAndOpen({ poetIndex: e.poetIndex, poemIndex: e.poemIndex });
   },
@@ -214,6 +266,7 @@ Object.assign(cloudMethods, {
   fishShare(e) {
     const entry = this.data.fish;
     if (!this.data.fishVisible || !entry || !e || e.from !== 'button') return null;
+    this.commitFish(entry);
     return share.fishMessage(entry);
   },
 

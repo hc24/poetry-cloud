@@ -112,6 +112,30 @@ function pickLine(index, ch, opts) {
   return index.clauses[top[start]];
 }
 
+/**
+ * All the lines to scroll through for a tap: the ring of up to TOP lines, starting at the one `pickLine` would
+ * show, in ring order, with identical wordings removed and lines shown recently moved to the end.
+ * @returns {{id: string, poetIndex: number, poemIndex: number, title: string, lines: string[], score: number}[]}
+ */
+function pickLines(index, ch, opts) {
+  const list = index.byChar.get(ch);
+  if (!list || !list.length) return [];
+  const top = list.slice(0, Math.min(TOP, list.length));
+  const start = (fnv1a32(`${opts.dateKey}:${ch}`) + (opts.tap || 0)) % top.length;
+  const recent = new Set(opts.recent || []);
+  const seenText = new Set();
+  const fresh = [];
+  const stale = [];
+  for (let j = 0; j < top.length; j++) {
+    const clause = index.clauses[top[(start + j) % top.length]];
+    const text = clause.lines.join('');
+    if (seenText.has(text)) continue;
+    seenText.add(text);
+    (recent.has(clause.id) ? stale : fresh).push(clause);
+  }
+  return fresh.concat(stale);
+}
+
 /** "床前明月光，" with 光 -> [{t:'床前明月', hi:false}, {t:'光', hi:true}, {t:'，', hi:false}] */
 function highlightParts(text, ch) {
   const parts = [];
@@ -151,10 +175,15 @@ function createFishPrefs(options) {
     },
     /** The one-time "已收藏，可在「我的收藏」查看" line. */
     favHintSeen: () => (storage.get(PREFS_KEY) || {}).favHint === true,
+    /** The one-time "上下滑动，看更多" line on the fish card. */
+    swipeHintSeen: () => (storage.get(PREFS_KEY) || {}).swipeHint === true,
+    markSwipeHintSeen() {
+      storage.set(PREFS_KEY, Object.assign({}, storage.get(PREFS_KEY) || {}, { swipeHint: true }));
+    },
     markFavHintSeen() {
       storage.set(PREFS_KEY, Object.assign({}, storage.get(PREFS_KEY) || {}, { favHint: true }));
     },
   };
 }
 
-module.exports = { PREFS_KEY, createFishPrefs, TOP, MAX_CLAUSE, couplets, createFishIndex, buildFishIndex, pickLine, highlightParts };
+module.exports = { PREFS_KEY, createFishPrefs, TOP, MAX_CLAUSE, couplets, createFishIndex, buildFishIndex, pickLine, pickLines, highlightParts };

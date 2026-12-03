@@ -63,6 +63,28 @@ test('pickLine: deterministic, varied by date, cycles through different lines on
   assert.deepEqual(top, [...top].sort((a, b) => b - a), 'only the best-known lines are in the ring');
 });
 
+test('pickLines: the whole ring, featured line first, deduplicated, recent ones last', () => {
+  const idx = F.createFishIndex('月');
+  const poems = Array.from({ length: 40 }, (_, k) => poem(k, [`明月照高楼${k % 7}，流光正徘徊${k % 5}。`], k % 3 === 0 ? TANG : 0));
+  idx.addPoems(7, poems);
+  idx.addPoems(8, [poem(900, ['明月照高楼0，流光正徘徊0。'], TANG, '重复')]);
+  idx.finalize();
+  const opts = { dateKey: '2026-12-03', tap: 0 };
+  const lines = F.pickLines(idx, '月', opts);
+  assert.ok(lines.length > 1 && lines.length <= F.TOP, `${lines.length} lines`);
+  assert.equal(lines[0].id, F.pickLine(idx, '月', opts).id, 'the featured line is what a single pick would show');
+  assert.equal(new Set(lines.map((l) => l.id)).size, lines.length);
+  assert.equal(new Set(lines.map((l) => l.lines.join(''))).size, lines.length, 'identical wordings from different poets appear once');
+  assert.deepEqual(F.pickLines(idx, '月', opts).map((l) => l.id), lines.map((l) => l.id), 'deterministic');
+  const second = F.pickLines(idx, '月', { ...opts, tap: 1 });
+  assert.notEqual(second[0].id, lines[0].id, 'tapping again features a different line first');
+  assert.deepEqual(new Set(second.map((l) => l.id)), new Set(lines.map((l) => l.id)), 'same ring, rotated');
+  const withRecent = F.pickLines(idx, '月', { ...opts, recent: [lines[0].id, lines[1].id] });
+  assert.deepEqual(withRecent.slice(-2).map((l) => l.id).sort(), [lines[0].id, lines[1].id].sort(), 'recent lines go to the end');
+  assert.equal(withRecent.length, lines.length);
+  assert.deepEqual(F.pickLines(idx, '云', opts), []);
+});
+
 test('highlightParts marks every occurrence, merging neighbours', () => {
   assert.deepEqual(F.highlightParts('床前明月光，', '月'), [{ t: '床前明', hi: false }, { t: '月', hi: true }, { t: '光，', hi: false }]);
   assert.deepEqual(F.highlightParts('月月不同，', '月'), [{ t: '月月', hi: true }, { t: '不同，', hi: false }]);
