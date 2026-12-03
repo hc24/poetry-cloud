@@ -240,6 +240,10 @@ Page({
     wx.navigateTo({ url: '/pages/offline/index' });
   },
 
+  goGame() {
+    wx.navigateTo({ url: '/pages/game/index' });
+  },
+
   async flyAndOpen(payload) {
     if (!this.engine || !payload || payload.poetIndex < 0) return;
     if (this.data.poetIndex >= 0) this.setData({ poetIndex: -1 });

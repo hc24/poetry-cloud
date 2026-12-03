@@ -6,6 +6,7 @@
 - **诗人数据内置在小程序里**：星图、名字、字号、小传打开即用，不需要联网。
 - **诗作放在你自己的静态服务器上**，按朝代分包，像地图 App 的离线城市包一样下载到手机，之后完全离线阅读和搜索。服务器只需要 nginx，不需要数据库，也不需要服务端代码。
 - 首次打开可以选择「只看诗人」（不联网）或「诗作都要看」（按需取回，或下载整个朝代）。
+- 每日游戏「真诗还是云诗」：每天 5 题，两句同形的诗里找出真诗，另一句是用语料字词拼成的「云句」；星图页右下角的小星进入，成绩记入本地进度，可分享。
 - 搜索：诗人名字和字号（输入「东坡」找到苏轼，繁体也能搜），诗题和词牌；可按朝代、体裁（诗、词、曲、诗经、楚辞）、格律（五绝、七律等）、词牌、选本（唐诗三百首、宋词三百首）筛选，不输入关键词就是分类浏览。
 
 ## 快速开始
@@ -90,8 +91,8 @@ miniprogram/
   assets/      图标和分享封面
   vendor/      fzstd（zstd 解压）
   engine/      星图渲染引擎（不依赖 wx，可在浏览器运行）
-  services/    offlineStore 离线包与缓存、search 搜索、settings 设置
-  pages/       galaxy 星图、search 搜索、offline 离线诗库与设置
+  services/    offlineStore 离线包与缓存、search 搜索、settings 设置、gameCore / gameData 每日游戏
+  pages/       galaxy 星图、search 搜索、offline 离线诗库与设置、game 每日游戏「真诗还是云诗」
   components/  poet-sheet 诗人卡片、offline-card 离线包卡片
 pipeline/      数据构建与校验（Node），锁定上游 commit
 deploy/        nginx 配置、上传脚本、上线复核

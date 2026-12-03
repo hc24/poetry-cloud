@@ -43,6 +43,7 @@
   </view>
 
   <view class="hint" wx:if="{{status === 'ready' && poetIndex < 0}}">单指旋转 · 双指缩放 · 轻点星辰看诗人</view>
+  <view class="game-star" wx:if="{{status === 'ready' && poetIndex < 0}}" bindtap="goGame" aria-role="button" aria-label="今日诗云：真诗还是云诗"></view>
 
   <view class="overlay" wx:if="{{status === 'loading'}}">
     <view class="spinner"></view>

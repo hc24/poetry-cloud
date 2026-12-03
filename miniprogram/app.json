@@ -2,7 +2,8 @@
   "pages": [
     "pages/galaxy/index",
     "pages/search/index",
-    "pages/offline/index"
+    "pages/offline/index",
+    "pages/game/index"
   ],
   "subPackages": [
     {

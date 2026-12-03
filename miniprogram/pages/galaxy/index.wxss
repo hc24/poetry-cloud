@@ -213,3 +213,35 @@
   font-size: 22rpx;
   color: #6d6a80;
 }
+
+.game-star {
+  position: absolute;
+  right: 32rpx;
+  bottom: calc(24rpx + env(safe-area-inset-bottom));
+  width: 88rpx;
+  height: 88rpx;
+}
+.game-star::before,
+.game-star::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: rgba(255, 240, 200, 0.7);
+  border-radius: 2rpx;
+  animation: game-star-glint 5s ease-in-out infinite;
+}
+.game-star::before {
+  width: 26rpx;
+  height: 2rpx;
+  margin: -1rpx 0 0 -13rpx;
+}
+.game-star::after {
+  width: 2rpx;
+  height: 26rpx;
+  margin: -13rpx 0 0 -1rpx;
+}
+@keyframes game-star-glint {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 0.85; transform: scale(1); }
+}
