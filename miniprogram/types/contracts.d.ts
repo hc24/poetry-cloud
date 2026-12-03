@@ -278,7 +278,7 @@ export interface Engine {
   /** Bit i set = dynasty i fully readable offline; others drawn dimmer (still visible and tappable). 0x7f = all bright. */
   setDynastyHighlight(mask: number): void;
   /**
-   * Dynasty filter: only dynasties with their bit set are drawn and pickable; the others fade out in about half a
+   * Dynasty view, part 1: only dynasties with their bit set are drawn and pickable; the others fade out in about half a
    * second (`immediate` skips the fade). 0 means all. Dust is never filtered. While 诗云模式 is on the whole sky is shown;
    * the mask is kept and applies again when the mode ends. Per-dynasty fades are one uniform array: no buffer is touched.
    */
@@ -287,10 +287,15 @@ export interface Engine {
   getDynastyFilter(): { mask: number; show: number[] };
   /** Whether the poet's dynasty is shown now (on, and not still mostly faded out). Draw nothing for a poet where this is false. */
   isPoetVisible(poetIndex: PoetIndex): boolean;
-  /** Camera framing of the dynasties in `mask` (default: the current filter): target, distance and star count; all dynasties give the default view; null when there are no stars. */
-  frameDynasties(mask?: number): { target: [number, number, number]; distance: number; count: number } | null;
-  /** Gently flies to the centre of the dynasties in `mask` (default: the current filter), keeping yaw and pitch (default 1300 ms). A touch interrupts it and it resolves. */
-  flyToDynasties(mask?: number, opts?: { durationMs?: number }): Promise<void>;
+  /**
+   * Dynasty view, part 2: the positions (3 floats per star, same order as `stars.positions`) the stars rest at. They fly
+   * there on the GPU (about `layoutMs`, staggered per star, source and target are uploaded once); null returns to the default
+   * layout. 诗云模式 always uses the default layout and the chosen one comes back afterwards. Picking pauses while stars fly.
+   * `project`, `pick`, `flyTo`, `revealAbove` and the relation lines use the positions the stars are heading to.
+   */
+  setLayout(positions: Float32Array | null, opts?: { immediate?: boolean; /** Multiplier for small stars (default 1), for a sparse galaxy; flies with the stars. */ starScale?: number }): void;
+  /** Duration of a layout flight in ms; hosts time their camera flight to match. */
+  layoutMs: number;
   setQuality(q: 'auto' | 'high' | 'low'): void;
 
   on<K extends keyof EngineEvents>(event: K, cb: (e: EngineEvents[K]) => void): () => void;
