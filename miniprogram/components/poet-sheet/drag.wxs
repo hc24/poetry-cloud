@@ -1,114 +1,100 @@
-// Touch-follow drag for the poet sheet grabber. Runs on the render thread (WXS), so the sheet
-// follows the finger without a setData round trip per frame. ES5 only.
+// Snap tiers for the poet sheet, on the render thread (WXS): the sheet follows the finger and settles on one
+// of three heights. snaps = [offset of 收起, offset of 半屏, 0 for 全屏, offset when closed] in px (translateY).
+// Dragging down from the lowest tier closes it. ES5 only.
 
-var CLOSE_DISTANCE = 96; // px dragged down to close
-var CLOSE_FRACTION = 0.3; // or this share of the sheet height
-var CLOSE_VELOCITY = 0.55; // px/ms, a flick
-var UP_RESISTANCE = 0.12; // dragging above the open position barely moves
-var state = { startY: 0, startT: 0, lastY: 0, lastT: 0, dy: 0, v: 0, active: false, height: 0 };
+var CLOSE_DRAG = 56; // px down from the lowest tier to close
+var s = { snaps: [0, 0, 0, 0], tier: 1, open: false, active: false, tier0: 1, y0: 0, t0: 0, base: 0, off: 0, v: 0, y: 0, t: 0 };
 
-function sheetOf(ownerInstance) {
-  return ownerInstance.selectComponent('.sheet');
+function sheetOf(owner) {
+  return owner.selectComponent('.sheet');
 }
 
-function maskOf(ownerInstance) {
-  return ownerInstance.selectComponent('.mask');
+function go(owner, offset, seconds) {
+  var sheet = sheetOf(owner);
+  if (!sheet) return;
+  sheet.setStyle({ transition: seconds ? 'transform ' + seconds + 's cubic-bezier(0.2, 0.9, 0.3, 1)' : 'none', transform: 'translateY(' + offset + 'px)' });
 }
 
-function point(event) {
-  var t = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0]);
-  return t ? t.clientY : 0;
+function restingOffset() {
+  return s.open ? s.snaps[s.tier] : s.snaps[3];
 }
 
-function stamp(event) {
-  return event.timeStamp || 0;
+function onSnaps(v, old, owner) {
+  s.snaps = v;
+  if (!s.active) go(owner, restingOffset(), 0.3);
 }
 
-function dampen(dy) {
-  return dy < 0 ? dy * UP_RESISTANCE : dy;
+function onTier(v, old, owner) {
+  s.tier = v;
+  if (s.open && !s.active) go(owner, s.snaps[v], 0.38);
 }
 
-function maskOpacity(dy, height) {
-  if (height <= 0) return 1;
-  var p = dy / height;
-  if (p < 0) p = 0;
-  if (p > 1) p = 1;
-  return 1 - p;
+function onOpen(v, old, owner) {
+  s.open = v;
+  s.active = false;
+  go(owner, restingOffset(), v ? 0.42 : 0.26);
 }
 
-function touchStart(event, ownerInstance) {
-  var sheet = sheetOf(ownerInstance);
-  if (!sheet) return false;
-  var rect = sheet.getBoundingClientRect ? sheet.getBoundingClientRect() : null;
-  state.height = rect && rect.height ? rect.height : 0;
-  state.startY = state.lastY = point(event);
-  state.startT = state.lastT = stamp(event);
-  state.dy = 0;
-  state.v = 0;
-  state.active = true;
-  sheet.setStyle({ transition: 'none' });
-  var mask = maskOf(ownerInstance);
-  if (mask) mask.setStyle({ transition: 'none' });
+function touchStart(event, owner) {
+  var t = event.touches[0];
+  s.active = true;
+  s.tier0 = s.tier;
+  s.y0 = s.y = t.clientY;
+  s.t0 = s.t = event.timeStamp || 0;
+  s.base = s.off = s.snaps[s.tier];
+  s.v = 0;
+  go(owner, s.base, 0);
   return false;
 }
 
-function touchMove(event, ownerInstance) {
-  if (!state.active) return false;
-  var y = point(event);
-  var t = stamp(event);
-  var dt = t - state.lastT;
-  if (dt > 0) {
-    // Smooth the instantaneous velocity so one noisy sample does not decide the gesture.
-    var inst = (y - state.lastY) / dt;
-    state.v = state.v * 0.4 + inst * 0.6;
+function touchMove(event, owner) {
+  if (!s.active) return false;
+  var y = event.touches[0].clientY;
+  var now = event.timeStamp || 0;
+  if (now > s.t) s.v = s.v * 0.4 + ((y - s.y) / (now - s.t)) * 0.6;
+  s.y = y;
+  s.t = now;
+  var off = s.base + (y - s.y0);
+  if (off < 0) off = off * 0.15; // above the top tier: heavy resistance
+  if (off > s.snaps[3]) off = s.snaps[3];
+  s.off = off;
+  go(owner, off, 0);
+  return false;
+}
+
+/** Tier nearest to where the finger would have carried the sheet; -1 = close. Never closes except from the lowest tier. */
+function target(off, v, tier0, base) {
+  var moved = off - base;
+  if (tier0 === 0 && (moved > CLOSE_DRAG || (v > 0.55 && moved > 16))) return -1;
+  var projected = off + v * 160;
+  var best = 0;
+  for (var i = 1; i < 3; i++) {
+    if (Math.abs(s.snaps[i] - projected) < Math.abs(s.snaps[best] - projected)) best = i;
   }
-  state.lastY = y;
-  state.lastT = t;
-  state.dy = dampen(y - state.startY);
-  var sheet = sheetOf(ownerInstance);
-  if (sheet) sheet.setStyle({ transform: 'translateY(' + state.dy + 'px)' });
-  var mask = maskOf(ownerInstance);
-  if (mask) mask.setStyle({ opacity: maskOpacity(state.dy, state.height) });
-  return false;
+  return best;
 }
 
-function shouldClose(dy, v, height) {
-  var limit = Math.min(CLOSE_DISTANCE, height > 0 ? height * CLOSE_FRACTION : CLOSE_DISTANCE);
-  if (dy >= limit) return true;
-  return dy > 8 && v >= CLOSE_VELOCITY;
-}
-
-function touchEnd(event, ownerInstance) {
-  if (!state.active) return false;
-  state.active = false;
-  var sheet = sheetOf(ownerInstance);
-  var mask = maskOf(ownerInstance);
-  if (!sheet) return false;
-  if (shouldClose(state.dy, state.v, state.height)) {
-    sheet.setStyle({ transition: 'transform 0.2s ease-out', transform: 'translateY(105%)' });
-    if (mask) mask.setStyle({ transition: 'opacity 0.2s', opacity: 0 });
-    ownerInstance.callMethod('onDragClosed', {});
+function touchEnd(event, owner) {
+  if (!s.active) return false;
+  s.active = false;
+  var pick = target(s.off, s.v, s.tier0, s.base);
+  if (pick < 0) {
+    go(owner, s.snaps[3], 0.26);
+    owner.callMethod('onDragClosed', {});
   } else {
-    sheet.setStyle({ transition: 'transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15)', transform: 'translateY(0px)' });
-    if (mask) mask.setStyle({ transition: 'opacity 0.28s', opacity: 1 });
+    go(owner, s.snaps[pick], 0.38);
+    owner.callMethod('onSnap', { tier: pick });
   }
   return false;
-}
-
-// Runs whenever `open` changes: hand control back to the stylesheet (.sheet / .sheet.open).
-function onOpenChange(newValue, oldValue, ownerInstance) {
-  var sheet = sheetOf(ownerInstance);
-  var mask = maskOf(ownerInstance);
-  state.active = false;
-  if (sheet) sheet.setStyle({ transform: '', transition: '' });
-  if (mask) mask.setStyle({ opacity: '', transition: '' });
 }
 
 module.exports = {
+  onSnaps: onSnaps,
+  onTier: onTier,
+  onOpen: onOpen,
   touchStart: touchStart,
   touchMove: touchMove,
   touchEnd: touchEnd,
-  onOpenChange: onOpenChange,
-  shouldClose: shouldClose,
-  CLOSE_DISTANCE: CLOSE_DISTANCE,
+  target: target,
+  state: s,
 };

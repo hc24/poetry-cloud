@@ -1,10 +1,11 @@
+// Lives in the data subpackage (loaded with require.async the first time 诗云模式 is switched on) to keep the main package small.
 // "从云里捞诗": picks a real poem line for a tapped character of the 诗云模式 cloud.
 // A character index is built once, from the built-in famous selection (poems the user can always read
 // offline); selection is deterministic but cycles, so tapping the same character again shows another line.
 
 const { fnv1a32 } = require('../shared/layout');
 const C = require('../shared/constants');
-const { segments } = require('./daily');
+const { segments } = require('../services/daily');
 
 const TOP = 12;
 const MAX_CLAUSE = 14;
@@ -148,42 +149,4 @@ function highlightParts(text, ch) {
   return parts;
 }
 
-const PREFS_KEY = 'shiyun:fish:v1';
-
-/** Tiny preference store: a light vibration on a successful catch (on by default, one switch to turn it off) and the one-time favorites hint. */
-function createFishPrefs(options) {
-  const storage = (options && options.storage) || {
-    get(key) {
-      try {
-        return wx.getStorageSync(key) || null;
-      } catch (err) {
-        return null;
-      }
-    },
-    set(key, value) {
-      try {
-        wx.setStorageSync(key, value);
-      } catch (err) {
-        // Keep going without persistence.
-      }
-    },
-  };
-  return {
-    haptic: () => (storage.get(PREFS_KEY) || {}).haptic !== false,
-    setHaptic(on) {
-      storage.set(PREFS_KEY, Object.assign({}, storage.get(PREFS_KEY) || {}, { haptic: !!on }));
-    },
-    /** The one-time "已收藏，可在「我的收藏」查看" line. */
-    favHintSeen: () => (storage.get(PREFS_KEY) || {}).favHint === true,
-    /** The one-time "上下滑动，看更多" line on the fish card. */
-    swipeHintSeen: () => (storage.get(PREFS_KEY) || {}).swipeHint === true,
-    markSwipeHintSeen() {
-      storage.set(PREFS_KEY, Object.assign({}, storage.get(PREFS_KEY) || {}, { swipeHint: true }));
-    },
-    markFavHintSeen() {
-      storage.set(PREFS_KEY, Object.assign({}, storage.get(PREFS_KEY) || {}, { favHint: true }));
-    },
-  };
-}
-
-module.exports = { PREFS_KEY, createFishPrefs, TOP, MAX_CLAUSE, couplets, createFishIndex, buildFishIndex, pickLine, pickLines, highlightParts };
+module.exports = { TOP, MAX_CLAUSE, couplets, createFishIndex, buildFishIndex, pickLine, pickLines, highlightParts };

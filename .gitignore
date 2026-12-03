@@ -15,6 +15,9 @@ miniprogram/pkg-data/*
 !miniprogram/pkg-data/relations-lib.js
 !miniprogram/pkg-data/relations.js
 !miniprogram/pkg-data/view-layout.js
+!miniprogram/pkg-data/poster-draw.js
+!miniprogram/pkg-data/frame.js
+!miniprogram/pkg-data/fishing.js
 !miniprogram/pkg-data/placeholder/
 manifests/*
 !manifests/README.md

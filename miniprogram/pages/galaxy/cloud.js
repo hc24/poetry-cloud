@@ -5,7 +5,7 @@ const progress = require('../../services/progress');
 const { CLOUD_CHARS } = require('../../shared/cloud-chars');
 const { renderAtlas } = require('../../shared/cloudAtlas');
 const { describeQuatrains, cloudLine } = require('../../shared/quatrain');
-const fishing = require('../../services/fishing');
+const { createFishPrefs } = require('../../services/fishPrefs');
 const share = require('../../shared/share');
 const C = require('../../shared/constants');
 const { getOfflineStore } = require('../../services/offlineStore');
@@ -35,6 +35,11 @@ const cloudData = {
   fishHaptic: true,
 };
 
+// The fishing code (character index, line picking) is in the data subpackage and loads when the cloud is first shown.
+function loadFishing() {
+  return typeof require.async === 'function' ? require.async('../../pkg-data/fishing.js') : Promise.resolve(require('../../pkg-data/fishing.js'));
+}
+
 const CHAR_LIST = Array.from(CLOUD_CHARS);
 const RECENT_MAX = 5;
 // A line counts as read once it has stayed in focus this long (fast flicks do not count lines passed over), or when acted on.
@@ -45,7 +50,7 @@ const BUZZ_GAP_MS = 120;
 
 const cloudMethods = {
   cloudLoad() {
-    this.fishPrefs = fishing.createFishPrefs();
+    this.fishPrefs = createFishPrefs();
     this.fishRecent = [];
     this.fishItems = [];
     this.fishTaps = {};
@@ -115,14 +120,19 @@ Object.assign(cloudMethods, {
     }
     this.clearFish();
     if (e.poetIndex >= 0) this.openPoet(e.poetIndex, -1);
+    // Empty sky closes the sheet (it no longer has a backdrop to tap).
+    else if (this.data.poetIndex >= 0) this.onSheetClose();
     return undefined;
   },
 
   /** The character index is built once, in the background, the first time the cloud is shown. */
   ensureFishIndex() {
     if (this.fishIndexPromise || !this.stars) return this.fishIndexPromise;
-    this.fishIndexPromise = fishing
-      .buildFishIndex({ stars: this.stars, chars: CLOUD_CHARS, getPoems: (i) => getOfflineStore().getPoetPoems(i, { allowNetwork: false }) })
+    this.fishIndexPromise = loadFishing()
+      .then((lib) => {
+        this.fishing = lib;
+        return lib.buildFishIndex({ stars: this.stars, chars: CLOUD_CHARS, getPoems: (i) => getOfflineStore().getPoetPoems(i, { allowNetwork: false }) });
+      })
       .catch(() => {
         this.fishIndexPromise = null;
         return null;
@@ -141,7 +151,7 @@ Object.assign(cloudMethods, {
     const index = await this.ensureFishIndex();
     if (token !== this.fishToken || !index) return;
     const tap = (this.fishTaps[ch] = (this.fishTaps[ch] || 0) + 1) - 1;
-    const clauses = fishing.pickLines(index, ch, { dateKey: progress.dateKey(), tap, recent: this.fishRecent.map((r) => r.id) });
+    const clauses = this.fishing.pickLines(index, ch, { dateKey: progress.dateKey(), tap, recent: this.fishRecent.map((r) => r.id) });
     if (!clauses.length) {
       this.whisperText('这个字今天还没捞到诗，换一个试试');
       return;
@@ -219,7 +229,7 @@ Object.assign(cloudMethods, {
       dynasty: C.DYNASTIES[stars.dynasty[clause.poetIndex]].name,
       title: clause.title,
       lines: clause.lines,
-      parts: clause.lines.map((l) => fishing.highlightParts(l, ch)),
+      parts: clause.lines.map((l) => this.fishing.highlightParts(l, ch)),
     };
   },
 

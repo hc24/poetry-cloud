@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const D = require('../miniprogram/services/daily.js');
 const C = require('../miniprogram/shared/constants.js');
-const { drawPoster, POSTER_WIDTH, POSTER_HEIGHT, dateLabel } = require('../miniprogram/shared/poster.js');
+const { drawPoster, POSTER_WIDTH, POSTER_HEIGHT, dateLabel } = require('../miniprogram/pkg-data/poster-draw.js');
 const { orbitDots, ringCount, PER_RING, MAX_DAYS } = require('../miniprogram/shared/orbit.js');
 const { SKINS, ORDER, nebulaCss, getSkin } = require('../miniprogram/shared/skins.js');
 const progress = require('../miniprogram/services/progress.js');

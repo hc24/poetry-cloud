@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const F = require('../miniprogram/services/fishing.js');
+const F = { ...require('../miniprogram/pkg-data/fishing.js'), ...require('../miniprogram/services/fishPrefs.js') };
 const C = require('../miniprogram/shared/constants.js');
 const K = require('../miniprogram/shared/cloud.js');
 const M = require('../miniprogram/engine/math.js');

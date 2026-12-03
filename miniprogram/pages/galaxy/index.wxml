@@ -129,6 +129,7 @@
     bind:requestmode="onRequestMode"
     bind:viewed="onSheetViewed"
     bind:poemread="onPoemRead"
+    bind:tier="onSheetTier"
     bind:openpoet="onSheetOpenPoet"
   />
 

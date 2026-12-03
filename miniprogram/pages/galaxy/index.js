@@ -175,15 +175,19 @@ Page({
   onTouchStart(e) {
     this.interaction = (this.interaction || 0) + 1;
     if (this.data.halo.show) this.setData({ halo: { show: false, x: 0, y: 0, days: 0 } });
+    this.mapTouched('start');
     if (this.engine) this.engine.handleTouch('start', touchList(e));
   },
   onTouchMove(e) {
+    this.mapTouched('move');
     if (this.engine) this.engine.handleTouch('move', touchList(e));
   },
   onTouchEnd(e) {
+    this.mapTouched('end');
     if (this.engine) this.engine.handleTouch('end', touchList(e));
   },
   onTouchCancel(e) {
+    this.mapTouched('end');
     if (this.engine) this.engine.handleTouch('cancel', touchList(e));
   },
 
@@ -225,13 +229,15 @@ Page({
     if (!this.engine) return;
     this.hideDaily();
     this.engine.setSelected(poetIndex);
-    // Lines, the lift above the sheet and the pause of rendering behind it (after the lines have faded in).
+    this.userMoved = false;
+    // Lines, the framing above the sheet and the pause of rendering behind it (after the lines have faded in).
     this.relationsOpen(poetIndex);
     this.setData({ poetIndex, focusPoemIndex: poemIndex >= 0 ? poemIndex : -1 });
     this.updateLabels();
   },
 
   onSheetClose() {
+    this.sheetVisible = 0;
     this.setData({ poetIndex: -1, focusPoemIndex: -1 });
     this.relationsHide();
     if (this.engine) {
@@ -274,13 +280,16 @@ Page({
 
   async flyAndOpen(payload) {
     if (!this.engine || !payload || payload.poetIndex < 0) return;
-    if (this.data.poetIndex >= 0) this.setData({ poetIndex: -1 });
+    const sheetOpen = this.data.poetIndex >= 0;
     await this.filterShowPoet(payload.poetIndex);
     if (!this.engine) return;
     this.engine.start();
-    this.engine.setSelected(payload.poetIndex);
-    this.relationsShow(payload.poetIndex);
-    await this.engine.flyTo(payload.poetIndex);
+    // Sheet already open: swap its content in place (it keeps its tier) and let the framing move the camera.
+    if (!sheetOpen) {
+      this.engine.setSelected(payload.poetIndex);
+      this.relationsShow(payload.poetIndex);
+      await this.engine.flyTo(payload.poetIndex);
+    }
     this.openPoet(payload.poetIndex, payload.poemIndex === undefined ? -1 : payload.poemIndex);
   },
 

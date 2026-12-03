@@ -1,6 +1,11 @@
 // Renders the 诗签 card with canvas 2d, shows it as a quiet full-screen preview and hands the image
 // path to the page (event `ready`) so the share flow can use it as the share cover.
-const { POSTER_WIDTH, POSTER_HEIGHT, drawPoster } = require('../../shared/poster');
+const { POSTER_WIDTH, POSTER_HEIGHT } = require('../../shared/poster');
+
+// The drawing code is in the data subpackage: loaded when the first poster is made.
+function loadDraw() {
+  return typeof require.async === 'function' ? require.async('../../pkg-data/poster-draw.js') : Promise.resolve(require('../../pkg-data/poster-draw.js'));
+}
 
 Component({
   properties: {
@@ -25,6 +30,13 @@ Component({
       }
       this.key = key;
       this.setData({ busy: true, error: '', src: '' });
+      loadDraw().then(
+        ({ drawPoster }) => this.paint(spec, drawPoster),
+        () => this.fail('图片没能生成')
+      );
+    },
+
+    paint(spec, drawPoster) {
       this.createSelectorQuery()
         .select('#poster')
         .fields({ node: true })

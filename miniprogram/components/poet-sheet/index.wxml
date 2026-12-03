@@ -1,22 +1,25 @@
 <wxs module="drag" src="./drag.wxs" />
-<view class="mask {{open ? 'open' : ''}}" catchtap="close" catchtouchmove="noop"></view>
 <view
-  class="sheet {{open ? 'open' : ''}}"
+  class="sheet"
+  style="height: {{fullH}}px;"
   catchtouchmove="noop"
-  change:open="{{drag.onOpenChange}}"
+  change:snaps="{{drag.onSnaps}}"
+  snaps="{{snaps}}"
+  change:tier="{{drag.onTier}}"
+  tier="{{tier}}"
+  change:open="{{drag.onOpen}}"
   open="{{open}}"
 >
+  <!-- The drag zone: grabber, name, count and 诗友 row. The scroll area below scrolls on its own. -->
   <view
-    class="handle-row"
+    class="top"
     bindtouchstart="{{drag.touchStart}}"
     catchtouchmove="{{drag.touchMove}}"
     bindtouchend="{{drag.touchEnd}}"
     bindtouchcancel="{{drag.touchEnd}}"
-    catchtap="close"
-  ><view class="handle"></view></view>
-
-  <scroll-view class="body" scroll-y="{{true}}" scroll-into-view="{{scrollInto}}" bindscrolltolower="loadMore" lower-threshold="200" enhanced="{{true}}" show-scrollbar="{{false}}">
-    <view id="sheet-top" class="head">
+  >
+    <view class="handle-row"><view class="handle"></view></view>
+    <view class="head">
       <view class="name-row">
         <text class="name">{{name}}</text>
         <text class="badge" wx:if="{{famous}}">名家</text>
@@ -42,7 +45,10 @@
     </view>
 
     <view class="friends-note" wx:elif="{{friendsNote}}">{{friendsNote}}</view>
+  </view>
 
+  <scroll-view class="body" scroll-y="{{tier !== 0}}" scroll-into-view="{{scrollInto}}" bindscrolltolower="loadMore" lower-threshold="200" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view id="sheet-top"></view>
     <view class="bio {{bioExpanded ? 'expanded' : ''}}" wx:if="{{bio}}">
       <view class="bio-clip" style="max-height: {{bioMax}}px;">
         <view class="bio-text {{bioClamp ? 'clamp' : ''}}"><text user-select="{{bioExpanded}}">{{bio}}</text></view>
@@ -98,6 +104,6 @@
       <view class="more" wx:if="{{hasMore}}">继续上滑加载</view>
       <view class="end" wx:else>— 共 {{loadedCount}} 首 —</view>
     </view>
-    <view class="safe"></view>
+    <view class="safe" style="height: {{safePad}}px;"></view>
   </scroll-view>
 </view>

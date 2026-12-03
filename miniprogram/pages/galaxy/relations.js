@@ -2,10 +2,19 @@
 const { loadRelations, peekRelations, relationsLoadError } = require('../../services/relations');
 const { CODE_REV, diagnosticsOn, toast, missingFile } = require('../../services/debug');
 
-// The poet sheet covers the lower 64% of the screen; the star is lifted into the band above it.
-const SHEET_TOP = 0.36;
-const REVEAL_MS = 700;
+const { sheetTiers, mapRect, DEFAULT_TIER } = require('../../shared/sheetTiers');
+
+const REVEAL_MS = 800;
 const MIN_STOP_MS = 350;
+// With the sheet open the map stays live: rendering pauses only after this long without a touch.
+const IDLE_STOP_MS = 4000;
+// How many 诗友 to try framing, most first; the first count that fits the strip wins.
+const FRAME_COUNTS = [99, 12, 8, 6, 4, 2];
+
+// The framing maths live in the data subpackage and load on first use.
+function loadFrame() {
+  return typeof require.async === 'function' ? require.async('../../pkg-data/frame.js') : Promise.resolve(require('../../pkg-data/frame.js'));
+}
 
 const relationsMethods = {
   relationsLoad() {
@@ -32,6 +41,8 @@ const relationsMethods = {
       }
       if (late && count && this.data.poetIndex === poetIndex) {
         this.engine.start();
+        // The 诗友 arrived after the sheet opened: frame them too, unless the user has already moved the map.
+        if (!this.userMoved) this.relationsReveal(poetIndex);
         this.scheduleSheetStop(this.engine.linkSettleMs);
       }
       return count > 0;
@@ -91,12 +102,67 @@ const relationsMethods = {
     loadRelations().then((index) => show(index ? `${index.edgeCount}#${index.hash}` : `✗${missingFile(relationsLoadError()) || '未加载'}`));
   },
 
+  /**
+   * Frames the selected poet and all of its 诗友 inside the strip of screen above the sheet (its current tier),
+   * keeping yaw, pitch and, for a poet without 诗友, the zoom. Returns how long the camera move takes.
+   */
   relationsReveal(poetIndex) {
     if (!this.engine || !this.size) return 0;
-    const h = this.size.height;
-    const top = (this.data.bar && this.data.bar.bottom) || 0;
-    this.engine.revealAbove(poetIndex, Math.max(0.1, (top / h + SHEET_TOP) / 2), { durationMs: REVEAL_MS });
+    const token = (this.frameToken = (this.frameToken || 0) + 1);
+    const width = this.size.width || 390;
+    loadFrame()
+      .then(({ frameVisible }) => {
+        if (token !== this.frameToken || !this.engine) return;
+        const index = peekRelations();
+        const friends = index ? index.neighbors(poetIndex).map((n) => n.to) : [];
+        const camera = this.engine.getCamera();
+        const visible = this.sheetVisible || sheetTiers(this.size.height).visible[DEFAULT_TIER];
+        const view = this.viewStars ? this.viewStars() : this.stars;
+        const rect = mapRect({ width, height: this.size.height, barBottom: (this.data.bar && this.data.bar.bottom) || 0, sheetVisible: visible });
+        const frame = (indices) =>
+          frameVisible({ camera, positions: view.positions, indices, width, height: this.size.height, rect, minDistance: indices.length > 1 ? undefined : Math.min(420, Math.max(60, camera.distance)) });
+        // All of the poet's 诗友 if they fit; otherwise the most that do, strongest first (they are spread over a whole dynasty ring).
+        let framed = null;
+        for (const n of FRAME_COUNTS) {
+          const take = Math.min(n, friends.length);
+          framed = frame([poetIndex].concat(friends.slice(0, take)));
+          this.framedCount = take;
+          if (framed.fits || take === 0) break;
+        }
+        this.engine.setCamera({ target: framed.target, distance: framed.distance }, { animate: true, durationMs: REVEAL_MS });
+      })
+      .catch(() => {
+        // Framing failed (module missing or odd data): at least lift the star above the sheet; a failure there is reported.
+        if (token !== this.frameToken || !this.engine || !this.engine.revealAbove) return;
+        try {
+          this.engine.revealAbove(poetIndex, 0.25, { durationMs: REVEAL_MS });
+        } catch (err) {
+          this.relationsReport(poetIndex, null, 0, err);
+        }
+      });
     return REVEAL_MS;
+  },
+
+  /** The sheet settled on another tier: re-frame for the new strip, unless the user has moved the map since. */
+  onSheetTier(e) {
+    this.sheetVisible = e.detail.visible;
+    if (this.data.poetIndex < 0 || !this.engine || this.userMoved) return;
+    this.engine.start();
+    this.relationsReveal(this.data.poetIndex);
+    this.scheduleSheetStop(REVEAL_MS + IDLE_STOP_MS);
+  },
+
+  /** A touch on the map while the sheet is open: wake the renderer, and pause it again once the finger has been up a while. */
+  mapTouched(phase) {
+    if (this.data.poetIndex < 0 || !this.engine) return;
+    if (phase === 'start') {
+      clearTimeout(this.sheetStopTimer);
+      this.engine.start();
+    } else if (phase === 'move') {
+      this.userMoved = true;
+    } else {
+      this.scheduleSheetStop(IDLE_STOP_MS);
+    }
   },
 
   scheduleSheetStop(ms) {

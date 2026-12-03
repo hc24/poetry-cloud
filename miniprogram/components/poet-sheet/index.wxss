@@ -1,39 +1,24 @@
-.mask {
-  position: fixed;
-  left: 0;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(3, 4, 10, 0.35);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s;
-}
-.mask.open {
-  opacity: 1;
-  pointer-events: auto;
-}
 .sheet {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 64vh;
   background: rgba(14, 15, 32, 0.97);
   border-top-left-radius: 32rpx;
   border-top-right-radius: 32rpx;
   border-top: 1rpx solid rgba(255, 255, 255, 0.08);
-  transform: translateY(105%);
-  transition: transform 0.22s ease-out;
+  /* Closed until the WXS module places it; every later position is an inline transform from drag.wxs. */
+  transform: translateY(110%);
   will-change: transform;
   display: flex;
   flex-direction: column;
 }
-.sheet.open {
-  transform: translateY(0);
+.top {
+  flex-shrink: 0;
+  padding: 0 40rpx 8rpx;
 }
 .handle-row {
-  height: 80rpx;
+  height: 64rpx;
   display: flex;
   align-items: center;
   justify-content: center;

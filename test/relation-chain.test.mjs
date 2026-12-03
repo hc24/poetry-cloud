@@ -139,7 +139,7 @@ async function expectLines(ctx, i, label) {
   assert.equal(draw.uniforms.uFade, 1);
   assert.ok(ctx.haloDraws().length >= expected);
   const p = page.engine.project(i);
-  assert.ok(p.visible && p.y < 844 * 0.36, `${label}: the star sits above the sheet (y ${Math.round(p.y)})`);
+  assert.ok(p.visible && p.y < 844 * 0.54, `${label}: the star sits above the half-height sheet (y ${Math.round(p.y)})`);
 }
 
 async function closeSheet(ctx) {

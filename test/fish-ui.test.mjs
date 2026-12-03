@@ -8,7 +8,7 @@ import { installRuntime } from './support/mp-runtime.mjs';
 const require = createRequire(import.meta.url);
 const MP = new URL('../miniprogram/', import.meta.url).pathname;
 const read = (p) => readFileSync(MP + p, 'utf8');
-const F = require('../miniprogram/services/fishing.js');
+const F = require('../miniprogram/services/fishPrefs.js');
 
 test('fish card actions read 收藏 / 诗人 / 分享, in one row of three equal, non-wrapping buttons', () => {
   const wxml = read('components/fish-card/index.wxml');

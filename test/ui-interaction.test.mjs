@@ -32,57 +32,89 @@ function fakeOwner(map) {
 
 const touch = (y, t) => ({ touches: [{ clientY: y }], changedTouches: [{ clientY: y }], timeStamp: t });
 
-function gesture(drag, moves) {
+function gesture(drag, moves, setup) {
   const sheet = fakeNode();
-  const mask = fakeNode();
-  const owner = fakeOwner({ '.sheet': sheet, '.mask': mask });
+  const owner = fakeOwner({ '.sheet': sheet });
+  if (setup) setup(owner);
   drag.touchStart(touch(moves[0][0], moves[0][1]), owner);
   for (const [y, t] of moves.slice(1)) drag.touchMove(touch(y, t), owner);
   const last = moves[moves.length - 1];
   drag.touchEnd(touch(last[0], last[1]), owner);
-  return { sheet, mask, owner };
+  return { sheet, owner };
 }
 
-test('sheet drag: follows the finger, closes past the distance threshold', () => {
+// Tier offsets for an 844px screen (see shared/sheetTiers.js): 收起 439, 半屏 329, 全屏 0, closed 758.
+const SNAPS = [439, 329, 0, 758];
+const place = (drag, owner, tier, open = true) => {
+  drag.onSnaps(SNAPS, null, owner);
+  drag.onTier(tier, null, owner);
+  drag.onOpen(open, null, owner);
+};
+
+test('sheet tiers: the WXS module places the sheet by tier, closed and open', () => {
   const drag = loadWxs('components/poet-sheet/drag.wxs');
-  const owner = fakeOwner({ '.sheet': fakeNode(), '.mask': fakeNode() });
-  drag.touchStart(touch(400, 0), owner);
+  const owner = fakeOwner({ '.sheet': fakeNode() });
+  drag.onSnaps(SNAPS, null, owner);
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(758px)', 'closed until opened');
+  drag.onTier(1, null, owner);
+  drag.onOpen(true, null, owner);
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(329px)');
+  assert.match(owner.selectComponent('.sheet').styles.transition, /cubic-bezier/);
+  drag.onTier(2, null, owner);
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(0px)');
+  drag.onTier(0, null, owner);
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(439px)');
+  drag.onOpen(false, null, owner);
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(758px)');
+});
+
+test('sheet tiers: dragging follows the finger and snaps to the nearest tier', () => {
+  const drag = loadWxs('components/poet-sheet/drag.wxs');
+  const owner = fakeOwner({ '.sheet': fakeNode() });
+  place(drag, owner, 1);
+  drag.touchStart(touch(500, 0), owner);
   drag.touchMove(touch(450, 50), owner);
-  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(50px)');
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(279px)', 'follows the finger');
   assert.equal(owner.selectComponent('.sheet').styles.transition, 'none', 'no easing while the finger is down');
-  assert.ok(owner.selectComponent('.mask').styles.opacity < 1, 'backdrop fades with the drag');
 
-  const closed = gesture(drag, [[400, 0], [470, 150], [540, 300]]);
-  assert.equal(closed.sheet.styles.transform, 'translateY(105%)');
+  // Half -> full: drag up past the middle.
+  const up = gesture(drag, [[500, 0], [380, 600], [180, 1200]], (o) => place(drag, o, 1));
+  assert.equal(up.sheet.styles.transform, 'translateY(0px)');
+  assert.deepEqual(up.owner.calls, [['onSnap', { tier: 2 }]]);
+  // Half -> collapsed: a slow drag down past the middle.
+  const down = gesture(drag, [[300, 0], [380, 600], [440, 1200]], (o) => place(drag, o, 1));
+  assert.equal(down.sheet.styles.transform, 'translateY(439px)');
+  assert.deepEqual(down.owner.calls, [['onSnap', { tier: 0 }]]);
+  // A short, slow drag springs back to where it was.
+  const stay = gesture(drag, [[500, 0], [520, 400], [530, 800]], (o) => place(drag, o, 1));
+  assert.equal(stay.sheet.styles.transform, 'translateY(329px)');
+  assert.deepEqual(stay.owner.calls, [['onSnap', { tier: 1 }]]);
+  // A flick up from the collapsed tier lands on the half tier or higher.
+  const flick = gesture(drag, [[700, 0], [660, 20], [610, 40]], (o) => place(drag, o, 0));
+  assert.ok(flick.owner.calls[0][1].tier >= 1);
+});
+
+test('sheet tiers: it closes only by dragging down from the lowest tier', () => {
+  const drag = loadWxs('components/poet-sheet/drag.wxs');
+  // From the half tier even a long fast drag only goes down one tier (it lands on the lowest tier, not closed).
+  const long = gesture(drag, [[300, 0], [600, 100], [900, 200]], (o) => place(drag, o, 1));
+  assert.deepEqual(long.owner.calls, [['onSnap', { tier: 0 }]], 'half -> collapsed, never closed in one go');
+  // From the lowest tier a further drag down closes it.
+  const closed = gesture(drag, [[700, 0], [740, 200], [780, 400]], (o) => place(drag, o, 0));
+  assert.equal(closed.sheet.styles.transform, 'translateY(758px)');
   assert.deepEqual(closed.owner.calls, [['onDragClosed', {}]]);
-});
-
-test('sheet drag: a flick closes, a slow short drag springs back', () => {
-  const drag = loadWxs('components/poet-sheet/drag.wxs');
-  const flick = gesture(drag, [[400, 0], [420, 15], [440, 30]]);
-  assert.equal(flick.sheet.styles.transform, 'translateY(105%)', '40px in 30ms is a flick');
-  assert.equal(flick.owner.calls.length, 1);
-
-  const slow = gesture(drag, [[400, 0], [420, 300], [440, 600], [450, 900]]);
-  assert.equal(slow.sheet.styles.transform, 'translateY(0px)', 'springs back');
-  assert.match(slow.sheet.styles.transition, /cubic-bezier/);
-  assert.equal(slow.owner.calls.length, 0);
-  assert.equal(slow.mask.styles.opacity, 1);
-});
-
-test('sheet drag: dragging up is heavily damped, open state hands styling back to CSS', () => {
-  const drag = loadWxs('components/poet-sheet/drag.wxs');
-  const owner = fakeOwner({ '.sheet': fakeNode(), '.mask': fakeNode() });
-  drag.touchStart(touch(400, 0), owner);
-  drag.touchMove(touch(300, 100), owner);
-  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(-12px)');
-  drag.onOpenChange(true, false, owner);
-  assert.equal(owner.selectComponent('.sheet').styles.transform, '');
-  assert.equal(owner.selectComponent('.mask').styles.opacity, '');
-  assert.equal(drag.shouldClose(10, 0, 540), false);
-  assert.equal(drag.shouldClose(96, 0, 540), true);
-  assert.equal(drag.shouldClose(40, 0.9, 540), true);
-  assert.equal(drag.shouldClose(4, 2, 540), false, 'a twitch is not a flick');
+  // So does a flick down.
+  const flick = gesture(drag, [[700, 0], [730, 20], [760, 40]], (o) => place(drag, o, 0));
+  assert.deepEqual(flick.owner.calls, [['onDragClosed', {}]]);
+  // A small nudge on the lowest tier does not.
+  const nudge = gesture(drag, [[700, 0], [720, 500], [730, 900]], (o) => place(drag, o, 0));
+  assert.deepEqual(nudge.owner.calls, [['onSnap', { tier: 0 }]]);
+  // Above the top tier the sheet resists.
+  const owner = fakeOwner({ '.sheet': fakeNode() });
+  place(drag, owner, 2);
+  drag.touchStart(touch(300, 0), owner);
+  drag.touchMove(touch(200, 100), owner);
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(-15px)', 'heavily damped');
 });
 
 test('search tabs: indicator follows swiper progress', () => {
@@ -151,9 +183,9 @@ test('markup wires the gestures to the elements the WXS modules select', () => {
   const sheet = read('components/poet-sheet/index.wxml');
   assert.match(sheet, /<wxs module="drag" src=".\/drag.wxs" \/>/);
   for (const h of ['touchStart', 'touchMove', 'touchEnd']) assert.ok(sheet.includes(`{{drag.${h}}}`), h);
-  assert.match(sheet, /change:open="\{\{drag.onOpenChange\}\}"/);
-  assert.match(sheet, /class="sheet /);
-  assert.match(sheet, /class="mask /);
+  for (const h of ['onSnaps', 'onTier', 'onOpen']) assert.ok(sheet.includes(`{{drag.${h}}}`), h);
+  assert.match(sheet, /class="sheet"/);
+  assert.doesNotMatch(sheet, /class="mask/, 'no full-screen mask: touches outside the sheet reach the map');
   assert.match(sheet, /open-type="share"/);
 
   const search = read('pages/search/index.wxml');

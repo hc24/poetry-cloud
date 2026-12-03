@@ -777,6 +777,7 @@ test('page: every selection logs one line and, in development and trial builds, 
       toasts.length = 0;
       const throwing = { ...mixinWith({ loadRelations: async () => boom, peekRelations: () => boom }), engine: { ...mixinPageEngine([]), setLinks: () => {}, revealAbove: () => { throw new Error('no camera'); } }, data: { poetIndex: 7 }, size: { height: 800 }, stars: {} };
       throwing.relationsOpen(7);
+      await new Promise((r) => setImmediate(r));
       assert.ok(toasts.some((t) => t.startsWith('关系:setLinks异常 no camera')), toasts.join('|'));
       const missing = { ...mixinWith({ loadRelations: async () => boom, peekRelations: () => boom }), data: { poetIndex: 7 } };
       toasts.length = 0;
@@ -824,13 +825,23 @@ test('page: every selection logs one line and, in development and trial builds, 
   }
 });
 
-test('page: the star is lifted into the band above the sheet, and the selection hooks are wired', () => {
+test('page: the poet and its 诗友 are framed above the sheet, and the selection hooks are wired', async () => {
   const log = [];
-  const page = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: mixinPageEngine(log), data: { bar: { bottom: 80 } }, size: { height: 700 } };
-  assert.equal(page.relationsReveal(9), 700);
-  const [, i, y] = log[0];
-  assert.equal(i, 9);
-  assert.ok(y > 0.15 && y < 0.3, `screenY ${y} is between the top bar and the sheet (which starts at 0.36)`);
+  const positions = new Float32Array(30);
+  for (let k = 0; k < 10; k++) positions.set([k * 6 - 20, k * 2, -k * 4], k * 3);
+  const index = fakeIndex({ 9: [{ to: 1 }, { to: 3 }, { to: 5 }] });
+  const engine = { ...mixinPageEngine(log), getCamera: () => ({ target: [0, 0, 0], distance: 200, yaw: 0.4, pitch: 0.6 }), setCamera: (s, o) => log.push(['setCamera', s.distance, o.durationMs]) };
+  const page = { ...mixinWith({ loadRelations: async () => index, peekRelations: () => index }), engine, data: { bar: { bottom: 80 } }, size: { width: 390, height: 700 }, stars: { positions } };
+  assert.equal(page.relationsReveal(9), 800);
+  await new Promise((r) => setImmediate(r));
+  const cam = log.find((l) => l[0] === 'setCamera');
+  assert.ok(cam && cam[1] >= 60 && cam[1] <= 420 && cam[2] === 800, 'the camera flies to a framing of the poet and its 诗友');
+  // Without the framing inputs it still lifts the star above the sheet the old way.
+  const plain = [];
+  const fallback = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: mixinPageEngine(plain), data: { bar: { bottom: 80 } }, size: { height: 700 } };
+  fallback.relationsReveal(9);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(plain.find((l) => l[0] === 'revealAbove').slice(0, 3), ['revealAbove', 9, 0.25]);
   const src = readFileSync(join(MP, 'pages/galaxy/index.js'), 'utf8');
   const wxml = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8');
   assert.match(src, /\.\.\.relationsMethods/);

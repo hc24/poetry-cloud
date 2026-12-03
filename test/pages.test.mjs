@@ -35,7 +35,7 @@ test('every WXML handler exists and tags are balanced', () => {
   for (const unit of UNITS) {
     const wxml = readFileSync(join(MP, `${unit}.wxml`), 'utf8');
     assert.equal(wxmlBalanced(wxml), '', `${unit}.wxml balanced`);
-    const extras = ['journey.js', 'cloud.js', 'filter.js'].map((f) => join(MP, `${unit.replace(/index$/, '')}${f}`));
+    const extras = ['journey.js', 'cloud.js', 'filter.js', 'relations.js'].map((f) => join(MP, `${unit.replace(/index$/, '')}${f}`));
     const src = readFileSync(join(MP, `${unit}.js`), 'utf8') + extras.map((f) => (existsSync(f) ? readFileSync(f, 'utf8') : '')).join('\n');
     for (const h of wxmlHandlers(wxml)) {
       assert.ok(new RegExp(`\\b${h}\\s*\\(`).test(src) || new RegExp(`\\b${h}\\s*:`).test(src), `${unit}: handler ${h} defined`);
@@ -358,7 +358,7 @@ test('galaxy page: 诗云模式 toggle, counter, atlas fallback, poems read', { 
 });
 
 test('fishing on real data: the built-in selection gives a readable line for nearly every cloud character', { skip }, async () => {
-  const fishing = require(join(MP, 'services/fishing.js'));
+  const fishing = require(join(MP, 'pkg-data/fishing.js'));
   const { CLOUD_CHARS } = require(join(MP, 'shared/cloud-chars.js'));
   const offline = require(join(MP, 'services/offlineStore.js')).getOfflineStore();
   await offline.init();

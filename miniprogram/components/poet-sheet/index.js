@@ -6,18 +6,22 @@ const { getSettings } = require('../../services/settings');
 const { loadRelations, peekRelations, relationsLoadError } = require('../../services/relations');
 const { diagnosticsOn, missingFile } = require('../../services/debug');
 const { bioLayout, linesHeightPx, estimateLines } = require('../../shared/bioClamp');
+const { sheetTiers, DEFAULT_TIER } = require('../../shared/sheetTiers');
 
 const PAGE = 30;
 const MAX_FRIENDS = 6;
 const BIO_TRANSITION_MS = 420;
 
-function windowWidth() {
+function windowInfo() {
   try {
-    const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-    return win.windowWidth || 375;
+    return wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
   } catch (err) {
-    return 375;
+    return {};
   }
+}
+
+function windowWidth() {
+  return windowInfo().windowWidth || 375;
 }
 
 const ERROR_TEXT = {
@@ -62,16 +66,45 @@ Component({
     bioLong: false,
     bioClamp: true,
     bioMax: 0,
+    // Snap tiers (drag.wxs): 0 收起, 1 半屏, 2 全屏. The sheet is full height; lower tiers slide it down.
+    tier: DEFAULT_TIER,
+    fullH: 540,
+    snaps: [0, 0, 0, 600],
+    safePad: 0,
   },
 
   observers: {
     poetIndex(i) {
       if (i >= 0) this.load(i);
-      else this.setData({ open: false });
+      // Closed: the next opening starts at the half tier again.
+      else this.setData({ open: false, tier: DEFAULT_TIER, safePad: this.tiers ? this.tiers.snaps[DEFAULT_TIER] : 0 });
+    },
+  },
+
+  lifetimes: {
+    attached() {
+      this.measureTiers();
     },
   },
 
   methods: {
+    measureTiers() {
+      const t = (this.tiers = sheetTiers(windowInfo().windowHeight || 667));
+      this.setData({ fullH: t.fullH, snaps: t.snaps, safePad: t.snaps[this.data.tier] });
+    },
+
+    /** drag.wxs settled on a tier. The page re-frames the star map for the strip left above the sheet. */
+    onSnap(e) {
+      this.setTier(e.tier);
+    },
+
+    setTier(tier) {
+      const t = this.tiers || sheetTiers(667);
+      // The scroll area is the full sheet height; the part below the screen is padding, so its end stays reachable.
+      this.setData({ tier, safePad: t.snaps[tier] });
+      this.triggerEvent('tier', { tier, visible: t.visible[tier] });
+    },
+
     load(i) {
       const stars = data.getStars();
       const dyn = C.DYNASTIES[stars.dynasty[i]];
