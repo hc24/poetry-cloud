@@ -86,6 +86,7 @@
       <text> 首</text>
     </view>
     <text class="cc-line">{{cloudLine}}</text>
+    <view class="cc-fav" hover-class="dim" bindtap="openFavorites"><text>收 藏 {{favCount}}</text></view>
   </view>
 
   <star-dock
@@ -123,6 +124,18 @@
   />
 
   <journey-panel open="{{journeyOpen}}" bind:close="closeJourney" bind:skinchange="onSkinChange" />
+
+  <fish-card
+    entry="{{fish}}"
+    stack="{{fishStack}}"
+    visible="{{fishVisible && cloudOn}}"
+    fav="{{fishFav}}"
+    bind:favorite="onFishFavorite"
+    bind:gopoet="onFishGoPoet"
+    bind:sharestack="onFishShareStack"
+  />
+
+  <favorites-panel open="{{favOpen}}" haptic="{{fishHaptic}}" bind:close="closeFavorites" bind:gopoet="onFavGoPoet" bind:haptic="onFavHaptic" />
 
   <poster-card open="{{posterOpen}}" spec="{{posterSpec}}" bind:ready="onPosterReady" bind:close="onPosterClose" />
 

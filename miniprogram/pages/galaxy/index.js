@@ -50,6 +50,7 @@ Page({
     const settings = getSettings();
     if (!settings.onboarded) this.setData({ showOnboarding: true });
     this.journeyLoad();
+    this.cloudLoad();
   },
 
   onReady() {
@@ -107,9 +108,7 @@ Page({
           this.fail(`星图引擎启动失败：${err.message}`);
           return;
         }
-        this.engine.on('tap', (e) => {
-          if (e.poetIndex >= 0) this.openPoet(e.poetIndex, -1);
-        });
+        this.engine.on('tap', (e) => this.onEngineTap(e));
         this.engine.on('cameraChange', (e) => (e.auto ? this.updateLabels() : this.scheduleLabels()));
         this.engine.on('contextLost', () => this.fail('图形上下文已丢失，请重新进入页面'));
         this.engine.setDynastyHighlight(this.highlightMask());
@@ -316,8 +315,8 @@ Page({
     return { name: this.stars.nameAt(i), poemCount: this.stars.poemCounts[i], poetId: this.stars.poetIdAt(i) };
   },
 
-  onShareAppMessage() {
-    return this.posterShare() || share.appMessage(this.sharedPoet(), 'app');
+  onShareAppMessage(e) {
+    return this.posterShare() || this.fishShare(e) || share.appMessage(this.sharedPoet(), 'app');
   },
 
   onShareTimeline() {

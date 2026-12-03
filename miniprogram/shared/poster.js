@@ -50,9 +50,10 @@ function starfield(ctx, seed, tint) {
 
 /**
  * @param {CanvasRenderingContext2D} ctx
- * @param {{poet: string, dynasty: string, title: string, lines: string[], dateLabel: string, dateKey: string, appName?: string, tint?: number[], clear?: number[], glow?: string[]}} spec
+ * @param {{kind?: string, poet: string, dynasty: string, title: string, lines: string[], dateLabel: string, dateKey: string, appName?: string, tint?: number[], clear?: number[], glow?: string[]}} spec
  */
 function drawPoster(ctx, spec) {
+  if (spec.kind === 'fish') return drawFishPoster(ctx, /** @type {any} */ (spec));
   const W = POSTER_WIDTH;
   const H = POSTER_HEIGHT;
   const tint = spec.tint || [1, 1, 1];
@@ -123,6 +124,75 @@ function drawPoster(ctx, spec) {
   ctx.fillStyle = 'rgba(243, 213, 138, 0.6)';
   ctx.font = `24px ${SERIF}`;
   spaced(ctx, spec.appName || '诗云宇宙', W / 2, H - 66, 16);
+}
+
+/** Like spaced(), with one character drawn in another colour (the tapped character of a fished line). */
+function spacedMarked(ctx, text, cx, y, spacing, mark, base, gold) {
+  const chars = Array.from(text);
+  const widths = chars.map((ch) => ctx.measureText(ch).width);
+  const total = widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, chars.length - 1);
+  let x = cx - total / 2;
+  ctx.textAlign = 'left';
+  chars.forEach((ch, i) => {
+    ctx.fillStyle = ch === mark ? gold : base;
+    ctx.fillText(ch, x, y);
+    x += widths[i] + spacing;
+  });
+}
+
+/**
+ * 捞到的诗: up to five fished couplets, newest last, on the same starry ground as the 诗签.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{entries: {lines: string[], poet: string, title: string, ch: string}[], dateKey: string, dateLabel: string, appName?: string, tint?: number[], clear?: number[], glow?: string[]}} spec
+ */
+function drawFishPoster(ctx, spec) {
+  const W = POSTER_WIDTH;
+  const H = POSTER_HEIGHT;
+  const tint = spec.tint || [1, 1, 1];
+  const clear = spec.clear || [0.02, 0.024, 0.06];
+  const glow = spec.glow || ['rgba(70, 80, 170, 0.16)', 'rgba(120, 70, 150, 0.10)'];
+  const seed = fnv1a32(`fish:${spec.dateKey}:${spec.entries.map((e) => e.lines[0]).join('|')}`);
+
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, rgb(clear, 1.6));
+  bg.addColorStop(1, rgb(clear, 0.6));
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  const washA = ctx.createRadialGradient(W * 0.8, H * 0.1, 0, W * 0.8, H * 0.1, W * 0.9);
+  washA.addColorStop(0, glow[0].replace(/[\d.]+\)$/, '0.55)'));
+  washA.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = washA;
+  ctx.fillRect(0, 0, W, H);
+  const washB = ctx.createRadialGradient(W * 0.15, H * 0.92, 0, W * 0.15, H * 0.92, W * 0.95);
+  washB.addColorStop(0, glow[1].replace(/[\d.]+\)$/, '0.5)'));
+  washB.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = washB;
+  ctx.fillRect(0, 0, W, H);
+  starfield(ctx, seed, tint);
+
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(243, 213, 138, 0.8)';
+  ctx.font = `24px ${SERIF}`;
+  spaced(ctx, '捞 到 的 诗', W / 2, 120, 12);
+
+  const entries = spec.entries.slice(-5);
+  const blockH = 148;
+  const top = 200 + Math.max(0, (5 - entries.length) * (blockH / 2));
+  entries.forEach((e, i) => {
+    const y = top + i * blockH;
+    ctx.font = `32px ${SERIF}`;
+    e.lines.slice(0, 2).forEach((line, k) => spacedMarked(ctx, line, W / 2, y + k * 46, 6, e.ch, 'rgba(236, 232, 244, 0.92)', 'rgba(243, 213, 138, 1)'));
+    ctx.fillStyle = 'rgba(190, 186, 214, 0.6)';
+    ctx.font = `20px ${SERIF}`;
+    spaced(ctx, `${e.poet}《${e.title}》`, W / 2, y + 92, 6);
+  });
+
+  ctx.fillStyle = 'rgba(190, 186, 214, 0.55)';
+  ctx.font = `22px ${SERIF}`;
+  spaced(ctx, spec.dateLabel, W / 2, H - 100, 10);
+  ctx.fillStyle = 'rgba(243, 213, 138, 0.6)';
+  ctx.font = `24px ${SERIF}`;
+  spaced(ctx, spec.appName || '诗云宇宙', W / 2, H - 56, 16);
 }
 
 /** 2026-12-03 -> "2026 · 12 · 03" */

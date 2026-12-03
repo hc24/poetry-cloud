@@ -264,6 +264,9 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
   - **预算与降级**：粒子上限 4000，降级档位 4000 → 2500 → 1200；云完全成形后若每秒帧率低于 42 就降一档（不会升回来），`quality: 'low'` 直接从 1200 起步。
   - **图集为什么是原始字节**：小程序里用 `wx.createOffscreenCanvas({ type: '2d' })` 画 256 个字（1024×1024，每格 64px，`shared/cloudAtlas.js`），再用 `getImageData` 取出字节，通过 `texImage2D(…, UNSIGNED_BYTE, pixels)` 上传。不把 canvas 或图片当纹理源，因为那是各端实现差异最大的地方；字节数组到处都能用。图集拿不到（没有离屏 canvas）时云照样工作，只是画光点。
   - **汉字来源**：`pipeline/src/cloud-chars.mjs`（`npm run build:cloud-chars`）统计锁定语料中频率最高的 256 个汉字（占全部字数的 48.5%），写入入库的 `miniprogram/shared/cloud-chars.js`，只在 `source.lock.json` 变化时需要重新生成。
+- **点字（从云里捞诗）**：云基本成形（进度 ≥ 0.6）且有字形图集时可以拾取汉字。`pickCloud(x, y, radiusPx = 22)` 返回最近的粒子下标或 -1；`tap` 事件的载荷多了 `cloudIndex`（点中汉字时 ≥ 0，优先于 `poetIndex`；但如果有一颗星明显更靠近手指（近 4px 以上），仍然是星）。`cloudGlyphAt(i)` 给出该粒子在图集里的字形号（对应图集渲染时的字符序），`projectCloud(i)` 给出屏幕位置，`highlightCloud(i)` 放大并镀金这个字、邻近的字轻轻让开、漩涡的时钟几乎停下（`-1` 恢复）。
+  - **拾取**：CPU 上用和着色器相同的公式（`shared/cloud.js` 的 `particlePosition`）算出每个粒子当前的世界位置，再用和选星相同的投影、取手指半径内最近的；太靠近相机、在相机后面或还没离开星图的粒子被跳过，更大更近的粒子在并列时优先。只在点击时算一次（最多 4000 个粒子，测试里每次不到 8ms），不是每帧。
+  - **高亮**：着色器新增 `aId` 属性和 `uPick`、`uPickPos`、`uPickAmt`、`uPartRadius`、`uCloudTime`；被点的字在 ≈0.26 秒内放大 3.4 倍并变金，周围粒子沿远离它的方向让开；漩涡时钟 `uCloudTime` 在高亮期间降到原速的 15%，所以字停在你点的地方。顶点着色器改用 `highp`，粒子下标超过 2048 时 `mediump` 会分不出相邻的数。
 - 无操作 5 秒后星系缓慢自转（有选中星时不转）。`cameraChange` 约 10Hz 节流，自转时 `auto: true`：宿主可以直接跟着移动标签，不必先隐藏。
 - 自适应降级：前 2 秒平均帧率低于 45 时自动切到 low（只画前 K 颗星、关闭闪烁），通过 `fps` 事件报告。
 
@@ -301,6 +304,7 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 | `recordGameResult({ correct, total, date? })` | 累计游戏统计（局数、答对、总题数、最佳正确率、按日记录），并计入当天活跃，所以游戏侧调这个即可，再调 `recordActivity('game')` 也不会重复计数 |
 | `getSummary()` | `{ litCount, poemsRead, firstReadDate, milestones, streak: { current, best, lastActiveDate, activeToday, history }, skins: { unlocked, selected, next }, game: { plays, correct, total, bestRate, lastDate, today } }`。`streak.current` 是展示值：断了一天就是 0 |
 | `markPoemRead(poetId, poemIndex)` | 打开（展开）一首诗时调用，每首只记一次，同时计入当天活跃。返回 `{ newlyRead, count }`；最多记 3 万首 |
+| `addFavorite(entry)` / `removeFavorite(id)` / `toggleFavorite(entry)` / `isFavorite(id)` / `getFavorites()` | 收藏的诗句。`entry` 为 `{ id, poetId, poemIndex?, title?, poet?, dynasty?, lines[], ch? }`，带着文字所以不用加载诗作就能显示；`id` 是诗句的稳定标识（`诗人下标:诗作号:联序号`）。`add` 对重复或无效的返回 false，最多 200 条（超出丢弃最旧的），`getFavorites()` 最新的在前、返回副本，事件 `{ type: 'favorite', id, on, count }`；`getSummary().favorites` 是条数 |
 | `isPoetLit(poetId)` | 是否读过 |
 | `litCountByDynasty(stars)` | `[{ code, lit, total }]`，按朝代编码 0..6 |
 | `litFlags(stars)` | 每颗星一个字节（1 = 点亮）的 `Uint8Array`，进度不变时是同一个数组 |
@@ -318,6 +322,10 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 - `pickPoem(poems, dateKey, poetId)`：只在唐诗三百首 / 宋词三百首（`fl & (TANG300 | SONG300)`）里选，且开头 2 句以上、每句不超过 14 字；按 poemIndex 排序后取 `fnv1a32('poem:'+date+':'+poetId) % n`。内置精选包和完整包都含这些诗，所以选择与用户下载了什么无关。
 - `resolveDaily({ stars, getPoems, dateKey })`：异步，从当天起点开始，第一个有可用诗的诗人胜出，所有设备结果一致。返回 `{ dateKey, poetIndex, poetId, name, dynasty, poemCount, title, lines, line }`；`line` 是按日期选的一句轻声的话。
 - `createDailyState().shownOn(dateKey) / markShown(dateKey)`。
+
+### 10.6 捞诗 `fishing.js`
+
+纯函数（存储可注入）。`createFishIndex(chars)` / `buildFishIndex({ stars, getPoems, chars })`：用内置名家精选里的诗（`getPoetPoems(i, { allowNetwork: false })`，每 12 位诗人让出一次事件循环）建「字 → 诗句」索引，只收录云里能出现的 256 个字；句子是一联（两个分句，每个分句不超过 14 个字符）。`pickLine(index, ch, { dateKey, tap, recent })`：同一个字的候选按名气排序（唐诗三百首 / 宋词三百首 +3，五言七言 +1，短诗 +1，同分按 id），取前 12 条成环，起点由日期和字决定，加上这个字已被点的次数 `tap`，所以结果可复现、连续点同一个字会依次换不同的诗句，并跳过 `recent` 里刚出现过的。`highlightParts(text, ch)` 把一行拆成带高亮标记的片段。`createFishPrefs()`：轻震的开关（键 `shiyun:fish:v1`，默认开）。
 
 ## 11. 页面、组件与数据流
 
@@ -352,6 +360,9 @@ flowchart LR
   - **今日之星**：星图就绪后约 1.2 秒，若今天还没自动展示过，相机用 3.6 秒缓缓飞到当天的星，随后出现柔和的光晕（CSS 动画，约 8 秒后淡出，外围按连续天数画星轨）和底部的 `daily-card`（诗人、两句诗、一句轻话，渐次浮现）。触摸星空会收起光晕。每天自动展示一次，之后点底部星坞的「今日之星」才再次展示；展示即计入当天活跃（`recordActivity('daily')`）。开着诗人卡片、进度面板、诗签或首次引导时不打断。
   - **诗签**：`daily-card` 里点「诗签」，`poster-card` 用 canvas 2d 画 750×1100 的图（`shared/poster.js`：星空背景、星、诗句、诗人、日期、小程序名，配色跟当前星云），生成临时文件后作为分享封面：`onShareAppMessage` 在诗签打开时返回 `share.dailyMessage`（标题「今日之星 · 李白：「床前明月光」」，路径带 `?poet=`），也可以保存到相册。
   - **诗云模式**（`pages/galaxy/cloud.js` 和 `components/cloud-toggle`）：胶囊下方右侧一个很淡的点状云图标，轻点开关；前 3 次启动时跟在星坞引导之后脉冲一下并浮现「诗云」二字。开启后顶部居中出现一块安静的计数：「10 的 74 次方 种五言绝句」（`shared/quatrain.js`：词汇量 5000 时 5000^20 ≈ 9.5×10^73，取数量级 74）、「你已读过 N 首」（`progress.getSummary().poemsRead`，即展开过的不同诗作数）和一句随阅读量变化的话；数字用 `count-up` 滚动，每次开启重新从 0 数起，读新诗时实时更新。关闭时计数先淡出再移除。切换时诗人卡片会停掉渲染循环，云在关闭卡片后继续。
+  - **从云里捞诗**（`pages/galaxy/cloud.js`、`components/fish-card`、`components/favorites-panel`）：诗云模式下轻点一个汉字，`engine.highlightCloud` 把它放大镀金，底部（星坞之上，不盖住星坞）安静地浮现一联带这个字的真诗，字用金色，下面是诗人、朝代、《题目》；操作是「收藏」（存进 `progress` 的收藏夹）、「去看这位诗人」（相机飞到该诗人并打开诗人卡片，定位到这首诗）和「分享」（`open-type="share"`，标题「」里是上句，路径带 `?poet=`）。字符索引在第一次进入诗云模式时后台建好；每首捞到的诗都计入 `markPoemRead`，顶部「你已读过 N 首」实时更新；成功捞到时轻震一次（`wx.vibrateShort({ type: 'light' })`，默认开，可在收藏面板里关）。轻点星仍然打开诗人卡片，轻点空白处收起卡片。
+    - **捞到的诗**：最近 5 句以淡淡的一叠留在卡片上方，点「分享这几句」会用 `poster-card` 画一张合并的卡片（`shared/poster.js` 的 `kind: 'fish'`）。
+    - **收藏**：计数下方的「收藏 N」打开安静的全屏列表，点一句飞到这位诗人，「取消收藏」移除。
   - **点亮星图**：诗人卡片展示出诗作后触发 `viewed` 事件，星图页调用 `progress.markPoetRead`，卡片关闭后对这颗星 `engine.lightUp`；启动时 `engine.setLitStars(progress.litFlags(stars))`。读过的星常亮，没读过的压暗。
   - **里程碑**：点亮第 10、50、100 颗星时出现一圈缓慢扩散的光和一行字，不拦截操作。解锁新星云时也有一行同样的轻提示。
   - **进度面板**（底部星坞的「我的星图」）：`journey-panel`，七个朝代的同心弧环（`conic-gradient` + mask，错峰淡入），朝代图例是一两行紧凑的小标签（圆点、名称、点亮/总数）。整个面板在 667–915px 高的手机上一屏放下：环、星轨和色板的尺寸由 `shared/panelLayout.js` 按可用高度平滑缩放，空余高度均匀分配，只有更小的屏幕才退回滚动。星云色板每个都有自己的占位盒，选中环和光晕不会碰到下面的名称与「使用中」、中央的点亮总数（`count-up`）、10/50/100 里程碑、星轨（`orbit-ring`：每个连续活跃日一颗小星，每圈 30 天，最多 90 天，缓慢自转）和星云选择。面板打开时渲染循环暂停。

@@ -205,7 +205,7 @@ export interface TouchPoint {
 
 export interface EngineEvents {
   /** Short tap that did not move. poetIndex -1 when nothing within 12 css px. */
-  tap: { poetIndex: PoetIndex | -1; x: number; y: number };
+  tap: { poetIndex: PoetIndex | -1; /** A cloud character was tapped (诗云模式): takes precedence over poetIndex. -1 otherwise. */ cloudIndex: number; x: number; y: number };
   /** Throttled to about 10 Hz. `auto` is true when the only motion is the idle auto-rotation. */
   cameraChange: CameraState & { auto: boolean };
   /** Emitted about once per second. */
@@ -245,6 +245,14 @@ export interface Engine {
   setCloudMode(on: boolean): void;
   /** Glyph atlas for the cloud as raw RGBA bytes (alpha = glyph, cells of cols x rows, most frequent character first). null = soft dots. */
   setCloudAtlas(atlas: { width: number; height: number; pixels: Uint8Array; cols: number; rows: number; count: number } | null): void;
+  /** Index of the character particle nearest to (x, y) CSS px within radiusPx (default 22), or -1. Only once the cloud is formed and has an atlas. */
+  pickCloud(x: number, y: number, radiusPx?: number): number;
+  /** Atlas glyph number of a particle (index into the characters the atlas was rendered from), or -1. */
+  cloudGlyphAt(particleIndex: number): number;
+  /** Screen position of a particle, for anchoring UI. */
+  projectCloud(particleIndex: number): { x: number; y: number; visible: boolean };
+  /** Enlarge and gild one character (neighbours part, the swirl slows); -1 lets it settle back. */
+  highlightCloud(particleIndex: number): void;
   getCloudState(): { on: boolean; progress: number; particles: number; atlas: boolean };
   /** Nebula skin: tint multiplies star and dust colours, clear is the background colour (rgb 0..1). */
   setSkin(skin: { tint?: [number, number, number]; clear?: [number, number, number] } | null): void;

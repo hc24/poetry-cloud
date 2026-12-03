@@ -232,6 +232,13 @@ async function main() {
     updateLabels();
   };
   engine.on('tap', (e) => {
+    // 诗云模式: tapping a character gilds it (the mini program also shows a poem line containing it).
+    if (e.cloudIndex >= 0) {
+      engine.highlightCloud(e.cloudIndex);
+      window.__fished = { index: e.cloudIndex, glyph: engine.cloudGlyphAt(e.cloudIndex) };
+      return;
+    }
+    engine.highlightCloud(-1);
     if (e.poetIndex >= 0) openPoet(e.poetIndex);
   });
   // Labels sit above their star; clicking the name opens that poet rather than a neighbour.

@@ -9,6 +9,8 @@
     "journey-panel": "/components/journey-panel/index",
     "poster-card": "/components/poster-card/index",
     "star-dock": "/components/star-dock/index",
-    "cloud-toggle": "/components/cloud-toggle/index"
+    "cloud-toggle": "/components/cloud-toggle/index",
+    "fish-card": "/components/fish-card/index",
+    "favorites-panel": "/components/favorites-panel/index"
   }
 }

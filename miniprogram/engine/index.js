@@ -138,7 +138,21 @@ function createEngine(host, options) {
 
   // 诗云模式: a layer of character sprites, built lazily on first use and skipped entirely while off.
   const cloudCtl = cloudLogic.createCloudController();
-  const cloud = { particles: null, buffers: null, texture: null, atlas: null, level: cloudLogic.startLevel(quality), dirty: true, progress: 0 };
+  const cloud = {
+    particles: null,
+    buffers: null,
+    texture: null,
+    atlas: null,
+    level: cloudLogic.startLevel(quality),
+    dirty: true,
+    progress: 0,
+    // Swirl clock: slows to a near stop while a character is highlighted, so it stays where it was fished.
+    time: 0,
+    pick: -1,
+    pickAmt: 0,
+    pickTarget: 0,
+  };
+  const pickPos = [0, 0, 0];
   const camera = createCamera();
   let selected = -1;
   let running = false;
@@ -268,9 +282,14 @@ function createEngine(host, options) {
       seed: createBuffer(gl, p.seed),
       size: createBuffer(gl, p.size),
       glyph: createBuffer(gl, p.glyph),
+      id: createBuffer(gl, Float32Array.from({ length: p.count }, (_, i) => i)),
     };
     cloud.particles = p;
     cloud.dirty = false;
+  }
+
+  function cloudRadius() {
+    return Math.max(GALAXY_RADIUS * 1.2, Math.min(camera.state.distance * 0.95, 260));
   }
 
   function drawCloud(t) {
@@ -281,16 +300,25 @@ function createEngine(host, options) {
     const cu = cloudProg.uniforms;
     const a = cloudProg.attribs;
     const b = cloud.buffers;
+    const radius = cloudRadius();
     gl.uniformMatrix4fv(cu.uView, false, camera.view);
     gl.uniformMatrix4fv(cu.uProj, false, camera.proj);
     gl.uniform1f(cu.uTime, t);
+    gl.uniform1f(cu.uCloudTime, cloud.time);
     gl.uniform1f(cu.uProgress, cloud.progress);
-    gl.uniform1f(cu.uRadius, Math.max(GALAXY_RADIUS * 1.2, Math.min(camera.state.distance * 0.95, 260)));
+    gl.uniform1f(cu.uRadius, radius);
     gl.uniform1f(cu.uSizeScale, sizeScale() * 2.2);
     gl.uniform1f(cu.uMinPoint, 1.25 * pixelRatio);
     gl.uniform1f(cu.uMaxPoint, maxPoint);
     const target = camera.state.target;
     gl.uniform3f(cu.uCenter, target[0], target[1], target[2]);
+    if (cloud.pick >= 0 && cloud.pick < n) {
+      cloudLogic.particlePosition(pickPos, cloud.particles, cloud.pick, cloud.time, cloud.progress, radius, target);
+    }
+    gl.uniform1f(cu.uPick, cloud.pick >= 0 && cloud.pick < n ? cloud.pick : -1);
+    gl.uniform3f(cu.uPickPos, pickPos[0], pickPos[1], pickPos[2]);
+    gl.uniform1f(cu.uPickAmt, cloud.pickAmt);
+    gl.uniform1f(cu.uPartRadius, radius * 0.16);
     if (cloud.atlas && cloud.texture) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, cloud.texture);
@@ -306,7 +334,54 @@ function createEngine(host, options) {
     bindAttrib(gl, a.aSeed, b.seed, 1);
     bindAttrib(gl, a.aSize, b.size, 1);
     bindAttrib(gl, a.aGlyph, b.glyph, 1);
+    bindAttrib(gl, a.aId, b.id, 1);
     gl.drawArrays(gl.POINTS, 0, n);
+  }
+
+  function stepCloud(dtMs) {
+    if (cloud.progress <= 0) {
+      cloud.pick = -1;
+      cloud.pickAmt = 0;
+      cloud.pickTarget = 0;
+      return;
+    }
+    cloud.time += (dtMs / 1000) * (1 - 0.85 * cloud.pickAmt);
+    const delta = cloud.pickTarget - cloud.pickAmt;
+    cloud.pickAmt += delta * Math.min(1, dtMs / 260);
+    if (cloud.pickTarget === 0 && cloud.pickAmt < 0.01) {
+      cloud.pickAmt = 0;
+      cloud.pick = -1;
+    }
+  }
+
+  /** Characters can be picked once the cloud is mostly formed and has glyphs (without an atlas they are anonymous dots). */
+  function cloudPickable() {
+    return !!cloud.atlas && !!cloud.particles && cloud.progress >= 0.6 && cloudCtl.target() === 1;
+  }
+
+  function particleApparentRadius(i, viewZ) {
+    const px = Math.min(maxPoint, Math.max(1.25 * pixelRatio, (cloud.particles.size[i] * sizeScale() * 2.2) / Math.max(0.1, viewZ)));
+    return px / pixelRatio / 2;
+  }
+
+  function pickCloudRaw(x, y, radiusPx) {
+    if (!cloudPickable()) return { index: -1, distance: Infinity };
+    return cloudLogic.pickParticle({
+      count: cloudDrawCount(),
+      particles: cloud.particles,
+      cloudTime: cloud.time,
+      progress: cloud.progress,
+      radius: cloudRadius(),
+      center: camera.state.target,
+      viewProj: camera.viewProj,
+      view: camera.view,
+      width,
+      height,
+      x,
+      y,
+      radiusPx: radiusPx || 22,
+      apparentRadius: particleApparentRadius,
+    });
   }
 
   function stepLightUp(now) {
@@ -372,17 +447,19 @@ function createEngine(host, options) {
     }
     stepLightUp(now);
     cloud.progress = cloudCtl.progressAt(now);
+    stepCloud(dt);
     render(now);
     trackFps(now);
   }
 
   /** CPU projection pick in CSS pixels. */
-  function pick(x, y, radiusPx = 12) {
+  function pickStar(x, y, radiusPx = 12) {
     const vp = camera.viewProj;
     const v = camera.view;
     const pos = stars.positions;
     let best = -1;
     let bestScore = Infinity;
+    let bestD = Infinity;
     const n = drawCount();
     for (let i = 0; i < n; i++) {
       const px = pos[i * 3];
@@ -402,10 +479,15 @@ function createEngine(host, options) {
       const score = d - r * 0.5 + (dim[stars.dynasty[i]] < 1 ? 6 : 0);
       if (score < bestScore) {
         bestScore = score;
+        bestD = d;
         best = i;
       }
     }
-    return best;
+    return { index: best, distance: bestD };
+  }
+
+  function pick(x, y, radiusPx = 12) {
+    return pickStar(x, y, radiusPx).index;
   }
 
   function project(i) {
@@ -429,7 +511,11 @@ function createEngine(host, options) {
       camera.cancel();
     },
     onTap(x, y) {
-      emit('tap', { poetIndex: pick(x, y), x, y });
+      const star = pickStar(x, y);
+      // A character wins unless a star is clearly closer to the finger, so poet stars stay tappable inside the cloud.
+      const c = pickCloudRaw(x, y);
+      const cloudIndex = c.index >= 0 && (star.index < 0 || c.distance < star.distance - 4) ? c.index : -1;
+      emit('tap', { poetIndex: star.index, cloudIndex, x, y });
     },
   });
 
@@ -511,6 +597,7 @@ function createEngine(host, options) {
      */
     setCloudMode(on) {
       cloudCtl.setTarget(!!on, host.now());
+      if (!on) cloud.pickTarget = 0;
       if (on) ensureCloud();
     },
     /** Glyph atlas as raw RGBA bytes (alpha = glyph). Without one the cloud draws soft dots instead of characters. */
@@ -536,6 +623,36 @@ function createEngine(host, options) {
         }
       }
       cloud.dirty = true;
+    },
+    /** Index of the character particle nearest to (x, y) CSS px, or -1. Only while the cloud is formed and has an atlas. */
+    pickCloud(x, y, radiusPx) {
+      return pickCloudRaw(x, y, radiusPx).index;
+    },
+    /** Atlas glyph number of a particle (index into the atlas characters), or -1. */
+    cloudGlyphAt(i) {
+      return cloud.particles && i >= 0 && i < cloudDrawCount() ? cloud.particles.glyph[i] : -1;
+    },
+    /** Screen position of a particle, for anchoring UI. */
+    projectCloud(i) {
+      if (!cloud.particles || i < 0 || i >= cloudDrawCount()) return { x: 0, y: 0, visible: false };
+      const out = [0, 0, 0];
+      cloudLogic.particlePosition(out, cloud.particles, i, cloud.time, cloud.progress, cloudRadius(), camera.state.target);
+      const vp = camera.viewProj;
+      const w = vp[3] * out[0] + vp[7] * out[1] + vp[11] * out[2] + vp[15];
+      if (w <= 0.1) return { x: 0, y: 0, visible: false };
+      const x = (((vp[0] * out[0] + vp[4] * out[1] + vp[8] * out[2] + vp[12]) / w) * 0.5 + 0.5) * width;
+      const y = (0.5 - ((vp[1] * out[0] + vp[5] * out[1] + vp[9] * out[2] + vp[13]) / w) * 0.5) * height;
+      return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height };
+    },
+    /** Enlarge and glow one character (neighbours part, the swirl slows); -1 lets it settle back. */
+    highlightCloud(i) {
+      if (i >= 0 && cloud.particles && i < cloudDrawCount()) {
+        if (cloud.pick !== i) cloud.pickAmt = Math.min(cloud.pickAmt, 0.15);
+        cloud.pick = i;
+        cloud.pickTarget = 1;
+      } else {
+        cloud.pickTarget = 0;
+      }
     },
     getCloudState() {
       const now = host.now();

@@ -1,0 +1,24 @@
+<view class="wrap {{visible && entry ? 'on' : ''}}" catchtouchmove="noop">
+  <view class="stack" wx:if="{{stack.length}}">
+    <view wx:for="{{stack}}" wx:key="id" class="old" style="opacity: {{0.16 + index * 0.1}};">
+      <text>{{item.text}}</text>
+      <text class="who">{{item.poet}}</text>
+    </view>
+    <view class="stack-share" hover-class="dim" bindtap="shareStack"><text>分 享 这 几 句</text></view>
+  </view>
+
+  <view wx:for="{{list}}" wx:key="id" class="body">
+    <view class="kicker"><text>捞 到 一 句</text></view>
+    <view class="poem">
+      <view wx:for="{{item.parts}}" wx:key="index" wx:for-item="line" class="line">
+        <text wx:for="{{line}}" wx:key="index" class="{{item.hi ? 'hi' : ''}}">{{item.t}}</text>
+      </view>
+    </view>
+    <view class="meta"><text>{{item.poet}} · {{item.dynasty}} 《{{item.title}}》</text></view>
+    <view class="actions">
+      <view class="act" hover-class="dim" bindtap="favorite"><text>{{fav ? '已 收 藏' : '收 藏'}}</text></view>
+      <view class="act" hover-class="dim" bindtap="goPoet"><text>去 看 这 位 诗 人</text></view>
+      <button class="act share" hover-class="dim" open-type="share">分 享</button>
+    </view>
+  </view>
+</view>

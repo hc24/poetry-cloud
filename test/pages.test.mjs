@@ -16,7 +16,7 @@ const MP = join(ROOT, 'miniprogram');
 const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(ROOT, 'dist', 'poetry', 'v1', 'manifest.json'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
-const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index'];
+const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index', 'components/fish-card/index', 'components/favorites-panel/index'];
 
 const dockAwayExpr = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8').match(/<star-dock\b[\s\S]*?away="\{\{([^"]*)\}\}"/)[1];
 const dockVisible = (data) => !new Function('scope', `with (scope) { return (${dockAwayExpr}); }`)(data);
@@ -287,6 +287,7 @@ test('galaxy page: 诗云模式 toggle, counter, atlas fallback, poems read', { 
   const engine = () => ({
     setCloudMode: (on) => calls.push(['mode', on]),
     setCloudAtlas: (a) => calls.push(['atlas', a.count, a.pixels.length]),
+    highlightCloud: () => {},
     start() {},
     stop() {},
     dispose() {},
@@ -350,6 +351,154 @@ test('galaxy page: 诗云模式 toggle, counter, atlas fallback, poems read', { 
     clearTimeout(p.cloudHideTimer);
     p.onUnload();
   }
+});
+
+test('fishing on real data: the built-in selection gives a readable line for nearly every cloud character', { skip }, async () => {
+  const fishing = require(join(MP, 'services/fishing.js'));
+  const { CLOUD_CHARS } = require(join(MP, 'shared/cloud-chars.js'));
+  const offline = require(join(MP, 'services/offlineStore.js')).getOfflineStore();
+  await offline.init();
+  const t0 = Date.now();
+  const index = await fishing.buildFishIndex({ stars, chars: CLOUD_CHARS, getPoems: (i) => offline.getPoetPoems(i, { allowNetwork: false }), yieldFn: async () => {} });
+  const ms = Date.now() - t0;
+  assert.ok(index.poets > 100, `${index.poets} poets indexed`);
+  const covered = Array.from(CLOUD_CHARS).filter((c) => (index.byChar.get(c) || []).length >= 3);
+  assert.ok(covered.length >= 240, `${covered.length} of 256 characters have at least three lines`);
+  assert.ok(index.byChar.get('月').length > 100);
+  const best = index.clauses[index.byChar.get('月')[0]];
+  assert.ok(best.score >= 3, 'the best-known line comes first');
+  const a = fishing.pickLine(index, '月', { dateKey: '2026-12-03', tap: 0 });
+  assert.deepEqual(fishing.pickLine(index, '月', { dateKey: '2026-12-03', tap: 0 }), a);
+  assert.notEqual(fishing.pickLine(index, '月', { dateKey: '2026-12-03', tap: 1 }).id, a.id);
+  assert.ok(a.lines.join('').includes('月'));
+  assert.ok(ms < 8000, `index build took ${ms}ms in Node`);
+});
+
+test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { skip }, async () => {
+  const progress = require(join(MP, 'services/progress.js'));
+  progress.getProgress().reset();
+  const { CLOUD_CHARS } = require(join(MP, 'shared/cloud-chars.js'));
+  const moon = Array.from(CLOUD_CHARS).indexOf('月');
+  const calls = [];
+  const vibes = [];
+  globalThis.wx.vibrateShort = (o) => vibes.push(o.type);
+  const page = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  page.onLoad({});
+  page.setData({ showOnboarding: false });
+  page.stars = stars;
+  page.engine = {
+    setCloudMode: () => {},
+    setCloudAtlas: () => {},
+    cloudGlyphAt: (i) => (i === 99 ? -1 : moon),
+    highlightCloud: (i) => calls.push(['highlight', i]),
+    start() {},
+    stop() {},
+    dispose() {},
+  };
+  page.flyAndOpen = (p) => calls.push(['fly', p.poetIndex, p.poemIndex]);
+  page.openPoet = (i) => calls.push(['open', i]);
+  page.toggleCloud();
+  await page.fishIndexPromise;
+
+  await page.onEngineTap({ cloudIndex: 7, poetIndex: -1 });
+  const first = page.data.fish;
+  assert.equal(page.data.fishVisible, true);
+  assert.ok(first.lines.join('').includes('月'));
+  assert.ok(first.parts.some((line) => line.some((p) => p.hi && p.t.includes('月'))), 'the tapped character is highlighted');
+  assert.deepEqual(calls.find((c) => c[0] === 'highlight'), ['highlight', 7]);
+  assert.equal(first.poet.length > 0 && first.dynasty.length > 0 && first.title.length > 0, true);
+  assert.equal(progress.getSummary().poemsRead, 1, 'a fished line counts as a poem read');
+  assert.equal(page.data.cloudRead, 1, 'and the counter follows');
+  assert.deepEqual(vibes, ['light'], 'one light vibration on a catch');
+
+  await page.onEngineTap({ cloudIndex: 8, poetIndex: -1 });
+  const second = page.data.fish;
+  assert.notEqual(second.id, first.id, 'the same character gives another line the next time');
+  assert.equal(page.data.fishStack.length, 1, 'the previous catch is kept as a faint stack');
+  assert.equal(page.data.cloudRead >= 1, true);
+  for (let k = 0; k < 8; k++) await page.onEngineTap({ cloudIndex: 8 + k, poetIndex: -1 });
+  assert.equal(page.data.fishStack.length, 4, 'at most five recent lines in all');
+  assert.equal(vibes.length, 10);
+
+  await page.onEngineTap({ cloudIndex: 99, poetIndex: -1 });
+  assert.equal(vibes.length, 10, 'a character without a glyph does nothing');
+
+  const before = progress.getSummary().favorites;
+  page.onFishFavorite();
+  assert.equal(page.data.fishFav, true);
+  assert.equal(progress.getSummary().favorites, before + 1);
+  assert.equal(progress.getFavorites()[0].id, page.data.fish.id);
+  page.onFishFavorite();
+  assert.equal(page.data.fishFav, false);
+  page.onFishFavorite();
+  assert.equal(page.data.favCount, 1);
+
+  const share = page.onShareAppMessage({ from: 'button' });
+  assert.match(share.title, /^「.+」· .+《.+》$/);
+  assert.match(share.path, /\?poet=/);
+  page.onShareAppMessage({ from: 'menu' });
+  assert.ok(!/^「/.test(page.onShareAppMessage({ from: 'menu' }).title), 'the capsule menu still shares the app');
+
+  page.onFishShareStack();
+  assert.equal(page.data.posterOpen, true);
+  assert.equal(page.data.posterSpec.kind, 'fish');
+  assert.equal(page.data.posterSpec.entries.length, 5);
+  page.onPosterReady({ detail: { path: '/tmp/fish.jpg' } });
+  const stackShare = page.onShareAppMessage({ from: 'button' });
+  assert.equal(stackShare.imageUrl, '/tmp/fish.jpg');
+  page.onPosterClose();
+
+  const entry = page.data.fish;
+  page.onFishGoPoet();
+  assert.deepEqual(calls.filter((c) => c[0] === 'fly').pop(), ['fly', entry.poetIndex, entry.poemIndex]);
+  assert.equal(page.data.fishVisible, false);
+  assert.deepEqual(calls.filter((c) => c[0] === 'highlight').pop(), ['highlight', -1]);
+
+  await page.onEngineTap({ cloudIndex: 5, poetIndex: -1 });
+  assert.equal(page.data.fishVisible, true);
+  await page.onEngineTap({ cloudIndex: -1, poetIndex: 3 });
+  assert.deepEqual(calls.filter((c) => c[0] === 'open').pop(), ['open', 3], 'a star still opens its poet');
+  assert.equal(page.data.fishVisible, false, 'and puts the card away');
+  await page.onEngineTap({ cloudIndex: -1, poetIndex: -1 });
+  assert.equal(page.data.fishVisible, false);
+
+  page.onFavHaptic({ detail: { on: false } });
+  const n = vibes.length;
+  await page.onEngineTap({ cloudIndex: 5, poetIndex: -1 });
+  assert.equal(vibes.length, n, 'haptics can be switched off');
+  page.openFavorites();
+  assert.equal(page.data.favOpen, true);
+  assert.equal(page.data.fishVisible, false);
+  page.onFavGoPoet({ detail: { poetId: stars.poetIdAt(3), poemIndex: 2 } });
+  assert.deepEqual(calls.filter((c) => c[0] === 'fly').pop(), ['fly', 3, 2]);
+  assert.equal(page.data.favOpen, false);
+
+  page.toggleCloud();
+  assert.equal(page.data.fishVisible, false, 'leaving 诗云模式 clears the card');
+  delete globalThis.wx.vibrateShort;
+  clearTimeout(page.cloudHideTimer);
+  page.onUnload();
+});
+
+test('favorites panel: lists saved lines, removes, goes to the poet', { skip }, () => {
+  const progress = require(join(MP, 'services/progress.js'));
+  progress.getProgress().reset();
+  const panel = rt.loadComponent(join(MP, 'components/favorites-panel/index.js'));
+  panel.attach();
+  panel.setProp('open', true);
+  assert.deepEqual(panel.data.items, []);
+  progress.addFavorite({ id: 'a:1:0', poetId: 'abc', poemIndex: 1, title: '静夜思', poet: '李白', dynasty: '唐', lines: ['床前明月光，', '疑是地上霜。'], ch: '月' });
+  progress.addFavorite({ id: 'a:2:0', poetId: 'def', poemIndex: 2, title: '春晓', poet: '孟浩然', dynasty: '唐', lines: ['春眠不觉晓，', '处处闻啼鸟。'], ch: '春' });
+  panel.refresh();
+  assert.deepEqual(panel.data.items.map((i) => i.id), ['a:2:0', 'a:1:0']);
+  panel.go({ currentTarget: { dataset: { id: 'a:1:0' } } });
+  assert.deepEqual(panel.events.pop().detail, { poetId: 'abc', poemIndex: 1 });
+  panel.remove({ currentTarget: { dataset: { id: 'a:2:0' } } });
+  assert.deepEqual(panel.data.items.map((i) => i.id), ['a:1:0']);
+  panel.toggleHaptic();
+  assert.deepEqual(panel.events.pop(), { name: 'haptic', detail: { on: false } });
+  panel.close();
+  assert.equal(panel.events.pop().name, 'close');
 });
 
 test('journey panel: rings per dynasty, locked and unlocked skins', { skip }, () => {

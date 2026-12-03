@@ -18,8 +18,11 @@ Component({
 
   methods: {
     render(spec) {
-      const key = `${spec.dateKey}:${spec.poet}:${(spec.tint || []).join(',')}`;
-      if (this.data.src && this.key === key) return;
+      const key = `${spec.kind || 'daily'}:${spec.dateKey}:${spec.poet}:${(spec.entries || []).map((e) => e.lines[0]).join('|')}:${(spec.tint || []).join(',')}`;
+      if (this.data.src && this.key === key) {
+        this.triggerEvent('ready', { path: this.data.src });
+        return;
+      }
       this.key = key;
       this.setData({ busy: true, error: '', src: '' });
       this.createSelectorQuery()

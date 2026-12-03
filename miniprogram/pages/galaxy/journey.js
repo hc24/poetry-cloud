@@ -219,6 +219,8 @@ const journeyMethods = {
     this.refreshDots();
     this.hideDaily();
     const skin = getSkin(this.data.skinId);
+    this.posterKind = 'daily';
+    this.posterPath = '';
     this.setData({
       posterOpen: true,
       posterSpec: {
@@ -243,10 +245,15 @@ const journeyMethods = {
     this.setData({ posterOpen: false });
   },
 
-  /** Share card for the open 诗签, or null when it is not on screen. */
+  /** Share card for the open poster (今日之星 诗签 or 捞到的诗), or null when it is not on screen. */
   posterShare() {
+    if (!this.data.posterOpen || !this.posterPath) return null;
+    if (this.posterKind === 'fish') {
+      const last = this.fishRecent && this.fishRecent[this.fishRecent.length - 1];
+      return last ? share.fishMessage(last, this.posterPath) : null;
+    }
     const today = this.data.daily;
-    if (!this.data.posterOpen || !this.posterPath || !today) return null;
+    if (!today) return null;
     return share.dailyMessage(today, this.posterPath);
   },
 

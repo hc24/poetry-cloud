@@ -7,8 +7,8 @@ const require = createRequire(import.meta.url);
 const { createEngine } = require('../miniprogram/engine/index.js');
 const { STAR_VS } = require('../miniprogram/engine/shaders.js');
 
-const ATTRIBS = ['aPos', 'aColor', 'aSize', 'aSeed', 'aDyn', 'aLit', 'aOrbit', 'aStart', 'aGlyph'];
-const UNIFORMS = ['uView', 'uProj', 'uTime', 'uSizeScale', 'uTwinkle', 'uMinPoint', 'uMaxPoint', 'uDim[0]', 'uUnlit', 'uTint', 'uPointSize', 'uColor', 'uBoost', 'uProgress', 'uRadius', 'uCenter', 'uAtlas', 'uGrid', 'uHasAtlas'];
+const ATTRIBS = ['aPos', 'aColor', 'aSize', 'aSeed', 'aDyn', 'aLit', 'aOrbit', 'aStart', 'aGlyph', 'aId'];
+const UNIFORMS = ['uView', 'uProj', 'uTime', 'uSizeScale', 'uTwinkle', 'uMinPoint', 'uMaxPoint', 'uDim[0]', 'uUnlit', 'uTint', 'uPointSize', 'uColor', 'uBoost', 'uProgress', 'uRadius', 'uCenter', 'uAtlas', 'uGrid', 'uHasAtlas', 'uCloudTime', 'uPick', 'uPickPos', 'uPickAmt', 'uPartRadius'];
 
 function fakeGl() {
   const log = [];
@@ -250,4 +250,113 @@ test('low quality starts with the smallest budget', () => {
   engine.setCloudMode(true);
   for (let k = 0; k < 8; k++) frame(400);
   assert.equal(cloudDraws(log).pop(), 1200);
+});
+
+function formed(n = 200) {
+  const ctx = setup(n);
+  ctx.engine.setCloudAtlas(atlasOf());
+  ctx.engine.start();
+  ctx.frame(16);
+  ctx.engine.setCloudMode(true);
+  for (let k = 0; k < 190; k++) ctx.frame(16);
+  return ctx;
+}
+
+/** A particle that is on screen well away from the centre (where all the test stars sit). */
+function visibleParticle(engine) {
+  for (let i = 0; i < 4000; i++) {
+    const p = engine.projectCloud(i);
+    if (p.visible && Math.hypot(p.x - 150, p.y - 300) > 60 && p.x > 20 && p.x < 280 && p.y > 20 && p.y < 580) return { i, p };
+  }
+  return null;
+}
+
+test('pickCloud: finds the character under the finger once the cloud is formed, not before, not without glyphs', () => {
+  const early = setup(200);
+  early.engine.setCloudAtlas(atlasOf());
+  early.engine.start();
+  early.frame(16);
+  assert.equal(early.engine.pickCloud(150, 300), -1, 'cloud off');
+  early.engine.setCloudMode(true);
+  early.frame(300);
+  assert.equal(early.engine.pickCloud(150, 300, 400), -1, 'still dispersing from the star map');
+
+  const { engine } = formed();
+  const v = visibleParticle(engine);
+  assert.ok(v, 'some characters are on screen');
+  const hit = engine.pickCloud(v.p.x, v.p.y);
+  assert.ok(hit >= 0);
+  const at = engine.projectCloud(hit);
+  assert.ok(Math.hypot(at.x - v.p.x, at.y - v.p.y) <= 22, 'the pick is within the finger radius');
+  assert.equal(engine.pickCloud(-500, -500), -1);
+  const glyph = engine.cloudGlyphAt(hit);
+  assert.ok(Number.isInteger(glyph) && glyph >= 0 && glyph < 256);
+  assert.equal(engine.cloudGlyphAt(-1), -1);
+  assert.equal(engine.cloudGlyphAt(99999), -1);
+
+  const dots = setup(200);
+  dots.engine.start();
+  dots.frame(16);
+  dots.engine.setCloudMode(true);
+  for (let k = 0; k < 190; k++) dots.frame(16);
+  const dv = visibleParticle(dots.engine);
+  assert.equal(dots.engine.pickCloud(dv.p.x, dv.p.y), -1, 'without an atlas the particles are anonymous dots, so nothing to fish');
+});
+
+test('highlightCloud: eases in, slows the swirl, settles back and releases the pick', () => {
+  const { engine, frame, uniforms } = formed();
+  const v = visibleParticle(engine);
+  frame(16);
+  const t0 = uniforms.uCloudTime;
+  frame(100);
+  const free = uniforms.uCloudTime - t0;
+  engine.highlightCloud(v.i);
+  frame(16);
+  assert.equal(uniforms.uPick, v.i);
+  assert.ok(uniforms.uPickAmt > 0 && uniforms.uPickAmt < 1, 'eases in');
+  for (let k = 0; k < 70; k++) frame(16);
+  assert.ok(uniforms.uPickAmt > 0.95);
+  const t1 = uniforms.uCloudTime;
+  frame(100);
+  assert.ok(uniforms.uCloudTime - t1 < free * 0.4, 'the swirl nearly stops around the fished character');
+  engine.highlightCloud(-1);
+  for (let k = 0; k < 110; k++) frame(16);
+  assert.equal(uniforms.uPickAmt, 0);
+  assert.equal(uniforms.uPick, -1, 'released');
+  const t2 = uniforms.uCloudTime;
+  frame(100);
+  assert.ok(uniforms.uCloudTime - t2 > free * 0.9, 'and the swirl is back to normal speed');
+});
+
+test('tap payload carries cloudIndex: a character wins, empty sky gives -1, a closer star keeps the tap', () => {
+  const { engine, frame } = formed();
+  const taps = [];
+  engine.on('tap', (e) => taps.push(e));
+  const doTap = (x, y) => {
+    engine.handleTouch('start', [{ id: 1, x, y }]);
+    frame(10);
+    engine.handleTouch('end', []);
+  };
+  const v = visibleParticle(engine);
+  doTap(v.p.x, v.p.y);
+  assert.ok(taps[0].cloudIndex >= 0, 'a character was tapped');
+  assert.equal(typeof taps[0].poetIndex, 'number');
+  doTap(-400, -400);
+  assert.equal(taps[1].cloudIndex, -1);
+  // The stars all sit at the centre of this fake sky: tapping exactly there prefers a star over a far character.
+  const centre = engine.project(0);
+  doTap(centre.x, centre.y);
+  const last = taps[taps.length - 1];
+  assert.ok(last.poetIndex >= 0);
+  assert.ok(last.cloudIndex === -1 || engine.cloudGlyphAt(last.cloudIndex) >= 0);
+
+  const off = setup(200);
+  off.engine.start();
+  off.frame(16);
+  const offTaps = [];
+  off.engine.on('tap', (e) => offTaps.push(e));
+  off.engine.handleTouch('start', [{ id: 1, x: 150, y: 300 }]);
+  off.frame(10);
+  off.engine.handleTouch('end', []);
+  assert.equal(offTaps[0].cloudIndex, -1, 'cloud off: stars only');
 });

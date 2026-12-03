@@ -8,6 +8,7 @@ const HISTORY_LIMIT = 120;
 const MILESTONES = [10, 50, 100];
 const ACTIVITY_KINDS = ['read', 'daily', 'game'];
 const POEM_LIMIT = 30000;
+const FAVORITE_LIMIT = 200;
 
 const DEFAULT_SKIN = 'midnight';
 /** Streak (best, in days) needed for each nebula skin. `midnight` is always available. */
@@ -41,6 +42,7 @@ function emptyState() {
     v: VERSION,
     read: {},
     poems: {},
+    favorites: [],
     streak: { lastActiveDate: '', current: 0, best: 0, history: [] },
     skins: { unlocked: [DEFAULT_SKIN], selected: DEFAULT_SKIN },
     game: { plays: 0, correct: 0, total: 0, bestRate: 0, lastDate: '', days: {} },
@@ -67,6 +69,25 @@ function normalize(raw) {
       if (ok.length) s.poems[id] = ok;
       total += ok.length;
     }
+  }
+  if (Array.isArray(raw.favorites)) {
+    const seen = new Set();
+    for (const f of raw.favorites) {
+      if (!f || typeof f.id !== 'string' || !f.id || seen.has(f.id) || typeof f.poetId !== 'string' || !Array.isArray(f.lines)) continue;
+      seen.add(f.id);
+      s.favorites.push({
+        id: f.id,
+        poetId: f.poetId,
+        poemIndex: Number.isInteger(f.poemIndex) ? f.poemIndex : -1,
+        title: typeof f.title === 'string' ? f.title : '',
+        poet: typeof f.poet === 'string' ? f.poet : '',
+        dynasty: typeof f.dynasty === 'string' ? f.dynasty : '',
+        lines: f.lines.filter((l) => typeof l === 'string').slice(0, 4),
+        ch: typeof f.ch === 'string' ? f.ch : '',
+        date: isDateKey(f.date) ? f.date : '',
+      });
+    }
+    s.favorites = s.favorites.slice(-FAVORITE_LIMIT);
   }
   const st = raw.streak || {};
   s.streak.lastActiveDate = isDateKey(st.lastActiveDate) ? st.lastActiveDate : '';
@@ -237,6 +258,58 @@ function createProgress(options) {
     return { newlyRead: true, count };
   }
 
+  /**
+   * Saved lines (从云里捞诗 / 收藏). Entries carry the text so they show without loading any poem.
+   * @param {{id: string, poetId: string, poemIndex?: number, title?: string, poet?: string, dynasty?: string, lines: string[], ch?: string}} entry
+   * @returns {boolean} true if it was added (false: invalid or already saved)
+   */
+  function addFavorite(entry) {
+    if (!entry || typeof entry.id !== 'string' || !entry.id || typeof entry.poetId !== 'string' || !Array.isArray(entry.lines) || !entry.lines.length) return false;
+    if (state.favorites.some((f) => f.id === entry.id)) return false;
+    state.favorites.push({
+      id: entry.id,
+      poetId: entry.poetId,
+      poemIndex: Number.isInteger(entry.poemIndex) ? entry.poemIndex : -1,
+      title: entry.title || '',
+      poet: entry.poet || '',
+      dynasty: entry.dynasty || '',
+      lines: entry.lines.filter((l) => typeof l === 'string').slice(0, 4),
+      ch: entry.ch || '',
+      date: today(),
+    });
+    if (state.favorites.length > FAVORITE_LIMIT) state.favorites.shift();
+    save();
+    notify({ type: 'favorite', id: entry.id, on: true, count: state.favorites.length });
+    return true;
+  }
+
+  function removeFavorite(id) {
+    const i = state.favorites.findIndex((f) => f.id === id);
+    if (i < 0) return false;
+    state.favorites.splice(i, 1);
+    save();
+    notify({ type: 'favorite', id, on: false, count: state.favorites.length });
+    return true;
+  }
+
+  /** @returns {boolean} whether the line is saved afterwards */
+  function toggleFavorite(entry) {
+    if (entry && state.favorites.some((f) => f.id === entry.id)) {
+      removeFavorite(entry.id);
+      return false;
+    }
+    return addFavorite(entry);
+  }
+
+  function isFavorite(id) {
+    return state.favorites.some((f) => f.id === id);
+  }
+
+  /** Newest first. */
+  function getFavorites() {
+    return state.favorites.slice().reverse().map((f) => Object.assign({}, f, { lines: f.lines.slice() }));
+  }
+
   /** @param {{correct: number, total: number, date?: string}} result */
   function recordGameResult(result) {
     const total = nonNegInt(result && result.total);
@@ -312,6 +385,7 @@ function createProgress(options) {
     return {
       litCount: litCount(),
       poemsRead: poemsReadCount(),
+      favorites: state.favorites.length,
       firstReadDate: dates[0] || '',
       milestones: state.milestones.slice(),
       streak: {
@@ -346,7 +420,7 @@ function createProgress(options) {
     notify({ type: 'reset' });
   }
 
-  return { markPoetRead, markPoemRead, recordActivity, recordGameResult, selectSkin, isPoetLit, litCountByDynasty, litFlags, getSummary, subscribe, reload, reset };
+  return { addFavorite, removeFavorite, toggleFavorite, isFavorite, getFavorites, markPoetRead, markPoemRead, recordActivity, recordGameResult, selectSkin, isPoetLit, litCountByDynasty, litFlags, getSummary, subscribe, reload, reset };
 }
 
 let shared = null;
@@ -361,6 +435,11 @@ function getProgress() {
 const api = {
   markPoetRead: (id) => getProgress().markPoetRead(id),
   markPoemRead: (id, i) => getProgress().markPoemRead(id, i),
+  addFavorite: (e) => getProgress().addFavorite(e),
+  removeFavorite: (id) => getProgress().removeFavorite(id),
+  toggleFavorite: (e) => getProgress().toggleFavorite(e),
+  isFavorite: (id) => getProgress().isFavorite(id),
+  getFavorites: () => getProgress().getFavorites(),
   recordActivity: (kind, date) => getProgress().recordActivity(kind, date),
   recordGameResult: (r) => getProgress().recordGameResult(r),
   selectSkin: (id) => getProgress().selectSkin(id),

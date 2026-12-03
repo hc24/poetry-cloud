@@ -36,6 +36,14 @@ function dailyMessage(daily, imagePath) {
   return { title, path: GALAXY_PATH, imageUrl: imagePath || COVER };
 }
 
+/** A fished line (从云里捞诗): the couplet in the title, deep link to its poet. */
+function fishMessage(entry, imagePath) {
+  const first = String(entry.lines[0] || '').replace(/[，。？！；、]$/, '');
+  const title = `「${first}」· ${entry.poet}《${entry.title}》`;
+  const path = validPoetId(entry.poetId) ? `${GALAXY_PATH}?${POET_PARAM}=${entry.poetId}` : GALAXY_PATH;
+  return { title, path, imageUrl: imagePath || COVER };
+}
+
 /** Moments cards carry a query string (no path): the page reopens with it in onLoad. */
 function timeline(poet, kind) {
   if (poet && validPoetId(poet.poetId)) {
@@ -60,4 +68,4 @@ function enableMenu(options) {
   }
 }
 
-module.exports = { COVER, GALAXY_PATH, POET_PARAM, TITLES, appMessage, dailyMessage, timeline, enableMenu, validPoetId };
+module.exports = { COVER, GALAXY_PATH, POET_PARAM, TITLES, appMessage, dailyMessage, fishMessage, timeline, enableMenu, validPoetId };
