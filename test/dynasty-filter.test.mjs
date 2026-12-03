@@ -55,6 +55,7 @@ function fakeGl() {
     uniform1fv: (name, v) => (uniforms[name] = Array.from(v)),
     uniform1f: (name, v) => (uniforms[name] = v),
     uniform3f: (name, ...v) => (uniforms[name] = v),
+    uniform4f: (name, ...v) => (uniforms[name] = v),
     uniform2f: (name, ...v) => (uniforms[name] = v),
     uniform1i: (name, v) => (uniforms[name] = v),
     drawArrays: (mode, first, count) => log.push(['drawArrays', count]),
@@ -801,6 +802,23 @@ test('page: no camera flight while a sheet or 诗云模式 owns the screen; unde
     mock.timers.reset();
     cleanup();
   }
+});
+
+test('page: geometry built from star positions (relation lines) gets the positions of the chosen galaxy', async () => {
+  const { rt, cleanup } = setupMp();
+  const page = loadPage(rt, [], { mask: 1 << 2 });
+  assert.equal(page.viewStars(), page.stars, 'before a layout is applied: the default positions');
+  await page.filterReady();
+  const v = page.viewStars();
+  assert.notEqual(v.positions, page.stars.positions);
+  assert.equal(v.positions.length, page.stars.positions.length);
+  assert.equal(v.dynasty, page.stars.dynasty, 'everything else is the same star list');
+  assert.equal(v.nameAt(0), '李白');
+  page.onFilterAll();
+  await page.applyView({ fly: false });
+  assert.equal(page.viewStars(), page.stars, 'all: the default positions again');
+  page.onUnload();
+  cleanup();
 });
 
 test('page: leaving 诗云模式 flies the camera to the chosen galaxy', async () => {
