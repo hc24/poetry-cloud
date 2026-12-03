@@ -234,6 +234,16 @@ export interface Engine {
 
   /** Selection ring/glow; -1 clears. */
   setSelected(poetIndex: PoetIndex | -1): void;
+  /**
+   * Soft lines from star `from` to related stars (at most 24, the first ones win). `rgb` is the line colour (0..1) and
+   * `weight` its strength. Built once, fades in about 1.1 s; a visible set fades out first. Hidden while 诗云模式 is on
+   * and faded by both ends' dynasty filter. An empty list clears.
+   */
+  setLinks(from: PoetIndex, links: { to: PoetIndex; rgb?: [number, number, number]; weight?: number }[]): void;
+  /** Fades the relation lines out (about 0.5 s). */
+  clearLinks(): void;
+  /** Milliseconds after setLinks until the line animation is over; the host may pause rendering then. */
+  readonly linkSettleMs: number;
   /** Light-up map: flags[i] = 1 draws star i bright (and slightly larger), 0 leaves it dim. null = feature off. */
   setLitStars(flags: Uint8Array | null): void;
   /** Fade star i from dim to lit over about 1.4 s. No-op until setLitStars was called with an array. */
@@ -416,4 +426,6 @@ export interface PoetSheetEvents {
   requestpack: { packId: string };
   /** User wants to switch Settings.mode to 'poems'. */
   requestmode: { mode: 'poems' };
+  /** User tapped a 诗友 chip: fly to and open that poet (the page also adds a hidden dynasty to the filter). */
+  openpoet: { poetIndex: PoetIndex };
 }

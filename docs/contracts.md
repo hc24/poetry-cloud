@@ -263,6 +263,10 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
   - **实现**：着色器里一个 `uShow[8]` 的 uniform 数组（`aDyn` 当下标），`engine/dynastyFilter.js` 在 CPU 上每帧对 7 个浮点数做指数缓动（时间常数 170ms）。被隐藏的星乘上透明度并略微缩小，降到约 0 时顶点直接移出裁剪空间；**没有任何缓冲区被重建或 `bufferSubData`**，切换时每帧只多 8 个浮点的 uniform 上传。拾取在 CPU 上先跳过「目标为隐藏或还没淡入到 35%」的朝代，点击事件、`pick()` 都遵守；选中环在所属朝代被隐藏时不画。
   - **诗云模式**：打开时整片天空都显示（和之前一样），筛选的选择保留，退出后重新淡出被筛掉的朝代。
   - **给叠加层（如诗人关系连线）的约定**：被筛掉的诗人不画。线的两端各自按所属朝代读 `getDynastyFilter().show[d]`（或在着色器里复用同一个 `uShow[8]`，用 `aDyn` 当下标），线的透明度乘两端的较小值，所以一端的朝代淡出时整条线跟着淡出；点击和拾取用 `isPoetVisible(i)`。
+- **关系连线**（`setLinks(from, links)`、`clearLinks()`、`linkSettleMs`；数据与规则见第 13 节）：选中一位诗人时，页面把他的邻居（`{ to, rgb, weight }[]`，最多画 24 条）交给引擎，从这颗星向相关诗人星画细弧线：每条线 12 段弧，亮度从起点向终点渐弱并带缓慢的流光，起点处先出现、随淡入向终点「长」出去（约 1.1 秒，淡出约 0.5 秒），颜色是各关系类型的淡色，权重越大越亮；加性混合，亮度压在星星之下。已有一组线可见时，新的一组等旧的淡出后再画。
+  - **实现**：`engine/links.js` 的第三个程序，顶点一次生成、一次 `bufferData`，之后每帧只有几个 uniform 和一次 `drawArrays(LINES)`，**没有 `setData`，也没有逐帧上传缓冲区**；淡入淡出是 CPU 上的一个浮点数。
+  - **与其他层**：着色器复用朝代筛选的 `uShow[8]`，每个顶点带两端的朝代号，透明度乘较小值，所以被筛掉朝代的诗人不画线、筛选切换时线跟着淡出；诗云模式下线随云的过渡淡出，不显示；选中诗人所在朝代被隐藏时线随之消失。
+  - **渲染暂停**：诗人卡片打开后页面会停掉渲染循环；有线时要等 `linkSettleMs`（约 1.7 秒，覆盖旧线淡出加新线淡入）再停，线停在最后一帧。卡片关闭时页面 `clearLinks()` 并 `start()`，线自然淡出。
 - `setLitStars(flags)`：`flags[i] = 1` 的星画得更亮、略大，其余压暗到 0.55（不是全黑）；传 `null` 关闭这个效果，所有星正常亮度（默认）。`lightUp(i)`：把第 i 颗星在约 1.4 秒内从暗渐亮，每帧只更新这一颗的一个 float（`bufferSubData`），渲染循环暂停时不会推进，所以星图页在卡片关闭后才调用。`setSkin({ tint, clear })`：`tint`（rgb 0..1）乘到所有星和星尘的颜色上，`clear` 是背景色，传 `null` 恢复默认。星尘不受点亮影响。
 - **诗云模式**（致敬刘慈欣的《诗云》，不引用原文）：`setCloudMode(true)` 把星图散成一片缓缓盘旋的汉字云，诗人星保留并更亮（星色 ×1.45）；`false` 则聚拢回星图。过渡约 2.6 秒，进度按时钟线性推进，缓动和逐粒错开在着色器里完成，中途反向从当前进度继续。`setCloudAtlas(atlas)` 传入字形图集（原始 RGBA 字节，alpha 即字形，`cols × rows` 个格子，最常见的字在前）；没有图集时退化成柔和的光点。`getCloudState()` 返回 `{ on, progress, particles, atlas }`，`fps` 事件多一个 `cloudParticles`。
   - **实现**：第二个点精灵程序（`CLOUD_VS/FS`），粒子属性（轨道参数、起点、颜色、种子、大小、字形号）在第一次开启时由 `shared/cloud.js` 确定性生成并上传一次，随机顺序，所以取任意前缀都是均匀的稀释。每个粒子从一颗真实星的位置出发，滑向以相机目标为中心、半径随相机距离变化的缓慢旋转的壳层；顶点着色器里每粒子带一点倾斜，形成立体的旋涡。模式关闭且过渡结束后整层不绘制、不占 GPU。
@@ -350,7 +354,7 @@ flowchart LR
 
 - **星图页打开诗人**：引擎 `tap` 事件给出 poetIndex，星图页调 `engine.setSelected(i)`，把卡片的 `poetIndex` 属性设为 i，并暂停渲染循环；卡片 `close` 事件后恢复。
 - **从搜索页跳回**：星图页用 `wx.navigateTo({ url: '/pages/search/index', events: { openPoet(payload) {...} } })` 打开搜索页；搜索页选中结果后 `this.getOpenerEventChannel().emit('openPoet', payload)`，然后 `wx.navigateBack()`。payload 为 `OpenPoetPayload`。星图页收到后先 `flyTo`，再打开卡片并设置 `focusPoemIndex`。
-- **卡片属性与事件**：见 `PoetSheetProps`、`PoetSheetEvents` 类型。卡片头部（名字、朝代、作品数、小传）只用内置数据，立刻渲染；诗作列表通过 `offlineStore.getPoetPoems` 加载，`allowNetwork = settings.mode === 'poems'`。卡片需要下载包或切换模式时只发事件，由页面处理。
+- **卡片属性与事件**：见 `PoetSheetProps`、`PoetSheetEvents` 类型。卡片头部（名字、朝代、作品数、小传）只用内置数据，立刻渲染；诗作列表通过 `offlineStore.getPoetPoems` 加载，`allowNetwork = settings.mode === 'poems'`。卡片需要下载包或切换模式时只发事件，由页面处理。头部下面有「诗友」一行（第 13 节），点芯片发 `openpoet`，由页面飞过去。
 - **朝代筛选**（`pages/galaxy/filter.js`、`components/dynasty-filter`、`shared/dynastySelect.js`、`services/filterPrefs.js`，对引擎的唯一入口是 `setDynastyFilter` 一族）：
   - **三层概念，互不混淆**：① **筛选**（本条）——只显示所选朝代，其余不画、不可点；② **朝代亮度**（`setDynastyHighlight`，页面里 `highlightMask()`）——「诗作模式」下按已下载的朝代压暗，没下载的星仍显示、可点；③ **星云皮肤**（`setSkin`、进度面板「星云」）——整片星空的色调，与朝代无关，所以并不存在「星云选中」式的朝代选择。进度面板里原有的朝代图例（七个小标签）本来只是展示，现在它是**同一个筛选的第二个入口**，不另起一套：轻点标签等同轻点条上的胶囊，被筛掉的标签变暗，点完面板下方提示一句「只看 唐 · 3,551 位诗人」。面板布局和高度不变。
   - **状态**：一个 7 位掩码（`filterMask`），默认全选 `0x7f`，永不为空。页面持有它，条、面板图例、引擎三处都从它派生。每次变化写入 `shiyun:filter:v1`；下次进入星图页时直接应用（不淡入）并把相机放到所选朝代的中心（不飞）。
@@ -395,3 +399,57 @@ flowchart LR
 - 契约文件（本文、`constants.js`、`formats.js`、`contracts.d.ts`、`manifest.schema.json`）的改动必须单独提交，提交信息以 `contract:` 开头，并通知所有受影响的路。
 - 改动数值编码或二进制布局时必须升 `DATA_VERSION` 或对应的 `FORMAT_VERSION`。
 - `npm test` 里的契约测试必须保持通过。
+
+## 13. 诗人关系（连线与「诗友」）
+
+第一版只覆盖热门诗人：**节点**是诗作数量前 500 的诗人加全部名家（`POET_FLAG.FAMOUS`），**核心**是前 300 加全部名家，每条边至少一端在核心。常量 `CORE_TOP = 300`、`NODE_TOP = 500` 在 `pipeline/src/relations/index.mjs`。边数约 840 条，数据放在数据分包，主包不含解码和索引代码。
+
+### 13.1 数据来源与许可
+
+| 来源 | 内容 | 许可 | 位置 |
+|---|---|---|---|
+| 我们自己的诗题 | 「寄X」「和X」「次韵X」「挽X」「赠X」等；姓+字和全名，单独的字号只认白名单 | 上游 chinese-poetry 为 MIT，挖掘结果归本项目 | `pipeline/src/relations/mine-titles.mjs`，白名单 `pipeline/data/poet-relations.aliases.json` |
+| 人工整理 | 名家之间的著名关系，每条带类型和简短依据，**需要人工审核** | 本项目 | `pipeline/data/poet-relations.curated.json` |
+| literati-circle-graph | 诗人对和关系计数（不含诗文） | MIT，保留署名和 LICENSE | `pipeline/data/poet-relations.literati.json`、`pipeline/data/LICENSE.literati-circle-graph`，重新生成：`pipeline/scripts/extract-literati.mjs` |
+| Wikidata | 师承、亲属、重要关系人 | CC0 | `pipeline/data/poet-relations.wikidata.json`，重新生成：`npm run relations:wikidata` |
+
+自动来源里已知的误报（后人追和仰慕、同名异人、地名误配、传说）列在 `pipeline/data/poet-relations.exclude.json`，每条有理由；构建时丢弃，人工整理的条目永不被排除。
+
+不使用任何有非商业限制的来源，仓库里也不放这类数据（`test/relations.test.mjs` 会扫描）。
+
+### 13.2 关系类型
+
+位掩码，一对诗人可以同时有多种类型。显示时取优先级最高的一种：师承 > 亲属 > 唱和 > 友 > 同僚 > 对手。
+
+| 位 | 名称 | 芯片文字 | 线的颜色 |
+|---|---|---|---|
+| 1 | 师承 | 师 | 淡金 |
+| 2 | 友（交往、赠答、送别、挽词） | 友 | 淡蓝 |
+| 4 | 唱和（和、次韵、酬答） | 唱和 | 淡紫 |
+| 8 | 亲属 | 亲 | 淡粉 |
+| 16 | 同僚 | 僚 | 淡青绿 |
+| 32 | 对手 | 敌 | 淡橙红 |
+
+### 13.3 生成规则（`pipeline/src/relations/`）
+
+- **诗题挖掘**：标题开头连续的触发词（和、次韵、酬、答、寄、赠、送、怀、哭、挽……）之后取最长的人名键；另有「X见寄」「X惠」等开头形式。键只有三种：全名（含去掉「释」的僧名）、姓+字（字取自小传里抽出的字号）、白名单里的单独字号；多个诗人共用一个键、或不在同一朝代组（先秦汉魏唐五代／宋元／清）时丢弃。「张监丞」这类官称截断也会丢弃。采纳规则：姓+字和三字以上全名一首即可，两字名需要两首，单独字号需要三首，双方互有诗则直接采纳。
+- **合并**：无向去重，类型相或，权重取各来源最大值，每多一个来源加 6，上限 100；人工整理默认权重师承 80、友 72、唱和 72、亲属 80、同僚 56、对手 64，可用 `w` 覆盖。
+- **排除**：合并后先去掉 `poet-relations.exclude.json` 里的自动来源条目，再做范围过滤。
+- **范围过滤**：见开头。**报告**：构建时打印每个来源的条数、各类型条数、核心诗人中没有任何边的人数（也写入 `pipeline/.cache/relations-report.json`）。
+- 人名对不上诗人表的人工整理条目会让构建失败，对不上的其他来源条目只打印。
+
+### 13.4 二进制格式（`miniprogram/pkg-data/relations.js`，base64 of zstd）
+
+小端。头 8 字节：`u8 version = 1`、`u8 0`、`u16 poetCount`、`u16 edgeCount`、`u16 0`；之后每条边 6 字节：`u16 a`、`u16 b`（`a < b`，`poetIndex`）、`u8 typeMask`、`u8 weight`（1–100）；按 `(a, b)` 排序且唯一。`poetCount` 必须等于星数，否则运行时当作没有关系数据。改布局要升 `FORMAT_VERSION`；`poetIndex` 随 `DATA_VERSION` 变化，升级数据时必须重建。
+
+### 13.5 运行时
+
+- `pkg-data/relations-lib.js`（入库，数据分包）：解码、类型常量、芯片文字和线色、邻接索引。`services/relations.js`（主包，很小）用 `require.async` 加载它和 `relations.js`，`loadRelations()` 得到索引或 `null`（数据缺失或星数不符），`peekRelations()` 同步取已加载的索引。星图页启动时预加载。
+- 索引 `neighbors(i)` 返回 `{ to, mask, weight, chip, rgb }[]`，权重从大到小。
+- 星图页（`pages/galaxy/relations.js`，混入 `Page`）：`openPoet` 和 `flyAndOpen` 调 `relationsShow(poetIndex)`（同一位诗人只设一次），`onSheetClose` 调 `relationsHide()`；见第 9 节关于渲染暂停。
+- 诗人卡片「诗友」一行（`components/poet-sheet`）：权重最大的最多 6 位，每个是一个小芯片（诗人名、朝代色点、关系文字）；点击触发 `openpoet { poetIndex }`，页面走 `flyAndOpen`，所以被筛掉朝代的诗人会先被加入显示，再飞过去。没有关系数据的诗人不显示这一行。
+
+### 13.6 验证
+
+`npm run verify` 解码生成的数据并检查：星数一致、边数在 300–1100 之间、`a < b`、有序唯一、几对著名关系存在。`npm test` 覆盖编码、挖掘规则、人工整理文件格式、范围过滤、引擎连线（假 WebGL）、页面混入和诗友芯片。
+
