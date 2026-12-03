@@ -55,9 +55,9 @@ test('markup: the toggle is its own 44px+ button, the sheet drag handle is separ
   // Gestures: dragging the bar closes, the content area is a scroll-view of its own.
   assert.match(wxml, /<view\s+class="top"[^>]*\{\{drag\.touchStart\}\}/, 'the drag zone is the top part; the scroll area below is separate');
   assert.match(wxml, /<scroll-view class="body" scroll-y="\{\{tier !== 0\}\}"/);
-  const topZone = wxml.slice(wxml.indexOf('class="top"'), wxml.indexOf('<scroll-view'));
+  const topZone = wxml.slice(wxml.indexOf('class="top"'), wxml.indexOf('<scroll-view class="body"'));
   assert.doesNotMatch(topZone, /bio/);
-  assert.ok(wxml.indexOf('class="bio ') > wxml.indexOf('<scroll-view'), 'the biography lives inside the scrolling body');
+  assert.ok(wxml.indexOf('class="bio ') > wxml.indexOf('<scroll-view class="body"'), 'the biography lives inside the scrolling body');
 });
 
 test('the old line-clamp-on-text pattern is gone', () => {

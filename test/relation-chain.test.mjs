@@ -265,63 +265,73 @@ test('leaving 诗云模式: the lines come back for the next selection, in the f
   }
 });
 
-test('diagnostics: one toast per selection in develop/trial builds, also when the environment cannot be read; the storage switch overrides', { skip }, async () => {
-  for (const [label, info, expectToast] of [
-    ['develop', () => ({ miniProgram: { envVersion: 'develop' } }), true],
-    ['trial', () => ({ miniProgram: { envVersion: 'trial' } }), true],
-    ['release', () => ({ miniProgram: { envVersion: 'release' } }), false],
-    ['throws', () => { throw new Error('getAccountInfoSync:fail'); }, true],
-    ['no miniProgram field', () => ({}), true],
-    ['envVersion missing', () => ({ miniProgram: {} }), true],
-  ]) {
+test('diagnostics are off by default in every build; only the storage switch shiyun:debug:v1 = "on" turns the toasts on; console lines stay', { skip }, async () => {
+  const builds = [
+    ['develop', () => ({ miniProgram: { envVersion: 'develop' } })],
+    ['trial', () => ({ miniProgram: { envVersion: 'trial' } })],
+    ['release', () => ({ miniProgram: { envVersion: 'release' } })],
+    ['throws', () => { throw new Error('getAccountInfoSync:fail'); }],
+    ['no miniProgram field', () => ({})],
+  ];
+  for (const [label, info] of builds) {
     toasts.length = 0;
     accountInfo = info;
+    globalThis.wx.setStorageSync('shiyun:debug:v1', '');
     const ctx = await startPage();
+    const log = mock.method(console, 'log', () => {});
     try {
       await tapStar(ctx, idOf('杜甫'));
       await ctx.settle(60);
-      const expected = relationsIndex.neighbors(idOf('杜甫')).length;
-      if (expectToast) assert.deepEqual(toasts, [`关系:ok 边${expected} 顶点${Math.min(expected, 24) * 72}`], label);
-      else assert.deepEqual(toasts, [], label);
-      if (expectToast) {
-        await closeSheet(ctx);
-        toasts.length = 0;
-        await tapStar(ctx, idOf('李白'));
-        await ctx.settle(60);
-        assert.equal(toasts.length, 1, `${label}: a second selection toasts again`);
-      }
+      assert.deepEqual(toasts, [], `${label}: no toast by default`);
+      assert.equal(ctx.page.data.buildInfo, '', `${label}: no fingerprint by default`);
+      assert.ok(log.mock.calls.some((c) => /\[relations\] ok/.test(String(c.arguments[0]))), `${label}: the console line is still written`);
+      assert.ok(ctx.page.engine.getLinkState().vertices > 0, `${label}: the lines are drawn all the same`);
     } finally {
       stop();
     }
   }
-  accountInfo = () => ({ miniProgram: { envVersion: 'develop' } });
-  toasts.length = 0;
-  globalThis.wx.setStorageSync('shiyun:debug:v1', 'off');
-  const off = await startPage();
-  try {
-    await tapStar(off, idOf('杜甫'));
-    await off.settle(60);
-    assert.deepEqual(toasts, [], 'switched off');
-    assert.equal(off.page.data.buildInfo, '', 'and no fingerprint');
-  } finally {
-    stop();
-  }
-  globalThis.wx.setStorageSync('shiyun:debug:v1', 'on');
-  accountInfo = () => ({ miniProgram: { envVersion: 'release' } });
-  const on = await startPage();
-  try {
-    await tapStar(on, idOf('杜甫'));
-    await on.settle(60);
-    assert.equal(toasts.length, 1, 'switched on, even in a release build');
-  } finally {
-    stop();
-    globalThis.wx.setStorageSync('shiyun:debug:v1', '');
+  // Anything but exactly 'on' leaves them off (old values that used to switch them on included).
+  for (const value of ['off', true, 1, '1', 'yes', 'ON']) {
     accountInfo = () => ({ miniProgram: { envVersion: 'develop' } });
+    globalThis.wx.setStorageSync('shiyun:debug:v1', value);
+    toasts.length = 0;
+    const ctx = await startPage();
+    try {
+      await tapStar(ctx, idOf('杜甫'));
+      await ctx.settle(60);
+      assert.deepEqual(toasts, [], `${JSON.stringify(value)} does not switch diagnostics on`);
+    } finally {
+      stop();
+    }
   }
+  // Switched on: a toast per selection and the fingerprint, whatever the build type.
+  for (const env of ['release', 'develop']) {
+    accountInfo = () => ({ miniProgram: { envVersion: env } });
+    globalThis.wx.setStorageSync('shiyun:debug:v1', 'on');
+    toasts.length = 0;
+    const on = await startPage();
+    try {
+      await tapStar(on, idOf('杜甫'));
+      await on.settle(60);
+      const expected = relationsIndex.neighbors(idOf('杜甫')).length;
+      assert.deepEqual(toasts, [`关系:ok 边${expected} 顶点${Math.min(expected, 24) * 72}`], `${env}: one toast`);
+      assert.match(on.page.data.buildInfo, /^build r\d+ · rel /);
+      await closeSheet(on);
+      toasts.length = 0;
+      await tapStar(on, idOf('李白'));
+      await on.settle(60);
+      assert.equal(toasts.length, 1, `${env}: a second selection toasts again`);
+    } finally {
+      stop();
+    }
+  }
+  globalThis.wx.setStorageSync('shiyun:debug:v1', '');
+  accountInfo = () => ({ miniProgram: { envVersion: 'develop' } });
 });
 
-test('fingerprint: the corner of the star map shows the code revision and the edge count and hash of the data that is in the package', { skip }, async () => {
+test('fingerprint (diagnostics on): the corner of the star map shows the code revision and the edge count and hash of the data that is in the package', { skip }, async () => {
   const { expectedFingerprint } = await import('../pipeline/src/doctor.mjs');
+  globalThis.wx.setStorageSync('shiyun:debug:v1', 'on');
   const ctx = await startPage();
   try {
     await ctx.settle(10);
@@ -330,6 +340,7 @@ test('fingerprint: the corner of the star map shows the code revision and the ed
     assert.equal(expectedFingerprint().poetCount, stars.count);
     assert.match(readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8'), /<view class="build-info" wx:if="\{\{buildInfo\}\}">/);
   } finally {
+    globalThis.wx.setStorageSync('shiyun:debug:v1', '');
     stop();
   }
 });

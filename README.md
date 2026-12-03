@@ -37,7 +37,7 @@ npm test              # 契约、服务、页面测试
 
 关系边由 `npm run build:relations`（或 `npm run build:data`）从人工整理文件、排除清单和诗题挖掘重新生成并**提交**；`npm test` 会检查入库的 `relations.js` 与重新生成的结果逐字节一致，改了输入忘记重新生成会测试失败。构建不会删除它。
 
-开发版和体验版（`wx.getAccountInfoSync().miniProgram.envVersion` 不是 `release`，读不到时也按开发版处理）会显示诊断：点诗人后弹出「关系:…」提示（ok、无边、缺少 `pkg-data/relations.js`、setLinks 异常、GL 错误……），星图左下角有一行很小的指纹 `build r6 · rel 835#2a4b93`（代码修订号、边数和数据哈希，应与 `npm run doctor` 打印的一致），诗人卡片里没有「诗友」一行时会用灰色小字说明原因。想关掉：`wx.setStorageSync('shiyun:debug:v1', 'off')`，想在正式版打开：`'on'`。
+诊断**默认关闭**（任何版本都一样）：不再弹「关系:…」提示，星图左下角没有指纹，诗人卡片没有「诗友」一行时也不会出灰色小字；`console` 日志照常写。需要排查时打开开关（比如在连着手机的调试控制台里执行）：`wx.setStorageSync('shiyun:debug:v1', 'on')`，打开后点诗人会弹「关系:…」提示（ok、无边、缺少 `pkg-data/relations.js`、setLinks 异常、GL 错误……），星图左下角出现很小的指纹 `build r7 · rel 835#2a4b93`（代码修订号、边数和数据哈希，应与 `npm run doctor` 打印的一致），卡片里没有「诗友」一行时用灰色小字说明原因。关掉：`wx.setStorageSync('shiyun:debug:v1', 'off')` 或删掉这个键。只有恰好是 `'on'` 才算打开。
 
 ### 在微信开发者工具里打开
 

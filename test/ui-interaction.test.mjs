@@ -30,7 +30,7 @@ function fakeOwner(map) {
   return owner;
 }
 
-const touch = (y, t) => ({ touches: [{ clientY: y }], changedTouches: [{ clientY: y }], timeStamp: t });
+const touch = (y, t, x = 0) => ({ touches: [{ clientY: y, clientX: x }], changedTouches: [{ clientY: y, clientX: x }], timeStamp: t });
 
 function gesture(drag, moves, setup) {
   const sheet = fakeNode();
@@ -73,8 +73,9 @@ test('sheet tiers: dragging follows the finger and snaps to the nearest tier', (
   const owner = fakeOwner({ '.sheet': fakeNode() });
   place(drag, owner, 1);
   drag.touchStart(touch(500, 0), owner);
-  drag.touchMove(touch(450, 50), owner);
-  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(279px)', 'follows the finger');
+  drag.touchMove(touch(480, 20), owner);
+  drag.touchMove(touch(430, 70), owner);
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(279px)', 'follows the finger, from where the drag was recognised');
   assert.equal(owner.selectComponent('.sheet').styles.transition, 'none', 'no easing while the finger is down');
 
   // Half -> full: drag up past the middle.
@@ -100,7 +101,7 @@ test('sheet tiers: it closes only by dragging down from the lowest tier', () => 
   const long = gesture(drag, [[300, 0], [600, 100], [900, 200]], (o) => place(drag, o, 1));
   assert.deepEqual(long.owner.calls, [['onSnap', { tier: 0 }]], 'half -> collapsed, never closed in one go');
   // From the lowest tier a further drag down closes it.
-  const closed = gesture(drag, [[700, 0], [740, 200], [780, 400]], (o) => place(drag, o, 0));
+  const closed = gesture(drag, [[700, 0], [740, 200], [820, 400]], (o) => place(drag, o, 0));
   assert.equal(closed.sheet.styles.transform, 'translateY(758px)');
   assert.deepEqual(closed.owner.calls, [['onDragClosed', {}]]);
   // So does a flick down.
@@ -113,8 +114,34 @@ test('sheet tiers: it closes only by dragging down from the lowest tier', () => 
   const owner = fakeOwner({ '.sheet': fakeNode() });
   place(drag, owner, 2);
   drag.touchStart(touch(300, 0), owner);
-  drag.touchMove(touch(200, 100), owner);
-  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(-15px)', 'heavily damped');
+  drag.touchMove(touch(250, 50), owner);
+  drag.touchMove(touch(150, 150), owner);
+  assert.equal(owner.selectComponent('.sheet').styles.transform, 'translateY(-15px)', '100px up past the top tier moves it only 15px');
+});
+
+test('sheet tiers: a tap or a sideways swipe in the drag zone is not a drag, so chips and the share button keep working', () => {
+  const drag = loadWxs('components/poet-sheet/drag.wxs');
+  const owner = fakeOwner({ '.sheet': fakeNode() });
+  place(drag, owner, 1);
+  const sheet = owner.selectComponent('.sheet');
+  const before = { ...sheet.styles };
+  // A tap on a 诗友 chip: touchstart, a few px of jitter, touchend. Nothing is cancelled and nothing moves.
+  assert.notEqual(drag.touchStart(touch(600, 0, 100), owner), false, 'touchstart must not cancel the tap');
+  assert.notEqual(drag.touchMove(touch(603, 30, 102), owner), false, 'jitter inside the slop must not cancel the tap');
+  assert.notEqual(drag.touchEnd(touch(603, 80, 102), owner), false);
+  assert.deepEqual(sheet.styles, before, 'the sheet did not move');
+  assert.deepEqual(owner.calls, [], 'no snap, no close');
+  // Sideways swipe over the chip row: left to the row's own scroll-view.
+  drag.touchStart(touch(600, 0, 300), owner);
+  assert.notEqual(drag.touchMove(touch(604, 20, 240), owner), false);
+  assert.notEqual(drag.touchMove(touch(630, 40, 120), owner), false, 'once it has been sideways it stays out of the way');
+  drag.touchEnd(touch(630, 60, 120), owner);
+  assert.deepEqual(sheet.styles, before);
+  assert.deepEqual(owner.calls, []);
+  // A vertical drag still takes over, and only then cancels default scrolling.
+  drag.touchStart(touch(600, 0, 100), owner);
+  assert.notEqual(drag.touchMove(touch(595, 10, 101), owner), false, 'not yet');
+  assert.equal(drag.touchMove(touch(560, 30, 101), owner), false, 'a vertical drag takes the gesture');
 });
 
 test('search tabs: indicator follows swiper progress', () => {

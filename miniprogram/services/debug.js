@@ -1,24 +1,18 @@
-// Phone-side diagnostics for development and trial builds: a toast per outcome, a fingerprint of the code and the
-// relation data, and notes in the poet sheet. Never a single point of failure: when the build type cannot be read, diagnostics are ON.
-// Switch: wx.setStorageSync('shiyun:debug:v1', 'off' | 'on') overrides the build type.
+// Phone-side diagnostics: a toast per outcome of the relation lines, a fingerprint of the code and the relation data
+// in the corner of the star map, and a grey note in the poet sheet when there are no 诗友. OFF by default in every
+// build; console logs are always written. To switch them on (e.g. in the console of a connected phone):
+//   wx.setStorageSync('shiyun:debug:v1', 'on')        // 'off' or removing the key turns them off again
 
 const KEY = 'shiyun:debug:v1';
 // Bump with every change that touches the relation chain, so the fingerprint shows which code a phone really runs
 // (npm run doctor prints the line a phone should show).
-const CODE_REV = 'r6';
+const CODE_REV = 'r7';
 
 function diagnosticsOn() {
   try {
-    const v = wx.getStorageSync(KEY);
-    if (v === 'off' || v === false || v === 0 || v === '0') return false;
-    if (v === 'on' || v === true || v === 1 || v === '1') return true;
+    return wx.getStorageSync(KEY) === 'on';
   } catch (err) {
-    // fall through to the build type
-  }
-  try {
-    return wx.getAccountInfoSync().miniProgram.envVersion !== 'release';
-  } catch (err) {
-    return true;
+    return false;
   }
 }
 

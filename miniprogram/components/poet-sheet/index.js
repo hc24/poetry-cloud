@@ -7,6 +7,7 @@ const { loadRelations, peekRelations, relationsLoadError } = require('../../serv
 const { diagnosticsOn, missingFile } = require('../../services/debug');
 const { bioLayout, linesHeightPx, estimateLines } = require('../../shared/bioClamp');
 const { sheetTiers, DEFAULT_TIER } = require('../../shared/sheetTiers');
+const { createFishPrefs } = require('../../services/fishPrefs');
 
 const PAGE = 30;
 const MAX_FRIENDS = 6;
@@ -161,6 +162,8 @@ Component({
     },
 
     openFriend(e) {
+      // A light tick, with the same switch as the other haptics (the favorites panel).
+      if (wx.vibrateShort && createFishPrefs().haptic()) wx.vibrateShort({ type: 'light' });
       this.triggerEvent('openpoet', { poetIndex: Number(e.currentTarget.dataset.i) });
     },
 

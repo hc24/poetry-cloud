@@ -98,11 +98,11 @@ test('markup: no full-screen mask, the drag zone is the top part, the scroll are
   const css = read('components/poet-sheet/index.wxss');
   assert.doesNotMatch(wxml, /class="mask/);
   assert.doesNotMatch(css, /\.mask/);
-  const top = wxml.slice(wxml.indexOf('class="top"'), wxml.indexOf('<scroll-view'));
+  const top = wxml.slice(wxml.indexOf('class="top"'), wxml.indexOf('<scroll-view class="body"'));
   assert.match(top, /drag\.touchStart/);
   assert.ok(top.includes('class="friends"'), 'the 诗友 row is in the drag zone, so it shows even on the collapsed tier');
   assert.ok(top.includes('open-type="share"') && top.includes('count-up'), 'name, count and share are in the collapsed view');
-  assert.doesNotMatch(wxml.slice(wxml.indexOf('<scroll-view')), /drag\.touch/, 'the scroll area has no drag handlers');
+  assert.doesNotMatch(wxml.slice(wxml.indexOf('<scroll-view class="body"')), /drag\.touch/, 'the scroll area has no drag handlers');
   assert.match(wxml, /<scroll-view class="body" scroll-y="\{\{tier !== 0\}\}"/);
   assert.match(css.match(/\.sheet \{([^}]*)\}/)[1], /transform: translateY\(110%\)/, 'closed until placed');
   assert.doesNotMatch(css, /\.sheet\.open/);
@@ -322,4 +322,40 @@ test('touches reach the map while the sheet is open; taps on other stars switch 
   } finally {
     stop();
   }
+});
+
+test('诗友 chips: a one-row scroller of 64rpx+ tap targets with a pressed state, outside any gesture capture', () => {
+  const wxml = read('components/poet-sheet/index.wxml');
+  const css = read('components/poet-sheet/index.wxss');
+  const row = wxml.match(/<scroll-view class="friends"[^>]*>/)[0];
+  assert.match(row, /scroll-x="\{\{true\}\}"/, 'one row that scrolls sideways, so the collapsed tier shows a single line');
+  const chip = wxml.match(/<view class="friend"[^>]*>/)[0];
+  assert.match(chip, /bindtap="openFriend"/, 'a plain tap handler');
+  assert.doesNotMatch(chip, /catch|touch/, 'the chip captures nothing');
+  assert.match(chip, /hover-class="friend-pressed"/);
+  const friend = css.match(/\.friend \{([^}]*)\}/)[1];
+  assert.ok(Number(friend.match(/height: (\d+)rpx/)[1]) >= 64, 'at least 64rpx high');
+  assert.match(friend, /flex-shrink: 0/, 'chips keep their size in the row');
+  assert.ok(Number(css.match(/\.friends-row \{[^}]*gap: (\d+)rpx/)[1]) >= 14, 'room between chips');
+  assert.match(css, /\.friend-pressed \{[^}]*background/);
+  assert.match(css.match(/\.friends \{([^}]*)\}/)[1], /white-space: nowrap/);
+  // The drag handlers sit on the zone around the chips, and the WXS module does not cancel taps (see ui-interaction tests).
+  const drag = read('components/poet-sheet/drag.wxs');
+  const start = drag.slice(drag.indexOf('function touchStart'), drag.indexOf('function touchMove'));
+  assert.doesNotMatch(start, /return false/, 'touchstart never cancels, or the tap on a chip would be lost on a phone');
+});
+
+test('tapping a 诗友 chip asks the page to open that poet, with a light tick unless haptics are off', () => {
+  const vibes = [];
+  const store = new Map();
+  const wx = { getWindowInfo: () => ({ windowHeight: 844, windowWidth: 390 }), vibrateShort: (o) => vibes.push(o.type), getStorageSync: (k) => (store.has(k) ? store.get(k) : ''), setStorageSync: (k, v) => store.set(k, v) };
+  const rt = installRuntime(wx);
+  const sheet = rt.loadComponent(join(MP, 'components/poet-sheet/index.js'));
+  sheet.openFriend({ currentTarget: { dataset: { i: '42' } } });
+  assert.deepEqual(sheet.events.pop(), { name: 'openpoet', detail: { poetIndex: 42 } });
+  assert.deepEqual(vibes, ['light']);
+  store.set('shiyun:fish:v1', { haptic: false });
+  sheet.openFriend({ currentTarget: { dataset: { i: '7' } } });
+  assert.equal(sheet.events.pop().detail.poetIndex, 7, 'the tap still works');
+  assert.deepEqual(vibes, ['light'], 'and stays silent when haptics are off');
 });

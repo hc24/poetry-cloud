@@ -35,14 +35,17 @@
       </view>
     </view>
 
-    <view class="friends" wx:if="{{friends.length}}">
-      <text class="friends-label">诗友</text>
-      <view class="friend" wx:for="{{friends}}" wx:key="index" data-i="{{item.index}}" bindtap="openFriend">
-        <view class="friend-dot" style="background: {{item.color}};"></view>
-        <text>{{item.name}}</text>
-        <text class="friend-rel">{{item.rel}}</text>
+    <!-- One row that scrolls sideways; a tap on a chip is a tap (the drag only starts after the finger has moved). -->
+    <scroll-view class="friends" wx:if="{{friends.length}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+      <view class="friends-row">
+        <text class="friends-label">诗友</text>
+        <view class="friend" wx:for="{{friends}}" wx:key="index" data-i="{{item.index}}" hover-class="friend-pressed" hover-stay-time="120" bindtap="openFriend" aria-role="button" aria-label="{{item.name}}，{{item.rel}}">
+          <view class="friend-dot" style="background: {{item.color}};"></view>
+          <text class="friend-name">{{item.name}}</text>
+          <text class="friend-rel">{{item.rel}}</text>
+        </view>
       </view>
-    </view>
+    </scroll-view>
 
     <view class="friends-note" wx:elif="{{friendsNote}}">{{friendsNote}}</view>
   </view>

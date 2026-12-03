@@ -91,26 +91,39 @@
   border-radius: 7rpx;
 }
 .friends {
-  margin-top: 20rpx;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12rpx;
+  margin-top: 12rpx;
+  white-space: nowrap;
+  width: 100%;
 }
+.friends-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 16rpx;
+  padding-right: 40rpx;
+}
+/* Chips are real tap targets: 64rpx high, generous padding, a visible pressed state. */
 .friend {
+  flex-shrink: 0;
+  height: 64rpx;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 8rpx;
-  padding: 6rpx 16rpx;
-  font-size: 24rpx;
+  gap: 10rpx;
+  padding: 0 26rpx;
+  font-size: 26rpx;
   color: #cfcade;
-  border: 1rpx solid rgba(255, 255, 255, 0.14);
-  border-radius: 20rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  border-radius: 32rpx;
+  transition: background 0.2s ease-out;
+}
+.friend-pressed {
+  background: rgba(243, 213, 138, 0.16);
+  border-color: rgba(243, 213, 138, 0.5);
 }
 .friend-dot {
-  width: 10rpx;
-  height: 10rpx;
-  border-radius: 5rpx;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 6rpx;
 }
 .friends-note {
   margin-top: 20rpx;

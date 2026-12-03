@@ -42,7 +42,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (missing.some((r) => r.how === 'committed')) console.log('\n缺少已入库的文件：git pull（或 git checkout -- <文件>）');
   if (!missing.some((r) => r.path.endsWith('relations.js') || r.path.endsWith('relations-lib.js'))) {
     const { text } = expectedFingerprint();
-    console.log(`\n开发版/体验版真机星图左下角应显示：${text}`);
+    console.log(`\n打开诊断后（wx.setStorageSync('shiyun:debug:v1','on')）真机星图左下角应显示：${text}`);
   }
   process.exit(missing.length ? 1 : 0);
 }

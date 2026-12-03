@@ -359,7 +359,7 @@ function sheetWith(stub) {
   }
 }
 
-test('poet sheet: without relation data, or without edges, a development build says why the 诗友 row is missing; release stays quiet', { skip }, async () => {
+test('poet sheet: without relation data, or without edges, the grey 诗友 note shows only with diagnostics on; otherwise the row is simply absent', { skip }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'syu-note-'));
   try {
     const wx = createWxMock({ userDataPath: dir });
@@ -367,9 +367,11 @@ test('poet sheet: without relation data, or without edges, a development build s
     require(join(MP, 'services/settings.js')).updateSettings({ mode: 'poets' });
     const wait = () => new Promise((r) => setTimeout(r, 40));
     const cases = [
-      ['develop', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => "module 'pkg-data/relations.js' is not defined" }, '诗友: 缺少 pkg-data/relations.js'],
-      ['develop', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => 'timeout' }, '诗友: 数据未加载'],
-      ['develop', { loadRelations: async () => fakeIndex({}), peekRelations: () => fakeIndex({}), relationsLoadError: () => '' }, '诗友: 无记录'],
+      ['debug', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => "module 'pkg-data/relations.js' is not defined" }, '诗友: 缺少 pkg-data/relations.js'],
+      ['debug', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => 'timeout' }, '诗友: 数据未加载'],
+      ['debug', { loadRelations: async () => fakeIndex({}), peekRelations: () => fakeIndex({}), relationsLoadError: () => '' }, '诗友: 无记录'],
+      ['develop', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => "module 'pkg-data/relations.js' is not defined" }, ''],
+      ['trial', { loadRelations: async () => fakeIndex({}), peekRelations: () => fakeIndex({}), relationsLoadError: () => '' }, ''],
       ['release', { loadRelations: async () => null, peekRelations: () => null, relationsLoadError: () => '' }, ''],
     ];
     for (const [env, stub, note] of cases) {
@@ -694,7 +696,8 @@ const logged = (spy) => spy.mock.calls.map((c) => String(c.arguments[0]));
 function withWx(env, fn) {
   const saved = globalThis.wx;
   const toasts = [];
-  globalThis.wx = { getAccountInfoSync: () => ({ miniProgram: { envVersion: env } }), showToast: (o) => toasts.push(o.title) };
+  // Diagnostics are off unless the storage switch says 'on': env 'debug' sets it, any other value is just a build type.
+  globalThis.wx = { getAccountInfoSync: () => ({ miniProgram: { envVersion: env === 'debug' ? 'release' : env } }), getStorageSync: () => (env === 'debug' ? 'on' : ''), showToast: (o) => toasts.push(o.title) };
   return Promise.resolve(fn(toasts)).finally(() => (globalThis.wx = saved));
 }
 
@@ -703,7 +706,7 @@ test('page: data that arrives after the tap draws the lines then, and wakes the 
   mock.method(console, 'warn', () => {});
   const info = mock.method(console, 'log', () => {});
   try {
-    await withWx('develop', async (toasts) => {
+    await withWx('debug', async (toasts) => {
       let resolve;
       const slow = new Promise((r) => (resolve = r));
       const index = fakeIndex({ 3: [{ to: 1, mask: 2, weight: 50 }, { to: 2, mask: 4, weight: 40 }] });
@@ -733,13 +736,13 @@ test('page: data that arrives after the tap draws the lines then, and wakes the 
   }
 });
 
-test('page: every selection logs one line and, in development and trial builds, shows one toast: empty, shown, unloaded (with the missing file), error, GL error, not drawn, skipped', async () => {
+test('page: every selection logs one line and, with diagnostics on (storage shiyun:debug:v1 = on), shows one toast: empty, shown, unloaded (with the missing file), error, GL error, not drawn, skipped', async () => {
   const warn = mock.method(console, 'warn', () => {});
   const error = mock.method(console, 'error', () => {});
   mock.method(console, 'log', () => {});
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
-    await withWx('trial', async (toasts) => {
+    await withWx('debug', async (toasts) => {
       const empty = fakeIndex({});
       const log = [];
       const page = { ...mixinWith({ loadRelations: async () => empty, peekRelations: () => empty }), engine: mixinPageEngine(log), data: { poetIndex: -1 }, stars: {} };
@@ -802,10 +805,10 @@ test('page: every selection logs one line and, in development and trial builds, 
       const page = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: mixinPageEngine([]), data: { poetIndex: 1 }, stars: {} };
       page.relationsShow(1);
       mock.timers.tick(1000);
-      assert.deepEqual(toasts, [], 'release builds never toast');
+      assert.deepEqual(toasts, [], 'diagnostics are off by default: no toast');
     });
-    // The environment cannot be read: diagnostics are on, and neither a missing function nor an exception hides them.
-    for (const wx of [{ showToast: null }, { getAccountInfoSync: () => { throw new Error('boom'); } }, { getAccountInfoSync: () => ({}) }]) {
+    // Off by default in every kind of build (even when the build type cannot be read); a broken storage never throws.
+    for (const wx of [{ showToast: null }, { getAccountInfoSync: () => { throw new Error('boom'); } }, { getAccountInfoSync: () => ({}) }, { getStorageSync: () => { throw new Error('storage'); } }, { getStorageSync: () => 'on', getAccountInfoSync: () => ({ miniProgram: { envVersion: 'release' } }) }]) {
       const shown = [];
       const saved = globalThis.wx;
       globalThis.wx = { showToast: (o) => shown.push(o.title), ...wx };
@@ -814,7 +817,8 @@ test('page: every selection logs one line and, in development and trial builds, 
         const page = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: mixinPageEngine([]), data: { poetIndex: 1 }, stars: {} };
         page.relationsShow(1);
         mock.timers.tick(1000);
-        assert.equal(shown.length, wx.showToast === null ? 0 : 1, JSON.stringify(Object.keys(wx)));
+        const on = wx.getStorageSync && !/storage/.test(String(wx.getStorageSync)) && wx.getStorageSync() === 'on';
+        assert.equal(shown.length, on ? 1 : 0, JSON.stringify(Object.keys(wx)));
       } finally {
         globalThis.wx = saved;
       }
