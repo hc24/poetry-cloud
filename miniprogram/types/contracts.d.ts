@@ -235,15 +235,16 @@ export interface Engine {
   /** Selection ring/glow; -1 clears. */
   setSelected(poetIndex: PoetIndex | -1): void;
   /**
-   * Soft lines from star `from` to related stars (at most 24, the first ones win). `rgb` is the line colour (0..1) and
-   * `weight` its strength. Built once, fades in about 1.1 s; a visible set fades out first. Hidden while 诗云模式 is on
-   * and faded by both ends' dynasty filter. An empty list clears.
+   * Relation lines: `vertices` is the ribbon geometry built by pkg-data/relations-lib.js (`index.links(poetIndex, stars).vertices`,
+   * 15 floats per vertex, triangles), `halo` the related star indices that get a soft ring (`.halo`). null / empty clears.
+   * Uploaded once, fades in about 1.1 s; a visible set fades out first. Hidden while 诗云模式 is on and faded by the
+   * dynasty filter of both ends.
    */
-  setLinks(from: PoetIndex, links: { to: PoetIndex; rgb?: [number, number, number]; weight?: number }[]): void;
-  /** Fades the relation lines out (about 0.5 s). */
+  setLinks(vertices: Float32Array | null, halo?: PoetIndex[]): void;
+  /** Fades the relation lines and halos out (about 0.5 s). */
   clearLinks(): void;
-  /** `{ vertices, fade, visible }` of the line layer (vertices 0 = nothing uploaded), for diagnostics. */
-  getLinkState(): { vertices: number; fade: number; visible: boolean };
+  /** The line layer, for diagnostics: vertices (0 = nothing uploaded), fade, draw calls so far, and the first GL error seen after a draw (0 = none). */
+  getLinkState(): { vertices: number; fade: number; visible: boolean; drawn: number; glError: number };
   /**
    * Slides the camera target (zoom and angle unchanged) so star `poetIndex` appears `screenY` (0 = top, 1 = bottom, a
    * fraction of the height) of the way down; default 700 ms. The poet sheet covers the lower part of the screen, so the
