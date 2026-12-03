@@ -1,5 +1,4 @@
-// Poet relation index from the pkg-data subpackage, which a phone loads asynchronously: a failed or early
-// load is retried and logged, never cached.
+// Poet relation index from the pkg-data subpackage (loaded asynchronously on a phone): failures are retried, logged, never cached.
 const fzstd = require('../vendor/fzstd');
 const data = require('../data/index');
 

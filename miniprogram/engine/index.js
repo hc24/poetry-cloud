@@ -130,6 +130,8 @@ function createEngine(host, options) {
     lit: createBuffer(gl, new Float32Array(DUST_COUNT)),
   };
   const links = createLinkLayer(gl);
+  const haloBuffer = gl.createBuffer();
+  let halo = [];
   const ringPos = new Float32Array(3);
   const ringBuffer = gl.createBuffer();
 
@@ -243,6 +245,7 @@ function createEngine(host, options) {
     if (links.active()) {
       const visibility = 1 - smooth01(Math.min(1, cloud.progress * 1.6));
       links.draw({ view: camera.view, proj: camera.proj, time: t, visibility, show: filter.show, width: Math.round(width * pixelRatio), height: Math.round(height * pixelRatio), pixelRatio });
+      drawHalos(t, visibility * links.state().fade);
     }
 
     if (selected >= 0 && filter.opacity(stars.dynasty[selected]) > 0.05) {
@@ -265,6 +268,25 @@ function createEngine(host, options) {
   }
 
   const smooth01 = (v) => v * v * (3 - 2 * v);
+
+  /** A soft ring around each related star: still readable if the line shader misbehaves on some GPU. */
+  function drawHalos(t, level) {
+    if (!halo.length || level <= 0.01) return;
+    gl.useProgram(ringProg.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, haloBuffer);
+    bindAttrib(gl, ringProg.attribs.aPos, haloBuffer, 3);
+    const r = ringProg.uniforms;
+    gl.uniformMatrix4fv(r.uView, false, camera.view);
+    gl.uniformMatrix4fv(r.uProj, false, camera.proj);
+    gl.uniform1f(r.uPointSize, Math.min(maxPoint, 22 * pixelRatio));
+    gl.uniform1f(r.uTime, t);
+    halo.forEach((i, n) => {
+      const k = level * filter.opacity(stars.dynasty[i]) * 0.6;
+      if (k < 0.02) return;
+      gl.uniform3f(r.uColor, 0.8 * k, 0.88 * k, k);
+      gl.drawArrays(gl.POINTS, n, 1);
+    });
+  }
 
   function cloudDrawCount() {
     if (!cloud.particles) return 0;
@@ -562,6 +584,7 @@ function createEngine(host, options) {
       for (const b of Object.values(dustBuffers)) gl.deleteBuffer(b);
       gl.deleteBuffer(ringBuffer);
       links.dispose();
+      gl.deleteBuffer(haloBuffer);
       freeCloudBuffers();
       if (cloud.texture) gl.deleteTexture(cloud.texture);
       gl.deleteProgram(cloudProg.program);
@@ -598,10 +621,13 @@ function createEngine(host, options) {
     setSelected(i) {
       selected = i >= 0 && i < stars.count ? i : -1;
     },
-    setLinks(from, list) {
-      const valid = (list || []).filter((l) => l.to >= 0 && l.to < stars.count && l.to !== from);
-      if (from < 0 || from >= stars.count || !valid.length) links.clear();
-      else links.set(from, valid, (i) => [stars.positions[i * 3], stars.positions[i * 3 + 1], stars.positions[i * 3 + 2], stars.dynasty[i]]);
+    setLinks(vertices, haloStars) {
+      halo = haloStars || [];
+      gl.bindBuffer(gl.ARRAY_BUFFER, haloBuffer);
+      const pos = new Float32Array(halo.length * 3);
+      halo.forEach((i, n) => pos.set(stars.positions.subarray(i * 3, i * 3 + 3), n * 3));
+      gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+      links.set(vertices || null);
     },
     clearLinks() {
       links.clear();

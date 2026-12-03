@@ -302,228 +302,6 @@ test('built data: every curated pair whose ends are both in scope made it into t
   assert.ok(checked > 200);
 });
 
-/* ---------- engine link layer ---------- */
-
-function fakeGl() {
-  const draws = [];
-  const uniforms = {};
-  const uploads = [];
-  const sources = new Map();
-  const parse = (program, kind) => {
-    const names = [];
-    for (const sh of program.shaders) for (const m of sh.src.matchAll(new RegExp(`${kind}\\s+(?:highp |mediump |lowp )?\\w+\\s+(\\w+)(\\[\\d+\\])?;`, 'g'))) if (!names.includes(m[1])) names.push(m[1]);
-    return names;
-  };
-  const target = {
-    ALIASED_POINT_SIZE_RANGE: 'range',
-    ARRAY_BUFFER: 'array',
-    ACTIVE_ATTRIBUTES: 'na',
-    ACTIVE_UNIFORMS: 'nu',
-    LINES: 1,
-    POINTS: 0,
-    TRIANGLES: 4,
-    FLOAT: 5126,
-    getParameter: () => [1, 63],
-    getShaderParameter: () => true,
-    createShader: () => ({ src: '' }),
-    shaderSource: (sh, src) => (sh.src = src),
-    createProgram: () => ({ shaders: [] }),
-    attachShader: (p, sh) => p.shaders.push(sh),
-    getProgramParameter: (p, what) => (what === 'na' ? parse(p, 'attribute').length : what === 'nu' ? parse(p, 'uniform').length : true),
-    getActiveAttrib: (p, i) => ({ name: parse(p, 'attribute')[i] }),
-    getActiveUniform: (p, i) => ({ name: parse(p, 'uniform')[i] }),
-    getAttribLocation: (p, name) => parse(p, 'attribute').indexOf(name),
-    getUniformLocation: (p, name) => name,
-    createBuffer: () => ({}),
-    isContextLost: () => false,
-    bufferData: (...a) => uploads.push(['bufferData', a[1] && a[1].length]),
-    bufferSubData: () => uploads.push(['bufferSubData']),
-    useProgram: (p) => (target.current = p),
-    uniform1f: (name, v) => (uniforms[name] = v),
-    uniform1fv: (name, v) => (uniforms[name] = Array.from(v)),
-    uniform3f: (name, ...v) => (uniforms[name] = v),
-    uniform2f: (name, ...v) => (uniforms[name] = v),
-    drawArrays: (mode, first, count) => draws.push({ mode, count, uniforms: { ...uniforms }, program: target.current }),
-  };
-  const gl = new Proxy(target, { get: (t, k) => (k in t ? t[k] : () => undefined) });
-  return { gl, draws, uniforms, uploads, sources };
-}
-
-function engineSetup(n = 6) {
-  const { createEngine } = require(join(MP, 'engine/index.js'));
-  const fake = fakeGl();
-  const rafs = [];
-  let t = 1000;
-  const host = { gl: fake.gl, now: () => t, requestAnimationFrame: (cb) => rafs.push(cb), cancelAnimationFrame: () => {} };
-  const positions = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) positions.set([i * 10, i, -i * 3], i * 3);
-  const stars = {
-    count: n,
-    positions,
-    sizes: new Float32Array(n).fill(1),
-    seeds: new Float32Array(n).fill(0.5),
-    dynasty: Uint8Array.from({ length: n }, (_, i) => (i < 3 ? 2 : 4)),
-    poemCounts: new Uint32Array(n).fill(5),
-    flags: new Uint8Array(n),
-  };
-  const engine = createEngine(host, { width: 300, height: 600, pixelRatio: 2, stars });
-  const frame = (ms) => {
-    t += ms;
-    const cb = rafs.shift();
-    if (cb) cb(t);
-  };
-  engine.start();
-  frame(16);
-  const lineDraws = () => fake.draws.filter((d) => d.mode === 4);
-  return { engine, fake, frame, lineDraws };
-}
-
-const NEIGHBORS = [
-  { to: 1, mask: REL.FRIEND, weight: 90 },
-  { to: 4, mask: REL.TEACH, weight: 60 },
-];
-
-test('engine links: nothing is drawn until setLinks, then one draw call fades in', () => {
-  const { engine, fake, frame, lineDraws } = engineSetup();
-  frame(16);
-  assert.equal(lineDraws().length, 0);
-  engine.setLinks(0, NEIGHBORS);
-  frame(16);
-  frame(100);
-  const draws = lineDraws();
-  assert.ok(draws.length >= 2);
-  const { SEGMENTS, VERTS_PER_SEGMENT } = require(join(MP, 'engine/links.js'));
-  assert.equal(draws[0].count, NEIGHBORS.length * SEGMENTS * VERTS_PER_SEGMENT, 'one ribbon of quads per neighbour, in a single call');
-  assert.deepEqual(draws[0].uniforms.uViewport, [600, 1200], 'device pixels');
-  assert.equal(draws[0].uniforms.uHalf, 1.15 * 2, 'the ribbon is a fixed number of pixels wide, not a hairline');
-  const fades = draws.map((d) => d.uniforms.uFade);
-  assert.deepEqual(fades, [...fades].sort((a, b) => a - b), 'fade rises monotonically');
-  assert.ok(fades[0] < fades[fades.length - 1] && fades[fades.length - 1] < 1);
-  for (let k = 0; k < 20; k++) frame(100);
-  assert.equal(lineDraws().pop().uniforms.uFade, 1);
-  assert.ok(engine.linkSettleMs >= 1100 && engine.linkSettleMs <= 2000);
-});
-
-test('engine links: geometry is uploaded once per selection, never per frame', () => {
-  const { engine, fake, frame } = engineSetup();
-  engine.setLinks(0, NEIGHBORS);
-  frame(16);
-  const before = fake.uploads.length;
-  for (let k = 0; k < 30; k++) frame(33);
-  assert.equal(fake.uploads.length, before, 'no buffer upload while the lines animate');
-});
-
-test('engine links: clearLinks fades out and stops drawing; a new set cross-fades after the old one is gone', () => {
-  const { engine, fake, frame, lineDraws } = engineSetup();
-  engine.setLinks(0, NEIGHBORS);
-  for (let k = 0; k < 20; k++) frame(100);
-  engine.clearLinks();
-  frame(100);
-  const mid = lineDraws().pop().uniforms.uFade;
-  assert.ok(mid < 1 && mid > 0, 'fading out');
-  for (let k = 0; k < 6; k++) frame(200);
-  const count = lineDraws().length;
-  frame(100);
-  assert.equal(lineDraws().length, count, 'nothing is drawn once faded out');
-
-  engine.setLinks(0, NEIGHBORS);
-  for (let k = 0; k < 20; k++) frame(100);
-  const uploadsBefore = fake.uploads.length;
-  engine.setLinks(2, [{ to: 5, mask: REL.CHANT, weight: 50 }]);
-  assert.equal(fake.uploads.length, uploadsBefore, 'the new set waits for the old one to fade');
-  for (let k = 0; k < 10; k++) frame(200);
-  assert.ok(fake.uploads.length > uploadsBefore, 'then it is uploaded');
-  assert.equal(lineDraws().pop().count, 12 * 6, 'and drawn');
-});
-
-test('engine links: bad targets are ignored, an empty list clears', () => {
-  const { engine, frame, lineDraws } = engineSetup();
-  engine.setLinks(0, [{ to: 0, mask: 1, weight: 1 }, { to: 99, mask: 1, weight: 1 }, { to: -1, mask: 1, weight: 1 }]);
-  frame(300);
-  assert.equal(lineDraws().length, 0, 'self and out-of-range targets are dropped');
-  engine.setLinks(0, NEIGHBORS);
-  frame(300);
-  assert.ok(lineDraws().length > 0);
-  engine.setLinks(0, []);
-  for (let k = 0; k < 6; k++) frame(300);
-  const n = lineDraws().length;
-  frame(300);
-  assert.equal(lineDraws().length, n);
-});
-
-test('engine links: 诗云模式 hides the lines, and each line follows the dynasty filter of both ends', () => {
-  const { engine, frame, lineDraws } = engineSetup();
-  engine.setLinks(0, NEIGHBORS);
-  for (let k = 0; k < 20; k++) frame(100);
-  const shown = lineDraws().pop();
-  assert.equal(shown.uniforms.uVis, 1);
-  assert.equal(shown.uniforms.uShow.length, 8);
-  engine.setDynastyFilter(1 << 4, { immediate: true });
-  frame(16);
-  assert.equal(lineDraws().pop().uniforms.uShow[2], 0, 'the shader reads the same per-dynasty fades as the stars');
-  assert.match(require(join(MP, 'engine/links.js')).LINK_VS, /min\(uShow\[int\(aDyn\.x \+ 0\.5\)\], uShow\[int\(aDyn\.y \+ 0\.5\)\]\)/);
-  engine.setDynastyFilter(0x7f, { immediate: true });
-  engine.setCloudMode(true);
-  for (let k = 0; k < 20; k++) frame(200);
-  const n = lineDraws().length;
-  frame(100);
-  assert.equal(lineDraws().length, n, 'no lines while the cloud is formed');
-  engine.setCloudMode(false);
-  for (let k = 0; k < 20; k++) frame(200);
-  assert.ok(lineDraws().length > n, 'they come back with the star map');
-});
-
-test('engine links: the layer is cheap to build and hard-capped', () => {
-  const links = require(join(MP, 'engine/links.js'));
-  assert.equal(links.MAX_LINKS, 24);
-  const { engine, frame, lineDraws } = engineSetup(40);
-  engine.setLinks(0, Array.from({ length: 39 }, (_, i) => ({ to: i + 1, mask: REL.FRIEND, weight: 50 })));
-  frame(300);
-  assert.equal(lineDraws()[0].count, links.MAX_LINKS * links.SEGMENTS * links.VERTS_PER_SEGMENT);
-  assert.ok(links.LINK_VS.length < 2400, 'the shader stays small');
-});
-
-/* ---------- page mixin ---------- */
-
-test('galaxy page mixin: lines are shown once per selection and hidden on close', { skip }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'syu-rel-'));
-  try {
-    const wx = createWxMock({ userDataPath: dir });
-    installRuntime(wx);
-    const { relationsMethods } = require(join(MP, 'pages/galaxy/relations.js'));
-    const { loadRelations } = require(join(MP, 'services/relations.js'));
-    const index = await loadRelations();
-    assert.ok(index && index.edgeCount > 600);
-    const calls = [];
-    const page = { ...relationsMethods, data: { poetIndex: -1 }, engine: { setLinks: (i, list) => calls.push(['set', i, list.length]), clearLinks: () => calls.push(['clear']), getLinkState: () => ({ vertices: 0 }) } };
-    const { getStars } = require(join(MP, 'data/index.js'));
-    const stars = getStars();
-    const li = [...Array(stars.count).keys()].find((i) => stars.nameAt(i) === '李白');
-    assert.equal(page.relationsShow(li), true, 'there are lines to wait for');
-    assert.equal(page.relationsShow(li), false, 'the same poet again changes nothing');
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0][0], 'set');
-    assert.ok(calls[0][2] >= 3);
-    page.relationsHide();
-    assert.deepEqual(calls[1], ['clear']);
-    assert.equal(page.relationsShow(stars.count - 1), false, 'an obscure poet has no lines');
-    assert.deepEqual(calls[2], ['set', stars.count - 1, 0]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('galaxy page: the selection hooks and the sheet event are wired', () => {
-  const page = readFileSync(join(MP, 'pages/galaxy/index.js'), 'utf8');
-  const wxml = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8');
-  assert.match(page, /\.\.\.relationsMethods/);
-  assert.match(page, /this\.relationsShow\(poetIndex\)/);
-  assert.match(page, /this\.relationsHide\(\)/);
-  assert.match(page, /onSheetOpenPoet\(e\) \{\s*this\.flyAndOpen\(\{ poetIndex: e\.detail\.poetIndex \}\)/, 'a friend chip goes through flyAndOpen (which also adds a hidden dynasty to the filter)');
-  assert.match(wxml, /bind:openpoet="onSheetOpenPoet"/);
-  assert.ok(!/setData[^;]*link/i.test(readFileSync(join(MP, 'pages/galaxy/relations.js'), 'utf8')), 'the page never setData-s line state');
-});
-
 /* ---------- poet sheet ---------- */
 
 test('poet sheet: 诗友 chips with the relation word, tapping one asks the page to open that poet', { skip }, async () => {
@@ -567,7 +345,8 @@ test('poet sheet: 诗友 chips with the relation word, tapping one asks the page
   }
 });
 
-/* ---------- why lines did not show on a phone ---------- */
+
+/* ---------- loading the subpackage ---------- */
 
 test('loader: a subpackage that is not ready is retried and logged, never cached as "no data"', async () => {
   const { createRelationsLoader } = require(join(MP, 'services/relations.js'));
@@ -646,16 +425,283 @@ function mixinWith(stub) {
   return relationsMethods;
 }
 
-function fakePageEngine(log) {
+/* ---------- engine link layer ---------- */
+
+function fakeGl() {
+  const draws = [];
+  const uniforms = {};
+  const uploads = [];
+  const state = { error: 0 };
+  const parse = (program, kind) => {
+    const names = [];
+    for (const sh of program.shaders) for (const m of sh.src.matchAll(new RegExp(`${kind}\\s+(?:highp |mediump |lowp )?\\w+\\s+(\\w+)(\\[\\d+\\])?;`, 'g'))) if (!names.includes(m[1])) names.push(m[1]);
+    return names;
+  };
+  const target = {
+    ALIASED_POINT_SIZE_RANGE: 'range',
+    ARRAY_BUFFER: 'array',
+    ACTIVE_ATTRIBUTES: 'na',
+    ACTIVE_UNIFORMS: 'nu',
+    LINES: 1,
+    POINTS: 0,
+    TRIANGLES: 4,
+    FLOAT: 5126,
+    getParameter: () => [1, 63],
+    getShaderParameter: () => true,
+    createShader: () => ({ src: '' }),
+    shaderSource: (sh, src) => (sh.src = src),
+    createProgram: () => ({ shaders: [] }),
+    attachShader: (p, sh) => p.shaders.push(sh),
+    getProgramParameter: (p, what) => (what === 'na' ? parse(p, 'attribute').length : what === 'nu' ? parse(p, 'uniform').length : true),
+    getActiveAttrib: (p, i) => ({ name: parse(p, 'attribute')[i] }),
+    getActiveUniform: (p, i) => ({ name: parse(p, 'uniform')[i] }),
+    getAttribLocation: (p, name) => parse(p, 'attribute').indexOf(name),
+    getUniformLocation: (p, name) => name,
+    createBuffer: () => ({}),
+    isContextLost: () => false,
+    getError: () => state.error,
+    bufferData: (...a) => uploads.push(['bufferData', a[1] && a[1].length]),
+    bufferSubData: () => uploads.push(['bufferSubData']),
+    useProgram: (p) => (target.current = p),
+    uniform1f: (name, v) => (uniforms[name] = v),
+    uniform1fv: (name, v) => (uniforms[name] = Array.from(v)),
+    uniform3f: (name, ...v) => (uniforms[name] = v),
+    uniform2f: (name, ...v) => (uniforms[name] = v),
+    uniform4f: (name, ...v) => (uniforms[name] = v),
+    drawArrays: (mode, first, count) => draws.push({ mode, first, count, uniforms: { ...uniforms }, program: target.current }),
+  };
+  const gl = new Proxy(target, { get: (t, k) => (k in t ? t[k] : () => undefined) });
+  return { gl, draws, uniforms, uploads, state };
+}
+
+function engineSetup(n = 6, realStars) {
+  const { createEngine } = require(join(MP, 'engine/index.js'));
+  const fake = fakeGl();
+  const rafs = [];
+  let t = 1000;
+  const host = { gl: fake.gl, now: () => t, requestAnimationFrame: (cb) => rafs.push(cb), cancelAnimationFrame: () => {} };
+  const positions = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) positions.set([i * 10, i, -i * 3], i * 3);
+  const stars = realStars || {
+    count: n,
+    positions,
+    sizes: new Float32Array(n).fill(1),
+    seeds: new Float32Array(n).fill(0.5),
+    dynasty: Uint8Array.from({ length: n }, (_, i) => (i < 3 ? 2 : 4)),
+    poemCounts: new Uint32Array(n).fill(5),
+    flags: new Uint8Array(n),
+  };
+  const engine = createEngine(host, { width: 300, height: 600, pixelRatio: 2, stars });
+  const frame = (ms) => {
+    t += ms;
+    const cb = rafs.shift();
+    if (cb) cb(t);
+  };
+  engine.start();
+  frame(16);
+  const lineDraws = () => fake.draws.filter((d) => d.mode === 4);
+  const haloDraws = () => fake.draws.filter((d) => d.mode === 0 && d.count === 1);
+  const set = (from, list) => {
+    const links = lib.buildLinks(from, list, stars);
+    engine.setLinks(links && links.vertices, links && links.halo);
+    return links;
+  };
+  return { engine, fake, frame, lineDraws, haloDraws, set, stars };
+}
+
+const lib = require(join(MP, 'pkg-data/relations-lib.js'));
+const NEIGHBORS = [
+  { to: 1, mask: REL.FRIEND, weight: 90, rgb: [0.6, 0.8, 1] },
+  { to: 4, mask: REL.TEACH, weight: 60, rgb: [1, 0.8, 0.5] },
+];
+const SEG = lib.SEGMENTS * lib.VERTS_PER_SEGMENT;
+
+test('lib geometry: a ribbon of quads per neighbour, bad targets dropped, capped at 24, halo list', () => {
+  const stars = { count: 40, positions: new Float32Array(120).map((_, i) => i), dynasty: new Uint8Array(40) };
+  const g = lib.buildLinks(0, [...NEIGHBORS, { to: 0, weight: 1 }, { to: 99, weight: 1 }, { to: -1, weight: 1 }], stars);
+  assert.equal(g.vertices.length, 2 * SEG * lib.STRIDE);
+  assert.deepEqual(g.halo, [1, 4]);
+  assert.ok(g.vertices.every(Number.isFinite));
+  assert.equal(lib.buildLinks(0, [], stars), null);
+  assert.equal(lib.buildLinks(0, [{ to: 0, weight: 1 }], stars), null, 'only itself');
+  const many = lib.buildLinks(0, Array.from({ length: 39 }, (_, i) => ({ to: i + 1, weight: 50 })), stars);
+  assert.equal(many.halo.length, lib.MAX_LINKS);
+  assert.equal(many.vertices.length, lib.MAX_LINKS * SEG * lib.STRIDE);
+  // Each quad's two ends carry the dynasty of both stars, side is +-1, along is +-1.
+  const v = g.vertices;
+  for (let k = 0; k < v.length; k += lib.STRIDE) {
+    assert.ok(Math.abs(v[k + 13]) === 1 && Math.abs(v[k + 14]) === 1);
+    assert.ok(v[k + 9] >= 0 && v[k + 9] <= 1);
+  }
+});
+
+test('engine links: nothing is drawn until setLinks, then one draw call fades in', () => {
+  const { engine, set, frame, lineDraws } = engineSetup();
+  frame(16);
+  assert.equal(lineDraws().length, 0);
+  set(0, NEIGHBORS);
+  frame(16);
+  frame(100);
+  const draws = lineDraws();
+  assert.ok(draws.length >= 2);
+  assert.equal(draws[0].count, NEIGHBORS.length * SEG, 'one ribbon of quads per neighbour, in a single call');
+  assert.deepEqual(draws[0].uniforms.uViewport, [600, 1200], 'device pixels');
+  assert.equal(draws[0].uniforms.uHalf, 1.15 * 2, 'the ribbon is a fixed number of pixels wide, not a hairline');
+  const fades = draws.map((d) => d.uniforms.uFade);
+  assert.deepEqual(fades, [...fades].sort((a, b) => a - b), 'fade rises monotonically');
+  assert.ok(fades[0] < fades[fades.length - 1] && fades[fades.length - 1] < 1);
+  for (let k = 0; k < 20; k++) frame(100);
+  assert.equal(lineDraws().pop().uniforms.uFade, 1);
+  assert.ok(engine.linkSettleMs >= 1100 && engine.linkSettleMs <= 2000);
+  const st = engine.getLinkState();
+  assert.equal(st.vertices, NEIGHBORS.length * SEG);
+  assert.ok(st.drawn > 5);
+  assert.equal(st.glError, 0);
+});
+
+test('engine links: geometry is uploaded once per selection, never per frame', () => {
+  const { set, fake, frame } = engineSetup();
+  set(0, NEIGHBORS);
+  frame(16);
+  const before = fake.uploads.length;
+  for (let k = 0; k < 30; k++) frame(33);
+  assert.equal(fake.uploads.length, before, 'no buffer upload while the lines animate');
+});
+
+test('engine links: the first GL error right after a draw is reported in the link state', () => {
+  const { engine, set, fake, frame } = engineSetup();
+  set(0, NEIGHBORS);
+  fake.state.error = 0x502;
+  frame(100);
+  assert.equal(engine.getLinkState().glError, 0x502);
+});
+
+test('engine links: clearLinks fades out and stops drawing; a new set cross-fades after the old one is gone', () => {
+  const { engine, set, fake, frame, lineDraws } = engineSetup();
+  set(0, NEIGHBORS);
+  for (let k = 0; k < 20; k++) frame(100);
+  engine.clearLinks();
+  frame(100);
+  const mid = lineDraws().pop().uniforms.uFade;
+  assert.ok(mid < 1 && mid > 0, 'fading out');
+  for (let k = 0; k < 10; k++) frame(100);
+  const count = lineDraws().length;
+  frame(100);
+  assert.equal(lineDraws().length, count, 'nothing is drawn once faded out');
+
+  set(0, NEIGHBORS);
+  for (let k = 0; k < 20; k++) frame(100);
+  const uploadsBefore = fake.uploads.length;
+  set(2, [{ to: 5, mask: REL.CHANT, weight: 50, rgb: [1, 1, 1] }]);
+  assert.equal(fake.uploads.filter((u) => u[0] === 'bufferData' && u[1] > 1000).length, fake.uploads.slice(0, uploadsBefore).filter((u) => u[0] === 'bufferData' && u[1] > 1000).length, 'the new line vertices wait for the old set to fade');
+  for (let k = 0; k < 20; k++) frame(100);
+  assert.equal(lineDraws().pop().count, SEG, 'then they are drawn');
+});
+
+test('engine links: null or an empty set clears', () => {
+  const { engine, set, frame, lineDraws } = engineSetup();
+  set(0, NEIGHBORS);
+  frame(300);
+  assert.ok(lineDraws().length > 0);
+  engine.setLinks(null, []);
+  for (let k = 0; k < 10; k++) frame(100);
+  const n = lineDraws().length;
+  frame(300);
+  assert.equal(lineDraws().length, n);
+});
+
+test('engine links: 诗云模式 hides the lines and halos, and each line follows the dynasty filter of both ends', () => {
+  const { engine, set, frame, lineDraws, haloDraws } = engineSetup();
+  set(0, NEIGHBORS);
+  for (let k = 0; k < 20; k++) frame(100);
+  const shown = lineDraws().pop();
+  assert.equal(shown.uniforms.uVis, 1);
+  assert.deepEqual(shown.uniforms.uShowA, [1, 1, 1, 1]);
+  assert.deepEqual(shown.uniforms.uShowB.slice(0, 3), [1, 1, 1]);
+  engine.setDynastyFilter(1 << 4, { immediate: true });
+  frame(16);
+  assert.deepEqual(lineDraws().pop().uniforms.uShowA, [0, 0, 1 - 1, 0].map((v, i) => (i === 2 ? 0 : v)), 'tang (2) is off, song (4) is on');
+  assert.equal(lineDraws().pop().uniforms.uShowB[0], 1);
+  engine.setDynastyFilter(0x7f, { immediate: true });
+  engine.setCloudMode(true);
+  for (let k = 0; k < 40; k++) frame(100);
+  const n = lineDraws().length;
+  const h = haloDraws().length;
+  frame(100);
+  assert.equal(lineDraws().length, n, 'no lines while the cloud is formed');
+  assert.equal(haloDraws().length, h, 'and no halos');
+  engine.setCloudMode(false);
+  for (let k = 0; k < 40; k++) frame(100);
+  assert.ok(lineDraws().length > n && haloDraws().length > h, 'they come back with the star map');
+});
+
+test('engine halos: a ring around every related star while the lines are up, dimmed by the dynasty filter, gone after clear', () => {
+  const { engine, set, frame, haloDraws } = engineSetup();
+  set(0, NEIGHBORS);
+  for (let k = 0; k < 20; k++) frame(100);
+  const frameDraws = haloDraws().slice(-2);
+  assert.deepEqual(frameDraws.map((d) => d.first).sort(), [0, 1], 'one point per related star (indices into the halo list)');
+  assert.ok(frameDraws.every((d) => d.uniforms.uColor.every((c) => c > 0.3)), 'bright enough to see');
+  assert.equal(frameDraws[0].uniforms.uPointSize, 44);
+  engine.setDynastyFilter(1 << 4, { immediate: true });
+  const before = haloDraws().length;
+  frame(16);
+  const after = haloDraws().slice(before);
+  assert.equal(after.length, 1, 'the tang star (index 1) is filtered out, the song star (index 4) stays');
+  assert.equal(after[0].first, 1);
+  engine.setDynastyFilter(0x7f, { immediate: true });
+  engine.clearLinks();
+  for (let k = 0; k < 20; k++) frame(100);
+  const n = haloDraws().length;
+  frame(100);
+  assert.equal(haloDraws().length, n);
+});
+
+test('engine links: the layer is hard-capped', () => {
+  const { set, frame, lineDraws } = engineSetup(40);
+  set(0, Array.from({ length: 39 }, (_, i) => ({ to: i + 1, mask: REL.FRIEND, weight: 50, rgb: [1, 1, 1] })));
+  frame(300);
+  assert.equal(lineDraws()[0].count, lib.MAX_LINKS * SEG);
+});
+
+test('line shader review for phones: highp only in the vertex stage, no uniform-array indexing, no ternaries, few attributes and varyings', () => {
+  const { LINK_VS } = require(join(MP, 'engine/links.js'));
+  const src = readFileSync(join(MP, 'engine/links.js'), 'utf8');
+  const fs = src.slice(src.indexOf('const LINK_FS'));
+  assert.match(LINK_VS, /precision highp float/);
+  assert.doesNotMatch(fs.slice(0, fs.indexOf('`;', 20)), /highp/, 'the fragment stage is mediump');
+  assert.doesNotMatch(LINK_VS, /uniform float uShow\[|\[\s*int\(/, 'no dynamic uniform-array index');
+  assert.doesNotMatch(LINK_VS, /\?|texture2D|for\s*\(|while\s*\(/, 'no ternary, texture fetch or loop');
+  assert.equal((LINK_VS.match(/^attribute /gm) || []).length, 6, 'six attributes (WebGL guarantees eight)');
+  assert.equal((LINK_VS.match(/^varying /gm) || []).length, 2);
+  assert.match(LINK_VS, /uniform vec4 uShowA;\s*uniform vec4 uShowB;/);
+  assert.match(LINK_VS, /mix\(0\.9, 0\.34, t\)/, 'starts at 0.9 and softens towards the far end');
+  assert.ok(LINK_VS.length < 2600);
+});
+
+/* ---------- page mixin ---------- */
+
+function mixinPageEngine(log) {
   return {
     linkSettleMs: 1700,
-    setLinks: (i, list) => log.push(['setLinks', i, list.length]),
+    setLinks: (v, halo) => log.push(['setLinks', v ? v.length : 0, halo ? halo.length : 0]),
     clearLinks: () => log.push(['clearLinks']),
-    getLinkState: () => ({ vertices: 144 }),
+    getLinkState: () => ({ vertices: 144, drawn: 3, glError: 0 }),
     start: () => log.push(['start']),
     stop: () => log.push(['stop']),
     revealAbove: (i, y, o) => log.push(['revealAbove', i, y, o.durationMs]),
   };
+}
+
+const fakeIndex = (links) => ({ edgeCount: 800, neighbors: (i) => (links[i] || []), links: (i) => (links[i] ? { vertices: new Float32Array(144 * lib.STRIDE), halo: links[i].map((l) => l.to) } : null) });
+
+const logged = (spy) => spy.mock.calls.map((c) => String(c.arguments[0]));
+
+function withWx(env, fn) {
+  const saved = globalThis.wx;
+  const toasts = [];
+  globalThis.wx = { getAccountInfoSync: () => ({ miniProgram: { envVersion: env } }), showToast: (o) => toasts.push(o.title) };
+  return Promise.resolve(fn(toasts)).finally(() => (globalThis.wx = saved));
 }
 
 test('page: data that arrives after the tap draws the lines then, and wakes the renderer that was paused behind the sheet', async () => {
@@ -663,78 +709,125 @@ test('page: data that arrives after the tap draws the lines then, and wakes the 
   mock.method(console, 'warn', () => {});
   const info = mock.method(console, 'log', () => {});
   try {
-    let resolve;
-    const slow = new Promise((r) => (resolve = r));
-    const index = { edgeCount: 800, neighbors: (i) => (i === 3 ? [{ to: 1, mask: 2, weight: 50 }, { to: 2, mask: 4, weight: 40 }] : []) };
-    const stub = { loadRelations: () => slow, peekRelations: () => null };
-    const log = [];
-    const page = { ...mixinWith(stub), engine: fakePageEngine(log), data: { poetIndex: 3, bar: { bottom: 80 } }, size: { height: 700 } };
-    assert.equal(page.relationsShow(3), false, 'nothing to wait for yet');
-    assert.deepEqual(log, [], 'no lines, and nothing started');
-    page.scheduleSheetStop(350);
-    mock.timers.tick(400);
-    assert.deepEqual(log.pop(), ['stop'], 'the sheet had already paused rendering');
-
-    resolve(index);
-    await slow;
-    await Promise.resolve();
-    assert.deepEqual(log.slice(0, 2), [['setLinks', 3, 2], ['start']], 'late data: lines are set and rendering resumes');
-    log.length = 0;
-    mock.timers.tick(1000);
-    assert.deepEqual(log, [], 'rendering stays on while the lines fade in');
-    mock.timers.tick(800);
-    assert.deepEqual(log, [['stop']], 'and pauses again once they are in');
-    assert.equal(info.mock.calls.length, 1);
-    assert.match(info.mock.calls[0].arguments[0], /\[relations\] ok: poet 3, edges 800, links 2, vertices 144/);
+    await withWx('develop', async (toasts) => {
+      let resolve;
+      const slow = new Promise((r) => (resolve = r));
+      const index = fakeIndex({ 3: [{ to: 1, mask: 2, weight: 50 }, { to: 2, mask: 4, weight: 40 }] });
+      const log = [];
+      const page = { ...mixinWith({ loadRelations: () => slow, peekRelations: () => null }), engine: mixinPageEngine(log), data: { poetIndex: 3, bar: { bottom: 80 } }, size: { height: 700 }, stars: {} };
+      assert.equal(page.relationsShow(3), false, 'nothing to wait for yet');
+      assert.deepEqual(log, [], 'no lines, and nothing started');
+      page.scheduleSheetStop(350);
+      mock.timers.tick(400);
+      assert.deepEqual(log.pop(), ['stop'], 'the sheet had already paused rendering');
+      resolve(index);
+      await slow;
+      await Promise.resolve();
+      assert.deepEqual(log.slice(0, 2), [['setLinks', 144 * lib.STRIDE, 2], ['start']], 'late data: lines are set and rendering resumes');
+      log.length = 0;
+      mock.timers.tick(1000);
+      assert.deepEqual(log, [], 'rendering stays on while the lines fade in');
+      mock.timers.tick(800);
+      assert.deepEqual(log, [['stop']], 'and pauses again once they are in');
+      assert.equal(info.mock.calls.length, 1);
+      assert.match(info.mock.calls[0].arguments[0], /\[relations\] ok: poet 3, edges 800, links 2, vertices 144, draws 3, glError 0/);
+      assert.deepEqual(toasts, ['关系:ok 边2 顶点144'], 'the phone shows it too');
+    });
   } finally {
     mock.timers.reset();
     mock.restoreAll();
   }
 });
 
-test('page: a poet without edges and data that never loaded each log one diagnostic line, and draw nothing', async () => {
+test('page: each outcome logs one line and, outside release builds, one toast: empty, unloaded, error, GL error, not drawn', async () => {
   const warn = mock.method(console, 'warn', () => {});
+  const error = mock.method(console, 'error', () => {});
+  mock.method(console, 'log', () => {});
+  mock.timers.enable({ apis: ['setTimeout'] });
   try {
-    const log = [];
-    const empty = { edgeCount: 800, neighbors: () => [] };
-    const page = { ...mixinWith({ loadRelations: async () => empty, peekRelations: () => empty }), engine: fakePageEngine(log), data: { poetIndex: -1 } };
-    assert.equal(page.relationsShow(5), false);
-    page.relationsHide();
-    page.relationsShow(6);
-    assert.equal(warn.mock.calls.length, 1, 'once, not per selection');
-    assert.match(warn.mock.calls[0].arguments[0], /\[relations\] empty: poet 5, edges 800, links 0, vertices 144/);
+    await withWx('trial', async (toasts) => {
+      const empty = fakeIndex({});
+      const log = [];
+      const page = { ...mixinWith({ loadRelations: async () => empty, peekRelations: () => empty }), engine: mixinPageEngine(log), data: { poetIndex: -1 }, stars: {} };
+      assert.equal(page.relationsShow(5), false);
+      page.relationsHide();
+      page.relationsShow(6);
+      assert.equal(logged(warn).filter((m) => m.startsWith('[relations] empty')).length, 1, 'once, not per selection');
+      assert.ok(logged(warn).some((m) => /\[relations\] empty: poet 5, edges 800, links 0/.test(m)));
+      assert.deepEqual(toasts, ['关系:该诗人无边']);
 
-    const down = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: fakePageEngine([]), data: { poetIndex: 2 } };
-    down.relationsShow(2);
-    await new Promise((r) => setImmediate(r));
-    assert.equal(warn.mock.calls.length, 2);
-    assert.match(warn.mock.calls[1].arguments[0], /\[relations\] unloaded: poet 2, edges n\/a/);
+      const down = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: mixinPageEngine([]), data: { poetIndex: 2 }, stars: {} };
+      down.relationsShow(2);
+      await new Promise((r) => setImmediate(r));
+      assert.ok(logged(error).some((m) => /\[relations\] unloaded: poet 2, edges n\/a.*npm run build:data/.test(m)));
+      assert.equal(toasts[1], '关系:子包未就绪');
+
+      const boom = fakeIndex({ 7: [{ to: 1, weight: 1 }] });
+      const bad = { ...mixinWith({ loadRelations: async () => boom, peekRelations: () => boom }), engine: { ...mixinPageEngine([]), setLinks: () => { throw new Error('INVALID_OPERATION: bufferData'); } }, data: { poetIndex: 7 }, stars: {} };
+      assert.equal(bad.relationsShow(7), false, 'a throw never reaches the tap handler');
+      assert.ok(logged(error).some((m) => /\[relations\] error: poet 7.*INVALID_OPERATION/s.test(m)));
+      assert.equal(toasts[2], '关系:setLinks异常 INVALID_OPERAT');
+
+      const idx = fakeIndex({ 1: [{ to: 2, weight: 1 }], 2: [{ to: 1, weight: 1 }] });
+      const glBad = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: { ...mixinPageEngine([]), getLinkState: () => ({ vertices: 144, drawn: 4, glError: 0x502 }) }, data: { poetIndex: 1 }, stars: {} };
+      glBad.relationsShow(1);
+      mock.timers.tick(1000);
+      assert.equal(toasts[3], '关系:GL错误0x502');
+      const undrawn = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: { ...mixinPageEngine([]), getLinkState: () => ({ vertices: 144, drawn: 0, glError: 0 }) }, data: { poetIndex: 2 }, stars: {} };
+      undrawn.relationsLogged = {};
+      undrawn.relationsShow(2);
+      mock.timers.tick(1000);
+      assert.equal(toasts[4], '关系:已设线但未绘制');
+    });
+    await withWx('release', async (toasts) => {
+      const idx = fakeIndex({ 1: [{ to: 2, weight: 1 }] });
+      const page = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: mixinPageEngine([]), data: { poetIndex: 1 }, stars: {} };
+      page.relationsShow(1);
+      mock.timers.tick(1000);
+      assert.deepEqual(toasts, [], 'release builds never toast');
+    });
+    const none = globalThis.wx;
+    globalThis.wx = {};
+    try {
+      const idx = fakeIndex({ 1: [{ to: 2, weight: 1 }] });
+      const page = { ...mixinWith({ loadRelations: async () => idx, peekRelations: () => idx }), engine: mixinPageEngine([]), data: { poetIndex: 1 }, stars: {} };
+      page.relationsShow(1);
+      mock.timers.tick(1000);
+    } finally {
+      globalThis.wx = none;
+    }
   } finally {
+    mock.timers.reset();
     mock.restoreAll();
   }
 });
 
-test('page: the star is lifted into the band above the sheet', () => {
+test('page: the star is lifted into the band above the sheet, and the selection hooks are wired', () => {
   const log = [];
-  const page = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: fakePageEngine(log), data: { bar: { bottom: 80 } }, size: { height: 700 } };
+  const page = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: mixinPageEngine(log), data: { bar: { bottom: 80 } }, size: { height: 700 } };
   assert.equal(page.relationsReveal(9), 700);
   const [, i, y] = log[0];
   assert.equal(i, 9);
   assert.ok(y > 0.15 && y < 0.3, `screenY ${y} is between the top bar and the sheet (which starts at 0.36)`);
   const src = readFileSync(join(MP, 'pages/galaxy/index.js'), 'utf8');
+  const wxml = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8');
+  assert.match(src, /\.\.\.relationsMethods/);
+  assert.match(src, /const linked = this\.relationsShow\(poetIndex\)/);
   assert.match(src, /const reveal = this\.relationsReveal\(poetIndex\)/);
   assert.match(src, /this\.scheduleSheetStop\(Math\.max\(reveal \+ 100, linked \? this\.engine\.linkSettleMs : 0\)\)/);
+  assert.match(src, /this\.relationsHide\(\)/);
+  assert.match(src, /onSheetOpenPoet\(e\) \{\s*this\.flyAndOpen\(\{ poetIndex: e\.detail\.poetIndex \}\)/, 'a friend chip goes through flyAndOpen (which also adds a hidden dynasty to the filter)');
+  assert.match(wxml, /bind:openpoet="onSheetOpenPoet"/);
+  assert.ok(!/setData[^;]*link/i.test(readFileSync(join(MP, 'pages/galaxy/relations.js'), 'utf8')), 'the page never setData-s line state');
 });
 
 test('engine: revealAbove puts the star where asked without changing zoom or angle', () => {
   const { engine, frame } = engineSetup();
   const before = engine.getCamera();
-  const star = 4;
   for (const screenY of [0.2, 0.25, 0.7]) {
-    engine.revealAbove(star, screenY, { durationMs: 500 });
+    engine.revealAbove(4, screenY, { durationMs: 500 });
     for (let k = 0; k < 12; k++) frame(100);
-    const p = engine.project(star);
-    assert.ok(Math.abs(p.y - screenY * 600) < 1.5, `y ${p.y} for ${screenY}`);
+    assert.ok(Math.abs(engine.project(4).y - screenY * 600) < 1.5, `y ${engine.project(4).y} for ${screenY}`);
   }
   const after = engine.getCamera();
   assert.equal(after.distance, before.distance);
@@ -742,54 +835,71 @@ test('engine: revealAbove puts the star where asked without changing zoom or ang
   assert.equal(after.pitch, before.pitch);
 });
 
-test('popular poets always have lines: the index has them, the engine builds vertices, and a triangle draw follows', { skip }, async () => {
+/* ---------- the whole chain on the real data ---------- */
+
+test('popular poets always have lines: index, geometry, engine upload, triangle draw and halos, on the real star list', { skip }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'syu-pop-'));
   try {
     installRuntime(createWxMock({ userDataPath: dir }));
     const { loadRelations } = require(join(MP, 'services/relations.js'));
     const index = await loadRelations();
-    const { getStars } = require(join(MP, 'data/index.js'));
-    const stars = getStars();
+    assert.ok(index, 'the relation data loads from pkg-data');
+    const stars = require(join(MP, 'data/index.js')).getStars();
     const id = (name) => [...Array(stars.count).keys()].find((i) => stars.nameAt(i) === name);
-    const { createEngine } = require(join(MP, 'engine/index.js'));
-    const { SEGMENTS, VERTS_PER_SEGMENT } = require(join(MP, 'engine/links.js'));
-    const fake = fakeGl();
-    let t = 0;
-    const rafs = [];
-    const engine = createEngine({ gl: fake.gl, now: () => t, requestAnimationFrame: (cb) => rafs.push(cb), cancelAnimationFrame: () => {} }, { width: 390, height: 844, pixelRatio: 3, stars });
-    engine.start();
-    for (const name of ['李白', '杜甫', '苏轼', '白居易', '陆游', '王安石']) {
+    const { engine, fake, frame, lineDraws, haloDraws } = engineSetupReal(stars);
+    for (const name of ['李白', '杜甫', '苏轼', '白居易', '陆游', '王安石', '欧阳修', '辛弃疾']) {
       const i = id(name);
-      assert.ok(i >= 0 && i < stars.count, name);
+      assert.ok(i >= 0, name);
       const list = index.neighbors(i);
       assert.ok(list.length >= 3, `${name} has ${list.length} neighbours`);
-      assert.ok(list.every((n) => n.to !== i && n.to < stars.count && n.rgb.length === 3), `${name}: valid targets and colours`);
-      engine.setLinks(i, list);
-      for (let k = 0; k < 40; k++) {
-        t += 100;
-        rafs.shift()(t);
-      }
+      const links = index.links(i, stars);
+      assert.ok(links && links.vertices.length > 0 && links.halo.length === Math.min(list.length, lib.MAX_LINKS), `${name}: geometry`);
+      engine.setLinks(links.vertices, links.halo);
+      for (let k = 0; k < 40; k++) frame(100);
       const state = engine.getLinkState();
-      assert.equal(state.vertices, Math.min(list.length, 24) * SEGMENTS * VERTS_PER_SEGMENT, `${name}: line vertices`);
+      assert.equal(state.vertices, links.halo.length * SEG, `${name}: line vertices`);
       assert.equal(state.fade, 1);
-      const draw = fake.draws.filter((d) => d.mode === 4).pop();
-      assert.equal(draw.count, state.vertices, `${name}: drawn`);
-      assert.equal(draw.uniforms.uViewport[0], 1170);
+      assert.equal(lineDraws().pop().count, state.vertices, `${name}: drawn`);
+      assert.ok(haloDraws().length >= links.halo.length, `${name}: halos`);
       engine.clearLinks();
-      for (let k = 0; k < 20; k++) {
-        t += 100;
-        rafs.shift()(t);
-      }
+      for (let k = 0; k < 20; k++) frame(100);
     }
+    assert.equal(fake.state.error, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('the line shader is a ribbon with soft edges, brighter than the first version, and highp in the vertex stage', () => {
-  const { LINK_VS } = require(join(MP, 'engine/links.js'));
-  assert.match(LINK_VS, /precision highp float/);
-  assert.match(LINK_VS, /uniform vec2 uViewport/);
-  assert.match(LINK_VS, /mix\(0\.9, 0\.34, t\)/, 'starts at 0.9 and softens towards the far end');
-  assert.doesNotMatch(LINK_VS, /texture2D/);
+function engineSetupReal(stars) {
+  const made = engineSetup(0, stars);
+  return made;
+}
+
+/* ---------- packaging: the files a phone needs are in the upload ---------- */
+
+test('packaging: the relation library is tracked and not ignored, the data is a build output, and both are referenced by a literal require', () => {
+  const tracked = execFileSync('git', ['ls-files', 'miniprogram/pkg-data'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+  assert.ok(tracked.includes('miniprogram/pkg-data/relations-lib.js'), 'relations-lib.js is committed');
+  assert.ok(!tracked.includes('miniprogram/pkg-data/relations.js'), 'relations.js is a build output');
+  const ignored = (f) => { try { execFileSync('git', ['check-ignore', '-q', f], { cwd: ROOT }); return true; } catch { return false; } };
+  assert.equal(ignored('miniprogram/pkg-data/relations-lib.js'), false);
+  assert.equal(ignored('miniprogram/pkg-data/relations.js'), true);
+
+  const config = readJson('project.config.json');
+  for (const f of ['miniprogram/pkg-data/relations-lib.js', 'miniprogram/pkg-data/relations.js']) {
+    const hit = (config.packOptions.ignore || []).some((r) => (r.type === 'suffix' && f.endsWith(r.value)) || (r.type === 'file' && f === r.value) || (r.type === 'folder' && f.startsWith(r.value.replace(/\/?$/, '/'))));
+    assert.ok(!hit, `${f} is not excluded by packOptions.ignore`);
+  }
+  // ignoreUploadUnusedFiles drops files no module requires, so both must be reached by a literal path.
+  assert.equal(config.setting.ignoreUploadUnusedFiles, true);
+  const service = readFileSync(join(MP, 'services/relations.js'), 'utf8');
+  assert.match(service, /require\.async\('\.\.\/pkg-data\/relations-lib\.js'\)/);
+  assert.match(service, /require\('\.\.\/pkg-data\/relations-lib\.js'\)/);
+  assert.match(readFileSync(join(MP, 'pkg-data/relations-lib.js'), 'utf8'), /require\('\.\/relations\.js'\)/);
+  const app = readJson('miniprogram/app.json');
+  assert.ok(app.subPackages.some((s) => s.root === 'pkg-data'));
+  assert.deepEqual(app.preloadRule['pages/galaxy/index'].packages, ['pkg-data']);
+  const build = readFileSync(join(ROOT, 'pipeline/src/build.mjs'), 'utf8');
+  assert.match(build, /GENERATED_JS = \[[^\]]*'relations\.js'/);
+  assert.match(build, /await generateRelations\(poets/);
 });

@@ -36,7 +36,7 @@ function decodeEdges(bytes) {
 
 /**
  * Adjacency over decoded edges. `neighbors(i)` is `{ to, mask, weight, chip, rgb }[]`, strongest first:
- * `chip` is the word for the sheet, `rgb` the line colour.
+ * `chip` is the word for the sheet, `rgb` the line colour; `links(i, stars)` is the line geometry (buildLinks).
  */
 function createIndex(edges) {
   const lists = new Map();
@@ -50,7 +50,67 @@ function createIndex(edges) {
   }
   for (const list of lists.values()) list.sort((x, y) => y.weight - x.weight || x.to - y.to);
   const none = [];
-  return { poetCount: edges.poetCount, edgeCount: edges.count, neighbors: (i) => lists.get(i) || none };
+  return { poetCount: edges.poetCount, edgeCount: edges.count, neighbors: (i) => lists.get(i) || none, links: (i, stars) => buildLinks(i, lists.get(i) || none, stars) };
+}
+
+// Line geometry (kept here, not in the main package): soft ribbons, SEGMENTS quads per arc, STRIDE floats per vertex:
+// pos 3, other end of the segment 3, rgb 3, (t along the arc, weight) 2, (dynasty of both ends) 2, (side, along) 2.
+const MAX_LINKS = 24;
+const SEGMENTS = 12;
+const VERTS_PER_SEGMENT = 6;
+const STRIDE = 15;
+const DEFAULT_RGB = [0.8, 0.85, 1];
+
+/** Writes one arc at `o`; points are [x, y, z, dynasty]. Returns the new offset. */
+function writeArc(out, o, from, to, rgb, weight, side) {
+  const dx = to[0] - from[0];
+  const dz = to[2] - from[2];
+  const len = Math.hypot(dx, to[1] - from[1], dz) || 1;
+  const pl = Math.hypot(dx, dz) || 1;
+  // Control point: sideways in the galaxy plane and a little up, so arcs never lie on the straight line.
+  const bend = len * 0.1 * side;
+  const c = [(from[0] + to[0]) / 2 - (dz / pl) * bend, (from[1] + to[1]) / 2 + len * 0.05, (from[2] + to[2]) / 2 + (dx / pl) * bend];
+  const point = (s) => {
+    const t = s / SEGMENTS;
+    const u = 1 - t;
+    return [0, 1, 2].map((k) => u * u * from[k] + 2 * u * t * c[k] + t * t * to[k]).concat(t);
+  };
+  const put = (p, other, sideSign, along) => {
+    out.set([p[0], p[1], p[2], other[0], other[1], other[2], rgb[0], rgb[1], rgb[2], p[3], weight, from[3], to[3], sideSign, along], o);
+    o += STRIDE;
+  };
+  let prev = point(0);
+  for (let s = 1; s <= SEGMENTS; s++) {
+    const cur = point(s);
+    // Two triangles per segment: (start, -1) (start, +1) (end, -1) and (end, -1) (start, +1) (end, +1).
+    put(prev, cur, -1, 1);
+    put(prev, cur, 1, 1);
+    put(cur, prev, -1, -1);
+    put(cur, prev, -1, -1);
+    put(prev, cur, 1, 1);
+    put(cur, prev, 1, -1);
+    prev = cur;
+  }
+  return o;
+}
+
+/**
+ * Vertices of the arcs from star `from` to its strongest neighbours, plus the star indices to halo.
+ * @param {{ to: number, rgb?: number[], weight: number }[]} list  from index.neighbors(from)
+ * @param {{ count: number, positions: Float32Array, dynasty: Uint8Array }} stars
+ * @returns {{ vertices: Float32Array, halo: number[] } | null}
+ */
+function buildLinks(from, list, stars) {
+  const shown = list.filter((l) => l.to >= 0 && l.to < stars.count && l.to !== from).slice(0, MAX_LINKS);
+  if (!shown.length || from < 0 || from >= stars.count) return null;
+  const at = (i) => [stars.positions[i * 3], stars.positions[i * 3 + 1], stars.positions[i * 3 + 2], stars.dynasty[i]];
+  const maxW = Math.max(...shown.map((l) => l.weight || 1));
+  const vertices = new Float32Array(shown.length * SEGMENTS * VERTS_PER_SEGMENT * STRIDE);
+  let o = 0;
+  shown.forEach((l, k) => {
+    o = writeArc(vertices, o, at(from), at(l.to), l.rgb || DEFAULT_RGB, Math.max(0.15, (l.weight || 1) / maxW), (k + from + l.to) % 2 ? 1 : -1);
+  });
+  return { vertices, halo: shown.map((l) => l.to) };
 }
 
 /** The index for the built data (`relations.js`, base64 of zstd); `decode` turns base64 into bytes and `decompress` undoes zstd. */
@@ -58,4 +118,4 @@ function loadIndex(base64ToBytes, decompress) {
   return createIndex(decodeEdges(decompress(base64ToBytes(require('./relations.js')))));
 }
 
-module.exports = { FORMAT_VERSION, HEADER_BYTES, EDGE_BYTES, REL, REL_ORDER, REL_CHIPS, REL_COLORS, primaryType, chipText, decodeEdges, createIndex, loadIndex };
+module.exports = { MAX_LINKS, SEGMENTS, VERTS_PER_SEGMENT, STRIDE, buildLinks, FORMAT_VERSION, HEADER_BYTES, EDGE_BYTES, REL, REL_ORDER, REL_CHIPS, REL_COLORS, primaryType, chipText, decodeEdges, createIndex, loadIndex };
