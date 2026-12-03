@@ -32,6 +32,15 @@
       </view>
     </view>
 
+    <view class="friends" wx:if="{{friends.length}}">
+      <text class="friends-label">诗友</text>
+      <view class="friend" wx:for="{{friends}}" wx:key="index" data-i="{{item.index}}" bindtap="openFriend">
+        <view class="friend-dot" style="background: {{item.color}};"></view>
+        <text>{{item.name}}</text>
+        <text class="friend-rel">{{item.rel}}</text>
+      </view>
+    </view>
+
     <view class="bio {{bioExpanded ? 'expanded' : ''}}" wx:if="{{bio}}" bindtap="toggleBio">
       <text class="bio-text" user-select="{{true}}">{{bio}}</text>
       <text class="bio-more">{{bioExpanded ? '收起' : '展开小传'}}</text>

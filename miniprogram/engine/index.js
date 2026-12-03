@@ -10,6 +10,7 @@ const { createProgram, createBuffer, bindAttrib } = require('./gl');
 const { createCamera, FOV } = require('./camera');
 const { createGestures } = require('./gestures');
 const dynastyFilter = require('./dynastyFilter');
+const { createLinkLayer, LINK_SETTLE_MS } = require('./links');
 
 const LOW_QUALITY_STARS = 4000;
 const DUST_COUNT = 6000;
@@ -128,6 +129,7 @@ function createEngine(host, options) {
     dyn: createBuffer(gl, dust.dyn),
     lit: createBuffer(gl, new Float32Array(DUST_COUNT)),
   };
+  const links = createLinkLayer(gl);
   const ringPos = new Float32Array(3);
   const ringBuffer = gl.createBuffer();
 
@@ -237,6 +239,9 @@ function createEngine(host, options) {
     gl.drawArrays(gl.POINTS, 0, drawCount());
 
     if (cloud.progress > 0) drawCloud(t);
+
+    // Relation links are hidden in 诗云模式 (they fade with the cloud transition) and follow the dynasty filter of both ends.
+    if (links.active()) links.draw(camera.view, camera.proj, t, 1 - smooth01(Math.min(1, cloud.progress * 1.6)), filter.show);
 
     if (selected >= 0 && filter.opacity(stars.dynasty[selected]) > 0.05) {
       ringPos[0] = stars.positions[selected * 3];
@@ -460,6 +465,7 @@ function createEngine(host, options) {
     filter.step(dt);
     cloud.progress = cloudCtl.progressAt(now);
     stepCloud(dt);
+    links.step(dt);
     render(now);
     trackFps(now);
   }
@@ -553,6 +559,7 @@ function createEngine(host, options) {
       for (const b of Object.values(buffers)) gl.deleteBuffer(b);
       for (const b of Object.values(dustBuffers)) gl.deleteBuffer(b);
       gl.deleteBuffer(ringBuffer);
+      links.dispose();
       freeCloudBuffers();
       if (cloud.texture) gl.deleteTexture(cloud.texture);
       gl.deleteProgram(cloudProg.program);
@@ -589,6 +596,17 @@ function createEngine(host, options) {
     setSelected(i) {
       selected = i >= 0 && i < stars.count ? i : -1;
     },
+    /** Soft lines from star `from` to related stars (`{ to, rgb, weight }[]`); a visible set cross-fades. */
+    setLinks(from, list) {
+      const valid = (list || []).filter((l) => l.to >= 0 && l.to < stars.count && l.to !== from);
+      if (from < 0 || from >= stars.count || !valid.length) links.clear();
+      else links.set(from, valid, (i) => [stars.positions[i * 3], stars.positions[i * 3 + 1], stars.positions[i * 3 + 2], stars.dynasty[i]]);
+    },
+    clearLinks() {
+      links.clear();
+    },
+    /** Milliseconds after setLinks until the line animation is over. */
+    linkSettleMs: LINK_SETTLE_MS,
     /** flags[i] = 1 lights star i, 0 leaves it dim; null turns the light-up look off (all stars normal). */
     setLitStars(flags) {
       lightingUp.clear();

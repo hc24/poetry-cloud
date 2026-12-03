@@ -53,7 +53,7 @@ npm run preview       # http://127.0.0.1:4317/
 flowchart LR
   upstream["chinese-poetry 锁定 commit"] --> pipeline["pipeline: 构建与校验"]
   pipeline --> mainPkg["主包 data: 星图名单 55KB + 搜索元数据 62KB"]
-  pipeline --> subPkg["数据分包 pkg-data: 小传 + 名家精选"]
+  pipeline --> subPkg["数据分包 pkg-data: 小传 + 名家精选 + 诗人关系"]
   pipeline --> dist["dist/poetry/v1: 离线包 + 单诗人文件 + manifest"]
   dist --> server["你的 nginx"]
   server -->|"downloadFile / Range 分片"| phone["手机本地 USER_DATA_PATH"]
@@ -93,7 +93,7 @@ miniprogram/
   shared/      两端共用：常量与编码、二进制布局、星图布局、UTF-8、SHA-256；小程序侧的 topbar（胶囊定位）、share（分享卡片）、countup（数字滚动）
   types/       接口类型（contracts.d.ts）与运行时声明
   data/        内置数据读取（index.js、loader.js）；构建产物 stars.js、search-meta.js
-  pkg-data/    数据分包；构建产物 bios.js、famous-selected.js
+  pkg-data/    数据分包；构建产物 bios.js、famous-selected.js、relations.js，入库的 relations-lib.js（关系数据的解码与索引）
   assets/      图标和分享封面
   vendor/      fzstd（zstd 解压）
   engine/      星图渲染引擎（不依赖 wx，可在浏览器运行）
@@ -141,6 +141,25 @@ CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑�
 - 诗作搜索只覆盖已下载的离线包和内置名家精选，不做全文检索。
 - 小传来自上游数据，部分为文言原文。
 
+## 诗人关系连线
+
+点一颗诗人星，星图上会从它向有关系的诗人星画出淡淡的细弧线（诗云模式里不显示，朝代筛选掉的诗人也不画），诗人卡片里有「诗友」一行，点芯片飞到那位诗人。第一版只覆盖热门诗人：诗作数量前 500 的诗人加全部名家，约 840 条边，类型有师、友、唱和、亲、僚、敌。
+
+`npm run build:data` 会一并生成关系数据（`miniprogram/pkg-data/relations.js`，约 4KB，在数据分包里，不占主包），也可以只重算它：`npm run build:relations`，会打印每个来源的条数、各类型条数和核心诗人里没有任何边的人数。
+
+数据来源和许可（都没有非商业限制）：
+
+| 来源 | 内容 | 许可 |
+|---|---|---|
+| 我们自己的诗题 | 「寄X」「和X」「次韵X」「挽X」「赠X」等，姓+字或全名匹配，单独字号只认白名单 | chinese-poetry 的 MIT，挖掘结果归本项目 |
+| 人工整理 | [`pipeline/data/poet-relations.curated.json`](pipeline/data/poet-relations.curated.json)：名家之间的著名关系，每条有类型和简短依据，**欢迎审核修改** | 本项目 |
+| literati-circle-graph | 宋代诗人 113 位的往来关系（只取诗人对和计数） | MIT，© 2026 dora-ljh，见 [`pipeline/data/LICENSE.literati-circle-graph`](pipeline/data/LICENSE.literati-circle-graph) |
+| Wikidata | 师承、亲属、重要关系人 | CC0 |
+
+自动来源里已知的误报（后人追和仰慕、同名异人、传说）记在 [`pipeline/data/poet-relations.exclude.json`](pipeline/data/poet-relations.exclude.json)，构建时丢弃。
+
+改人工整理文件后跑 `npm run build:relations` 看报告，`npm test` 会检查格式（类型、依据、重复、人名是否都在数据里）。格式、规则、渲染约定见 [`docs/contracts.md`](docs/contracts.md) 第 13 节。
+
 ## 数据与许可
 
-诗词与小传来自 chinese-poetry（MIT 许可），详见 [`NOTICE`](NOTICE)。诗词数据本身不存放在本仓库。
+诗词与小传来自 chinese-poetry（MIT 许可），详见 [`NOTICE`](NOTICE)。诗词数据本身不存放在本仓库。诗人关系数据的来源和许可见上一节和 [`NOTICE`](NOTICE)。

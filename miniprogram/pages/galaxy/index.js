@@ -10,6 +10,7 @@ const share = require('../../shared/share');
 const { journeyData, journeyMethods } = require('./journey');
 const { cloudData, cloudMethods } = require('./cloud');
 const { filterData, filterMethods } = require('./filter');
+const { relationsMethods } = require('./relations');
 
 const LABEL_LIMIT = 14;
 const LABEL_CANDIDATES = 300;
@@ -26,6 +27,7 @@ function touchList(e) {
 Page({
   ...journeyMethods,
   ...cloudMethods,
+  ...relationsMethods,
   ...filterMethods,
 
   data: {
@@ -117,6 +119,7 @@ Page({
         this.engine.on('contextLost', () => this.fail('图形上下文已丢失，请重新进入页面'));
         this.engine.setDynastyHighlight(this.highlightMask());
         this.filterReady();
+        this.relationsLoad();
         this.engine.start();
         this.setData({ status: 'ready' });
         this.scheduleLabels();
@@ -227,20 +230,26 @@ Page({
     if (!this.engine) return;
     this.hideDaily();
     this.engine.setSelected(poetIndex);
+    const linked = this.relationsShow(poetIndex);
     this.setData({ poetIndex, focusPoemIndex: poemIndex >= 0 ? poemIndex : -1 });
     this.updateLabels();
-    // The sheet covers most of the canvas; stop rendering to save battery.
-    setTimeout(() => this.data.poetIndex >= 0 && this.engine && this.engine.stop(), 350);
+    // The sheet covers most of the canvas; stop rendering to save battery (after the lines have faded in).
+    setTimeout(() => this.data.poetIndex >= 0 && this.engine && this.engine.stop(), linked ? this.engine.linkSettleMs : 350);
   },
 
   onSheetClose() {
     this.setData({ poetIndex: -1, focusPoemIndex: -1 });
+    this.relationsHide();
     if (this.engine) {
       this.engine.setSelected(-1);
       this.engine.start();
     }
     this.scheduleLabels();
     this.afterSheetClose();
+  },
+
+  onSheetOpenPoet(e) {
+    this.flyAndOpen({ poetIndex: e.detail.poetIndex });
   },
 
   onRequestPack(e) {
@@ -275,6 +284,7 @@ Page({
     this.filterShowPoet(payload.poetIndex);
     this.engine.start();
     this.engine.setSelected(payload.poetIndex);
+    this.relationsShow(payload.poetIndex);
     await this.engine.flyTo(payload.poetIndex);
     this.openPoet(payload.poetIndex, payload.poemIndex === undefined ? -1 : payload.poemIndex);
   },

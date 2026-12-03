@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { constants, formats, loader, fzstd } from './contracts.mjs';
 import { sha256 } from './encode.mjs';
+import { verifyRelations } from './relations/verify.mjs';
 
 const require = createRequire(import.meta.url);
 const Ajv = require('ajv/dist/2020.js');
@@ -155,6 +156,8 @@ async function main() {
     }
   }
   check(singlesCount === manifest.singles.count, `single poet files: ${singlesCount}`);
+
+  await verifyRelations(check, stars);
 
   const b64 = (n) => Math.ceil(n / 3) * 4;
   const mainData = (await stat(join(ROOT, 'miniprogram/data/stars.js'))).size + (await stat(join(ROOT, 'miniprogram/data/search-meta.js'))).size;

@@ -4,7 +4,9 @@
 |---|---|
 | `bios.js` | 构建产物：全部诗人小传（base64 of bios.bin.zst，约 960KB） |
 | `famous-selected.js` | 构建产物：内置名家精选离线包（base64 of famous-selected.bin，约 250KB） |
+| `relations.js` | 构建产物：诗人关系边（base64 of zstd，约 4KB），格式见 docs/contracts.md 第 13 节 |
+| `relations-lib.js` | 入库的代码：关系数据的解码、类型常量和邻接索引，由 `services/relations.js` 用 `require.async` 加载（不在主包里） |
 
-两者都不入库，由 `npm run build:data` 生成。通过 `miniprogram/data/index.js` 的 `getBios()`、`getSelectedPack()` 用 `require.async` 加载；`app.json` 的 `preloadRule` 让星图页打开时就在后台预下载。
+前三个构建产物不入库，由 `npm run build:data` 生成。通过 `miniprogram/data/index.js` 的 `getBios()`、`getSelectedPack()` 用 `require.async` 加载；`app.json` 的 `preloadRule` 让星图页打开时就在后台预下载。
 
 `placeholder/` 是入库的占位页：开发者工具要求每个分包至少声明一个页面，没有任何入口会跳到它。`preloadRule` 里必须写分包的 root（`pkg-data`），不是 name。

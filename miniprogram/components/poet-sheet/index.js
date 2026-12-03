@@ -3,8 +3,10 @@ const data = require('../../data/index');
 const C = require('../../shared/constants');
 const { getOfflineStore } = require('../../services/offlineStore');
 const { getSettings } = require('../../services/settings');
+const { loadRelations, peekRelations } = require('../../services/relations');
 
 const PAGE = 30;
+const MAX_FRIENDS = 6;
 
 const ERROR_TEXT = {
   NO_SERVER: '还没有配置诗库服务器，暂时只能读内置的名家精选。',
@@ -42,6 +44,7 @@ Component({
     scrollInto: '',
     packId: '',
     packName: '',
+    friends: [],
   },
 
   observers: {
@@ -74,6 +77,7 @@ Component({
         scrollInto: 'sheet-top',
         packId: C.PACK_IDS.dynasty(dyn.slug),
         packName: dyn.name,
+        friends: [],
       });
 
       if (stars.flags[i] & C.POET_FLAG.HAS_BIO) {
@@ -83,6 +87,26 @@ Component({
           .catch(() => token === this.token && this.setData({ bioLoading: false }));
       }
       this.loadPoems(i, token);
+      this.loadFriends(i, token);
+    },
+
+    /** 诗友: the strongest related poets, each with the relation in a word. Needs the relation data (pkg-data). */
+    loadFriends(i, token) {
+      const show = (index) => {
+        if (token !== this.token) return;
+        const stars = data.getStars();
+        const friends = index
+          ? index.neighbors(i).slice(0, MAX_FRIENDS).map((n) => ({ index: n.to, name: stars.nameAt(n.to), rel: n.chip, color: C.DYNASTIES[stars.dynasty[n.to]].color }))
+          : [];
+        this.setData({ friends });
+      };
+      const ready = peekRelations();
+      if (ready) show(ready);
+      else loadRelations().then(show);
+    },
+
+    openFriend(e) {
+      this.triggerEvent('openpoet', { poetIndex: Number(e.currentTarget.dataset.i) });
     },
 
     loadPoems(i, token) {

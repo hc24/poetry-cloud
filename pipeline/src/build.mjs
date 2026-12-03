@@ -8,6 +8,7 @@ import { fetchSources } from './fetch.mjs';
 import { normalize, loadBioSources } from './normalize.mjs';
 import { aggregate } from './aggregate.mjs';
 import { singleCharPairs } from './t2s.mjs';
+import { generateRelations } from './relations/generate.mjs';
 import { encodeStars, encodeBios, encodeFrame, encodeCatalog, encodePack, refFor, zstd, sha256, toJsModule } from './encode.mjs';
 
 const { DATA_VERSION, DYNASTIES, GENRE, PACK_IDS, PACK_KIND } = constants;
@@ -17,7 +18,7 @@ const PIPELINE = join(ROOT, 'pipeline');
 const DIST = join(ROOT, 'dist', 'poetry', `v${DATA_VERSION}`);
 const MP_DATA = join(ROOT, 'miniprogram', 'data');
 const MP_PKG_DATA = join(ROOT, 'miniprogram', 'pkg-data');
-const GENERATED_JS = ['stars.js', 'search-meta.js', 'bios.js', 'famous-selected.js'];
+const GENERATED_JS = ['stars.js', 'search-meta.js', 'bios.js', 'famous-selected.js', 'relations.js'];
 
 async function put(path, buf) {
   await mkdir(dirname(path), { recursive: true });
@@ -144,6 +145,7 @@ export async function build({ log = console.log } = {}) {
   await put(join(MP_DATA, 'search-meta.js'), toJsModule(searchMetaZ));
   await put(join(MP_PKG_DATA, 'bios.js'), toJsModule(biosZ));
   await put(join(MP_PKG_DATA, 'famous-selected.js'), toJsModule(selectedBuf));
+  await generateRelations(poets, { log });
 
   const b64 = (b) => Math.ceil(b.length / 3) * 4;
   const kb = (n) => `${(n / 1024).toFixed(0)}KB`;

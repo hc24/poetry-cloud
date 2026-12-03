@@ -8,7 +8,9 @@
   "scripts": {
     "build": "node src/build.mjs",
     "verify": "node src/verify.mjs",
-    "cloud-chars": "node src/cloud-chars.mjs"
+    "cloud-chars": "node src/cloud-chars.mjs",
+    "relations": "node src/relations/cli.mjs",
+    "relations:wikidata": "node scripts/fetch-wikidata-relations.mjs"
   },
   "dependencies": {
     "opencc-js": "1.4.2"

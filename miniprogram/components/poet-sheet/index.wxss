@@ -105,6 +105,36 @@
   height: 14rpx;
   border-radius: 7rpx;
 }
+.friends {
+  margin-top: 20rpx;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+}
+.friends-label {
+  font-size: 22rpx;
+  color: #9a96ad;
+}
+.friend {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 16rpx;
+  font-size: 24rpx;
+  color: #cfcade;
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
+  border-radius: 20rpx;
+}
+.friend-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 5rpx;
+}
+.friend-rel {
+  font-size: 20rpx;
+  color: #9a96ad;
+}
 .bio {
   margin-top: 24rpx;
   font-size: 26rpx;

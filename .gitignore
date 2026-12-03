@@ -12,6 +12,7 @@ miniprogram/data/*
 !miniprogram/data/index.js
 miniprogram/pkg-data/*
 !miniprogram/pkg-data/README.md
+!miniprogram/pkg-data/relations-lib.js
 !miniprogram/pkg-data/placeholder/
 manifests/*
 !manifests/README.md

@@ -18,6 +18,7 @@ npm run verify               # 约 1 秒
 | `aggregate.mjs` + `aliases.mjs` | 诗作、作者文件 | 13441 位诗人：繁简合并、朝代、名家标记、小传、字号别名 |
 | `encode.mjs` | 以上 | stars / bios / 诗人 frame / 离线包 / catalog 的二进制编码 |
 | `build.mjs` | 以上 | `dist/poetry/v1/`、`miniprogram/data/*.js`、`miniprogram/pkg-data/*.js`、`manifests/v1.json` |
+| `relations/` + `data/` | 诗人（含全部诗题）、人工整理、两个许可宽松的快照 | `miniprogram/pkg-data/relations.js`；`npm run relations` 只重算它并打印报告；来源与规则见契约第 13 节，快照由 `scripts/extract-literati.mjs`、`npm run relations:wikidata` 重新生成 |
 | `verify.mjs` | `dist/` | 见下 |
 | `cloud-chars.mjs` | 语料 | `npm run build:cloud-chars`：统计频率最高的 256 个汉字，写入 `miniprogram/shared/cloud-chars.js`（入库；只在 `source.lock.json` 变化时需要重新生成） |
 

@@ -403,6 +403,8 @@ function fakeEngine(calls) {
     start: () => calls.push(['start']),
     stop: () => calls.push(['stop']),
     setSelected: () => {},
+    setLinks: () => {},
+    clearLinks: () => {},
     setLitStars: () => {},
     setSkin: () => {},
     setDynastyHighlight: () => {},
