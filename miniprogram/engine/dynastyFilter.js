@@ -72,48 +72,4 @@ function createDynastyFilter() {
   };
 }
 
-/**
- * Centre and extent of the stars of the chosen dynasties, for framing the camera. The radius is the 96th
- * percentile of the distance from the centroid, so a few outliers do not zoom the view out.
- * @param {{count: number, positions: Float32Array, dynasty: Uint8Array}} stars
- * @returns {{target: [number, number, number], radius: number, count: number}}
- */
-function frameOfDynasties(stars, mask) {
-  const m = normalizeMask(mask);
-  let n = 0;
-  let sx = 0;
-  let sy = 0;
-  let sz = 0;
-  for (let i = 0; i < stars.count; i++) {
-    if (!(m & (1 << stars.dynasty[i]))) continue;
-    sx += stars.positions[i * 3];
-    sy += stars.positions[i * 3 + 1];
-    sz += stars.positions[i * 3 + 2];
-    n++;
-  }
-  if (!n) return { target: [0, -6, 0], radius: 0, count: 0 };
-  const cx = sx / n;
-  const cy = sy / n;
-  const cz = sz / n;
-  const dist = new Float32Array(n);
-  let k = 0;
-  for (let i = 0; i < stars.count; i++) {
-    if (!(m & (1 << stars.dynasty[i]))) continue;
-    dist[k++] = Math.hypot(stars.positions[i * 3] - cx, stars.positions[i * 3 + 1] - cy, stars.positions[i * 3 + 2] - cz);
-  }
-  dist.sort();
-  const radius = dist[Math.min(n - 1, Math.floor(n * 0.96))];
-  return { target: [cx, cy, cz], radius, count: n };
-}
-
-/**
- * Camera distance that frames `radius` across the narrower side of the view (a little tighter than edge to
- * edge: the outer arms may touch the screen edge), clamped to a range that stays calm.
- */
-function distanceForRadius(radius, aspect, fovRad) {
-  const tanV = Math.tan(fovRad / 2);
-  const tanH = tanV * Math.max(0.2, aspect);
-  return Math.min(280, Math.max(42, (radius * 0.78) / Math.min(tanV, tanH)));
-}
-
-module.exports = { ALL_MASK, DYNASTY_COUNT, FADE_TAU_MS, normalizeMask, createDynastyFilter, frameOfDynasties, distanceForRadius };
+module.exports = { ALL_MASK, DYNASTY_COUNT, FADE_TAU_MS, normalizeMask, createDynastyFilter };

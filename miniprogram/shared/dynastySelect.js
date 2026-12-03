@@ -33,19 +33,25 @@ function withDynasty(mask, code) {
   return normalize(normalize(mask) | (1 << code));
 }
 
-/** Poets per dynasty code, from the star data. */
-function countsByDynasty(stars) {
-  const counts = new Array(DYNASTIES.length).fill(0);
-  for (let i = 0; i < stars.count; i++) counts[stars.dynasty[i]] += 1;
-  return counts;
+/** Poets and poems per dynasty code, from the star data (the same figures as the dynasty packs in the manifest). */
+function statsByDynasty(stars) {
+  const poets = new Array(DYNASTIES.length).fill(0);
+  const poems = new Array(DYNASTIES.length).fill(0);
+  for (let i = 0; i < stars.count; i++) {
+    poets[stars.dynasty[i]] += 1;
+    poems[stars.dynasty[i]] += stars.poemCounts[i];
+  }
+  return { poets, poems };
 }
 
-function poetTotal(mask, counts) {
-  return codesOf(mask).reduce((sum, code) => sum + (counts[code] || 0), 0);
+/** Poets and poems of the chosen dynasties together (all dynasties: the whole library). */
+function totalsOf(mask, stats) {
+  const codes = codesOf(mask);
+  return { poets: codes.reduce((n, c) => n + stats.poets[c], 0), poems: codes.reduce((n, c) => n + stats.poems[c], 0) };
 }
 
 /** One entry per dynasty for the strip and the panel legend. */
-function chipsOf(mask, counts) {
+function chipsOf(mask, stats) {
   const active = !isAll(mask);
   return DYNASTIES.map((d) => {
     const on = hasDynasty(mask, d.code);
@@ -54,20 +60,25 @@ function chipsOf(mask, counts) {
       name: d.name,
       color: d.color,
       on,
-      count: counts[d.code] || 0,
-      // The border and glow only appear while filtering: the default (all on) stays quiet.
+      count: stats.poets[d.code] || 0,
+      // The border and glow only appear while a view is chosen: the default (all on) stays quiet.
       style: on && active ? `border-color: ${d.color}99; box-shadow: 0 0 16rpx ${d.color}40;` : '',
       dotStyle: `background: ${d.color}; color: ${d.color};`,
     };
   });
 }
 
-/** "只看 唐、宋 · 13,192 位诗人" while filtering, '' when everything is shown. */
-function summaryOf(mask, counts) {
+/** Names the view: "唐星图", "唐、宋星图", "4 个朝代星图"; '' when everything is shown. */
+function summaryOf(mask) {
   if (isAll(mask)) return '';
   const codes = codesOf(mask);
-  const names = codes.length <= MAX_NAMED ? codes.map((c) => DYNASTIES[c].name).join('、') : `${codes.length} 个朝代`;
-  return `只看 ${names} · ${formatInt(poetTotal(mask, counts))} 位诗人`;
+  return `${codes.length <= MAX_NAMED ? codes.map((c) => DYNASTIES[c].name).join('、') : `${codes.length} 个朝代`}星图`;
 }
 
-module.exports = { ALL_MASK, normalize, hasDynasty, isAll, codesOf, toggleMask, withDynasty, countsByDynasty, poetTotal, chipsOf, summaryOf };
+/** The view with its totals, for places where the top counters are not visible: "唐星图 · 3,551 位诗人 · 56,946 首". */
+function detailOf(mask, stats) {
+  const t = totalsOf(mask, stats);
+  return `${summaryOf(mask)} · ${formatInt(t.poets)} 位诗人 · ${formatInt(t.poems)} 首`;
+}
+
+module.exports = { ALL_MASK, normalize, hasDynasty, isAll, codesOf, toggleMask, withDynasty, statsByDynasty, totalsOf, chipsOf, summaryOf, detailOf };

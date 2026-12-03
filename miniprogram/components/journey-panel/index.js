@@ -32,7 +32,7 @@ function ringStyle(i, color, lit, total, m) {
 Component({
   properties: {
     open: { type: Boolean, value: false },
-    // Dynasties currently shown on the star map (7-bit mask). The legend below the rings is its second entry point.
+    // Dynasties the star map is made of (7-bit mask). The legend below the rings is its second entry point.
     filterMask: { type: Number, value: 0x7f },
   },
 
@@ -137,12 +137,12 @@ Component({
       this.triggerEvent('skinchange', { id });
     },
 
-    /** A legend label was tapped: the star map shows only the chosen dynasties (the page owns the selection). */
+    /** A legend label was tapped: the star map becomes a galaxy of the chosen dynasties (the page owns the selection). */
     pickDynasty(e) {
       const code = Number(e.currentTarget.dataset.code);
       const next = sel.toggleMask(this.properties.filterMask, code);
       this.triggerEvent('dynasty', { code });
-      this.whisper(sel.isAll(next) ? '星图显示全部朝代' : sel.summaryOf(next, sel.countsByDynasty(data.getStars())));
+      this.whisper(sel.isAll(next) ? '回到全部朝代的星图' : sel.detailOf(next, sel.statsByDynasty(data.getStars())));
     },
 
     whisper(text) {

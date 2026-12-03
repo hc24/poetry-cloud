@@ -1,6 +1,6 @@
-// Quiet dynasty strip under the top bar: a row of small capsules that slides sideways, one per dynasty,
-// plus a one-line status with 清除 while the map is filtered. Presentational: the page owns the selection
-// (shared/dynastySelect.js) and the engine filter. Events: toggle { code }, all.
+// Quiet dynasty strip under the top counters: a row of small capsules that slides sideways, one per dynasty,
+// plus a status line naming the chosen galaxy with 回到全部. Presentational: the page owns the selection
+// (shared/dynastySelect.js) and the engine. Events: toggle { code }, all.
 Component({
   properties: {
     chips: { type: Array, value: [] },

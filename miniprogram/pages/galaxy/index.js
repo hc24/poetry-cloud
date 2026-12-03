@@ -13,7 +13,6 @@ const { filterData, filterMethods } = require('./filter');
 const { relationsMethods } = require('./relations');
 
 const LABEL_LIMIT = 14;
-const LABEL_CANDIDATES = 300;
 
 function windowInfo() {
   if (wx.getWindowInfo) return wx.getWindowInfo();
@@ -40,7 +39,7 @@ Page({
     focusPoemIndex: -1,
     labels: [],
     labelsVisible: false,
-    bar: { statusBarHeight: 20, top: 26, height: 32, left: 16, right: 110, bottom: 58 },
+    bar: { statusBarHeight: 20, top: 26, height: 32, left: 16, right: 110, bottom: 58, stripTop: 89, stripBottom: 148 },
     showOnboarding: false,
     poetCount: 0,
     poemCount: 0,
@@ -72,13 +71,7 @@ Page({
       return;
     }
     this.stars = stars;
-    let poems = 0;
-    for (let i = 0; i < stars.count; i++) poems += stars.poemCounts[i];
-    this.setData({ poetCount: stars.count, poemCount: poems });
-    this.labelCandidates = [];
-    for (let i = 0; i < stars.count && this.labelCandidates.length < LABEL_CANDIDATES; i++) {
-      if (stars.flags[i] & C.POET_FLAG.FAMOUS) this.labelCandidates.push(i);
-    }
+    this.filterRefresh();
 
     wx.createSelectorQuery()
       .select('#galaxy')
@@ -282,7 +275,8 @@ Page({
   async flyAndOpen(payload) {
     if (!this.engine || !payload || payload.poetIndex < 0) return;
     if (this.data.poetIndex >= 0) this.setData({ poetIndex: -1 });
-    this.filterShowPoet(payload.poetIndex);
+    await this.filterShowPoet(payload.poetIndex);
+    if (!this.engine) return;
     this.engine.start();
     this.engine.setSelected(payload.poetIndex);
     this.relationsShow(payload.poetIndex);

@@ -4,6 +4,10 @@
 const FALLBACK_CAPSULE = { width: 87, height: 32, rightGap: 7, topGap: 6 };
 const GAP_TO_CAPSULE = 10;
 const SIDE_MARGIN = 16;
+// The brand block is the title row (capsule height) plus the counters line under it (22rpx type, 1.5 line height).
+const COUNTER_RPX = 22 * 1.5 + 4;
+const STRIP_GAP = 12; // air between the counters and the dynasty strip
+const STRIP_RPX = 76 + 42; // strip row plus its status line (components/dynasty-filter)
 
 function validRect(m) {
   return !!m && m.width > 0 && m.height > 0 && m.right > m.left && m.bottom > m.top;
@@ -31,6 +35,9 @@ function computeTopbar(win, menu) {
     // Distance from the right screen edge to the controls: they end GAP_TO_CAPSULE px before the capsule.
     right: Math.max(SIDE_MARGIN, Math.round(windowWidth - rect.left + GAP_TO_CAPSULE)),
     capsuleLeft: Math.round(rect.left),
+    // Dynasty strip: clear of the capsule row and of the counters under the title; stripBottom includes its status line.
+    stripTop: Math.round(rect.bottom + (COUNTER_RPX * windowWidth) / 750 + STRIP_GAP),
+    stripBottom: Math.round(rect.bottom + (COUNTER_RPX * windowWidth) / 750 + STRIP_GAP + (STRIP_RPX * windowWidth) / 750),
     // Y below the whole bar, for content that must not slide under it.
     bottom: Math.round(rect.bottom),
   };

@@ -78,7 +78,7 @@
     active="{{filterActive}}"
     summary="{{filterSummary}}"
     away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen || cloudOn || favOpen}}"
-    top="{{bar.bottom + 8}}"
+    top="{{bar.stripTop}}"
     bind:toggle="onFilterToggle"
     bind:all="onFilterAll"
   />

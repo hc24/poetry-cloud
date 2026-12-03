@@ -86,6 +86,7 @@ const cloudMethods = {
       this.clearFish();
       this.setData({ cloudOn: false });
       this.engine.setCloudMode(false);
+      this.filterAfterCloud();
       this.cloudHideTimer = setTimeout(() => this.setData({ cloudShow: false }), HIDE_COUNTER_MS);
     }
   },

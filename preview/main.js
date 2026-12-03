@@ -75,6 +75,7 @@ async function main() {
   });
   if (location.hash.includes('cloud')) engine.setCloudMode(true);
   window.__stars = stars;
+  window.__layoutView = require('../miniprogram/pkg-data/view-layout').layoutView;
 
   $('stats').textContent = `${stars.count.toLocaleString()} 位诗人 · ${manifest.totals.poems.toLocaleString()} 首 · 解析 ${parseMs.toFixed(0)}ms`;
   $('loading').hidden = true;

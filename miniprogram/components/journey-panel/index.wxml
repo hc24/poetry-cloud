@@ -15,7 +15,7 @@
           </view>
 
           <view class="legend" style="margin-top: {{m.gap}}rpx;">
-            <view wx:for="{{rings}}" wx:key="name" class="chip {{chipOff[index] ? 'off' : ''}}" style="animation-delay: {{index * 0.07 + 0.5}}s;" hover-class="dim" data-code="{{index}}" bindtap="pickDynasty" aria-role="button" aria-label="{{item.name}}，轻点只看这个朝代的星">
+            <view wx:for="{{rings}}" wx:key="name" class="chip {{chipOff[index] ? 'off' : ''}}" style="animation-delay: {{index * 0.07 + 0.5}}s;" hover-class="dim" data-code="{{index}}" bindtap="pickDynasty" aria-role="button" aria-label="{{item.name}}，轻点切换到这个朝代的星图">
               <view class="chip-top">
                 <view class="legend-dot" style="{{item.dotStyle}}"></view>
                 <text class="legend-name">{{item.name}}</text>

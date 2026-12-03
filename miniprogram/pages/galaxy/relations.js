@@ -28,7 +28,7 @@ const relationsMethods = {
       let count = 0;
       try {
         const list = index ? index.neighbors(poetIndex) : [];
-        const links = list.length ? index.links(poetIndex, this.stars) : null;
+        const links = list.length ? index.links(poetIndex, this.viewStars()) : null;
         this.engine.setLinks(links && links.vertices, links && links.halo);
         count = list.length;
         this.relationsReport(poetIndex, index, count);

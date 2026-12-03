@@ -1,5 +1,5 @@
 <view class="wrap {{away ? 'away' : ''}} {{active ? 'active' : ''}}" style="top: {{top}}px;">
-  <scroll-view class="strip" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" aria-label="按朝代筛选星图">
+  <scroll-view class="strip" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" aria-label="按朝代切换星图">
     <view class="hit" hover-class="pressed" bindtap="onAll" aria-role="button" aria-label="全部朝代">
       <view class="chip all {{active ? '' : 'on'}}"><text class="name">全部</text></view>
     </view>
@@ -21,6 +21,6 @@
   </scroll-view>
   <view class="status">
     <text class="summary">{{summary}}</text>
-    <view class="clear" hover-class="pressed" bindtap="onAll" aria-role="button" aria-label="清除筛选，显示全部朝代"><text>清除</text></view>
+    <view class="clear" hover-class="pressed" bindtap="onAll" aria-role="button" aria-label="回到全部朝代的星图"><text>回到全部</text></view>
   </view>
 </view>

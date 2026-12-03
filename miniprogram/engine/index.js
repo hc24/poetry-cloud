@@ -10,8 +10,11 @@ const { createProgram, createBuffer, bindAttrib } = require('./gl');
 const { createCamera, FOV } = require('./camera');
 const { createGestures } = require('./gestures');
 const dynastyFilter = require('./dynastyFilter');
+const { createMorph } = require('./morph');
 const { createLinkLayer, LINK_SETTLE_MS } = require('./links');
 
+// Stars fly to a new layout (setLayout) over this long; the host times its camera flight to match.
+const LAYOUT_MS = 1300;
 const LOW_QUALITY_STARS = 4000;
 const DUST_COUNT = 6000;
 const DUST_SLOT = 7;
@@ -142,6 +145,12 @@ function createEngine(host, options) {
   const lightingUp = new Map();
   // Dynasty filter (setDynastyFilter): per-dynasty fades live in a uniform array, no buffer is touched.
   const filter = dynastyFilter.createDynastyFilter();
+  // Layout (setLayout): the positions stars rest at; a second GPU buffer holds the morph target.
+  const morph = createMorph(stars.positions, stars.seeds);
+  let wantedLayout = null;
+  let wantedScale = 1;
+  const sizeMul = { from: 1, to: 1 };
+  let viewBuffer = null;
 
   // 诗云模式: a layer of character sprites, built lazily on first use and skipped entirely while off.
   const cloudCtl = cloudLogic.createCloudController();
@@ -198,8 +207,9 @@ function createEngine(host, options) {
     cameraDirty = true;
   }
 
-  function bindStarAttribs(set) {
+  function bindStarAttribs(set, posTo) {
     bindAttrib(gl, starProg.attribs.aPos, set.pos, 3);
+    bindAttrib(gl, starProg.attribs.aPosTo, posTo || set.pos, 3);
     bindAttrib(gl, starProg.attribs.aColor, set.color, 3);
     bindAttrib(gl, starProg.attribs.aSize, set.size, 1);
     bindAttrib(gl, starProg.attribs.aSeed, set.seed, 1);
@@ -225,7 +235,11 @@ function createEngine(host, options) {
     gl.uniform1f(u.uMinPoint, 1.25 * pixelRatio);
     gl.uniform1f(u.uMaxPoint, maxPoint);
     gl.uniform1fv(u.uDim, dim);
-    gl.uniform1fv(u.uShow, filter.show);
+    gl.uniform4f(u.uShowA, filter.show[0], filter.show[1], filter.show[2], filter.show[3]);
+    gl.uniform4f(u.uShowB, filter.show[4], filter.show[5], filter.show[6], filter.show[7]);
+    const mk = morph.progress();
+    gl.uniform1f(u.uMorph, mk);
+    gl.uniform1f(u.uMul, sizeMul.from + (sizeMul.to - sizeMul.from) * mk * mk * (3 - 2 * mk));
     gl.uniform1f(u.uUnlit, unlitLevel);
     gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
     gl.uniform1f(u.uBoost, 1 + 0.45 * smooth01(cloud.progress));
@@ -237,7 +251,7 @@ function createEngine(host, options) {
       gl.drawArrays(gl.POINTS, 0, DUST_COUNT);
     }
     gl.uniform1f(u.uTwinkle, quality === 'high' ? 1 : 0);
-    bindStarAttribs(buffers);
+    bindStarAttribs(buffers, viewBuffer);
     gl.drawArrays(gl.POINTS, 0, drawCount());
 
     if (cloud.progress > 0) drawCloud(t);
@@ -249,9 +263,10 @@ function createEngine(host, options) {
     }
 
     if (selected >= 0 && filter.opacity(stars.dynasty[selected]) > 0.05) {
-      ringPos[0] = stars.positions[selected * 3];
-      ringPos[1] = stars.positions[selected * 3 + 1];
-      ringPos[2] = stars.positions[selected * 3 + 2];
+      const at = morph.pos();
+      ringPos[0] = at[selected * 3];
+      ringPos[1] = at[selected * 3 + 1];
+      ringPos[2] = at[selected * 3 + 2];
       gl.useProgram(ringProg.program);
       gl.bindBuffer(gl.ARRAY_BUFFER, ringBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, ringPos, gl.DYNAMIC_DRAW);
@@ -487,6 +502,7 @@ function createEngine(host, options) {
     }
     stepLightUp(now);
     filter.step(dt);
+    morph.step(dt);
     cloud.progress = cloudCtl.progressAt(now);
     stepCloud(dt);
     links.step(dt);
@@ -498,7 +514,9 @@ function createEngine(host, options) {
   function pickStar(x, y, radiusPx = 12) {
     const vp = camera.viewProj;
     const v = camera.view;
-    const pos = stars.positions;
+    // Stars are in flight while the layout morphs: nothing to tap until they settle.
+    if (morph.moving()) return { index: -1, distance: Infinity };
+    const pos = morph.pos();
     let best = -1;
     let bestScore = Infinity;
     let bestD = Infinity;
@@ -536,15 +554,35 @@ function createEngine(host, options) {
   function project(i) {
     const vp = camera.viewProj;
     const v = camera.view;
-    const px = stars.positions[i * 3];
-    const py = stars.positions[i * 3 + 1];
-    const pz = stars.positions[i * 3 + 2];
+    const at = morph.pos();
+    const px = at[i * 3];
+    const py = at[i * 3 + 1];
+    const pz = at[i * 3 + 2];
     const w = vp[3] * px + vp[7] * py + vp[11] * pz + vp[15];
     const viewZ = -(v[2] * px + v[6] * py + v[10] * pz + v[14]);
     if (w <= 0.1) return { x: 0, y: 0, visible: false, radius: 0 };
     const x = ((vp[0] * px + vp[4] * py + vp[8] * pz + vp[12]) / w * 0.5 + 0.5) * width;
     const y = (0.5 - (vp[1] * px + vp[5] * py + vp[9] * pz + vp[13]) / w * 0.5) * height;
     return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height, radius: apparentRadiusCss(i, viewZ) };
+  }
+
+  /** Uploads the morph source and target (two 3 floats per star, once per change; the morph itself runs in the shader). */
+  function applyLayout(immediate) {
+    const home = cloudCtl.target() === 1 || !wantedLayout;
+    const next = home ? stars.positions : wantedLayout;
+    const scale = home ? 1 : wantedScale;
+    if (next === morph.pos() && scale === sizeMul.to) return;
+    // The multiplier flies with the stars: from what is drawn now (mid-flight blend included) to the new value.
+    const k = morph.progress();
+    sizeMul.from = sizeMul.from + (sizeMul.to - sizeMul.from) * k * k * (3 - 2 * k);
+    sizeMul.to = scale;
+    const { from, to } = morph.retarget(next, immediate ? 0 : LAYOUT_MS);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.pos);
+    gl.bufferData(gl.ARRAY_BUFFER, from, gl.DYNAMIC_DRAW);
+    if (!viewBuffer) viewBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, viewBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, to, gl.DYNAMIC_DRAW);
+    cameraDirty = true;
   }
 
   const gestures = createGestures(camera, {
@@ -581,6 +619,7 @@ function createEngine(host, options) {
       engine.stop();
       disposed = true;
       for (const b of Object.values(buffers)) gl.deleteBuffer(b);
+      if (viewBuffer) gl.deleteBuffer(viewBuffer);
       for (const b of Object.values(dustBuffers)) gl.deleteBuffer(b);
       gl.deleteBuffer(ringBuffer);
       links.dispose();
@@ -615,7 +654,8 @@ function createEngine(host, options) {
       lastInteract = host.now();
       // Far enough that neighbouring stars stay points instead of blooming into discs.
       const distance = opts.distance || Math.min(90, Math.max(50, 44 + stars.sizes[i] * 2.2));
-      const target = [stars.positions[i * 3], stars.positions[i * 3 + 1], stars.positions[i * 3 + 2]];
+      const at = morph.pos();
+      const target = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]];
       return camera.animateTo({ target, distance, pitch: 0.32 }, opts.durationMs || 1200, host.now());
     },
     setSelected(i) {
@@ -625,7 +665,7 @@ function createEngine(host, options) {
       halo = haloStars || [];
       gl.bindBuffer(gl.ARRAY_BUFFER, haloBuffer);
       const pos = new Float32Array(halo.length * 3);
-      halo.forEach((i, n) => pos.set(stars.positions.subarray(i * 3, i * 3 + 3), n * 3));
+      halo.forEach((i, n) => pos.set(morph.pos().subarray(i * 3, i * 3 + 3), n * 3));
       gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
       links.set(vertices || null);
     },
@@ -640,7 +680,7 @@ function createEngine(host, options) {
       const { pitch, yaw, distance } = camera.state;
       const lift = (1 - 2 * screenY) * distance * Math.tan(FOV / 2);
       const up = [-Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), -Math.sin(pitch) * Math.cos(yaw)];
-      const target = [0, 1, 2].map((k) => stars.positions[i * 3 + k] - up[k] * lift);
+      const target = [0, 1, 2].map((k) => morph.pos()[i * 3 + k] - up[k] * lift);
       return camera.animateTo({ target }, opts.durationMs || 700, host.now());
     },
     linkSettleMs: LINK_SETTLE_MS,
@@ -665,6 +705,7 @@ function createEngine(host, options) {
     setCloudMode(on) {
       cloudCtl.setTarget(!!on, host.now());
       filter.setSuspended(!!on);
+      applyLayout(false);
       if (!on) cloud.pickTarget = 0;
       if (on) ensureCloud();
     },
@@ -745,23 +786,16 @@ function createEngine(host, options) {
       return i >= 0 && i < stars.count && filter.pickable(stars.dynasty[i]);
     },
     /**
-     * Camera framing of the given dynasties (default: the current filter): target and distance, or null when empty.
-     * @returns {{target: [number, number, number], distance: number, count: number} | null}
+     * Layout: positions (3 floats per star, same order as stars.positions) the stars fly to over about 1.3 s, staggered
+     * per star on the GPU; null returns to the default layout. 诗云模式 always uses the default layout and the chosen
+     * one comes back afterwards. Picking pauses while stars are in flight. `starScale` enlarges the small stars of a sparse galaxy.
      */
-    frameDynasties(mask) {
-      const m = mask === undefined ? filter.getMask() : mask;
-      if (dynastyFilter.normalizeMask(m) === dynastyFilter.ALL_MASK) return { target: [0, -6, 0], distance: 250, count: stars.count };
-      const f = dynastyFilter.frameOfDynasties(stars, m);
-      if (!f.count) return null;
-      return { target: f.target, distance: dynastyFilter.distanceForRadius(f.radius, width / Math.max(1, height), FOV), count: f.count };
+    setLayout(positions, opts = {}) {
+      wantedLayout = positions && positions.length === stars.count * 3 ? positions : null;
+      wantedScale = (opts.starScale > 0 && opts.starScale) || 1;
+      applyLayout(!!opts.immediate);
     },
-    /** Gently flies to the centre of the chosen dynasties (default: the current filter), keeping yaw and pitch. A touch interrupts it. */
-    flyToDynasties(mask, opts = {}) {
-      const f = engine.frameDynasties(mask);
-      if (!f) return Promise.resolve();
-      lastInteract = host.now();
-      return camera.animateTo({ target: f.target, distance: f.distance }, opts.durationMs || 1300, host.now());
-    },
+    layoutMs: LAYOUT_MS,
     setDynastyHighlight(mask) {
       for (let d = 0; d < 7; d++) dim[d] = mask & (1 << d) ? 1 : DIM_LEVEL;
       dim[DUST_SLOT] = 1;

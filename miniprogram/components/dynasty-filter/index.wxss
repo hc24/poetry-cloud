@@ -1,7 +1,7 @@
 .wrap {
   position: fixed;
   left: 12px;
-  right: calc(88rpx + 20px);
+  right: calc(88rpx + 30px);
   opacity: 1;
   transition: opacity 0.6s ease-out;
 }

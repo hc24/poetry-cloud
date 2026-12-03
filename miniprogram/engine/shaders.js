@@ -3,11 +3,14 @@
 const STAR_VS = `
 precision mediump float;
 attribute vec3 aPos;
+attribute vec3 aPosTo;
 attribute vec3 aColor;
 attribute float aSize;
 attribute float aSeed;
 attribute float aDyn;
 attribute float aLit;
+uniform float uMorph;
+uniform float uMul;
 uniform mat4 uView;
 uniform mat4 uProj;
 uniform float uTime;
@@ -16,16 +19,28 @@ uniform float uTwinkle;
 uniform float uMinPoint;
 uniform float uMaxPoint;
 uniform float uDim[8];
-uniform float uShow[8];
+uniform vec4 uShowA;
+uniform vec4 uShowB;
 uniform float uUnlit;
 uniform vec3 uTint;
 uniform float uBoost;
 uniform float uCalm;
 varying vec3 vColor;
 varying float vAlpha;
+// Opacity of a dynasty, 0..1 (the dust is always 1): uShowA holds dynasties 0..3, uShowB 4..6. No uniform array indexing.
+float showOf(float d) {
+  if (d < 0.5) return uShowA.x;
+  if (d < 1.5) return uShowA.y;
+  if (d < 2.5) return uShowA.z;
+  if (d < 3.5) return uShowA.w;
+  if (d < 4.5) return uShowB.x;
+  if (d < 5.5) return uShowB.y;
+  if (d < 6.5) return uShowB.z;
+  return 1.0;
+}
 void main() {
-  // Dynasty filter: uShow is 0..1 per dynasty (dust slot is always 1). Hidden stars leave the clip volume.
-  float show = uShow[int(aDyn + 0.5)];
+  // Dynasty filter: hidden stars leave the clip volume.
+  float show = showOf(aDyn);
   if (show < 0.004) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 0.0;
@@ -33,17 +48,23 @@ void main() {
     vAlpha = 0.0;
     return;
   }
-  vec4 mv = uView * vec4(aPos, 1.0);
+  // Layout morph: each star flies from aPos to aPosTo, staggered by its seed (same curve as engine/morph.js).
+  float mk = clamp((uMorph - aSeed * 0.4) / 0.6, 0.0, 1.0);
+  vec4 mv = uView * vec4(mix(aPos, aPosTo, mk * mk * (3.0 - 2.0 * mk)), 1.0);
   gl_Position = uProj * mv;
   // aLit: 0 = unread, 1 = lit. uUnlit is 1.0 when the light-up feature is off. Dust (dyn slot 7) is never dimmed.
   float lit = aDyn > 6.5 ? 1.0 : aLit;
   float boost = aDyn > 6.5 ? 1.0 : 1.0 + 0.5 * aLit;
   float level = mix(uUnlit, 1.0, lit) * boost;
-  float size = aSize * (1.0 + 0.35 * aLit) * (0.6 + 0.4 * show) * uSizeScale / max(-mv.z, 0.1);
+  // A sparser galaxy (a single dynasty) makes its small stars bigger so it does not look empty; big stars keep their size.
+  float grow = aDyn > 6.5 ? 1.0 : mix(uMul, 1.0, smoothstep(3.0, 8.0, aSize));
+  float size = aSize * grow * (1.0 + 0.35 * aLit) * (0.6 + 0.4 * show) * uSizeScale / max(-mv.z, 0.1);
   gl_PointSize = clamp(size, uMinPoint, uMaxPoint);
   float tw = mix(1.0, 0.72 + 0.28 * sin(uTime * 0.7 + aSeed * 6.2832), uTwinkle);
   float dim = uDim[int(aDyn + 0.5)];
-  vColor = aColor * uTint * dim * level * uBoost * (1.0 - 0.42 * uCalm);
+  // In a sparse galaxy (uMul > 1) the stars glow a little more and the background dust steps back.
+  float view = aDyn > 6.5 ? 1.0 / (uMul * uMul * uMul) : 1.0 + 0.3 * (uMul - 1.0);
+  vColor = aColor * uTint * dim * level * uBoost * view * (1.0 - 0.42 * uCalm);
   vAlpha = tw * clamp(size / uMinPoint, 0.35, 1.0) * show;
 }
 `;
