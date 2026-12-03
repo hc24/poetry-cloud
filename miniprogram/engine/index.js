@@ -689,7 +689,10 @@ function createEngine(host, options) {
     isPoetVisible(i) {
       return i >= 0 && i < stars.count && filter.pickable(stars.dynasty[i]);
     },
-    /** Camera framing of the given dynasties (default: the current filter): target and distance, or null when empty. */
+    /**
+     * Camera framing of the given dynasties (default: the current filter): target and distance, or null when empty.
+     * @returns {{target: [number, number, number], distance: number, count: number} | null}
+     */
     frameDynasties(mask) {
       const m = mask === undefined ? filter.getMask() : mask;
       if (dynastyFilter.normalizeMask(m) === dynastyFilter.ALL_MASK) return { target: [0, -6, 0], distance: 250, count: stars.count };

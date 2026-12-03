@@ -76,7 +76,7 @@ function createDynastyFilter() {
  * Centre and extent of the stars of the chosen dynasties, for framing the camera. The radius is the 96th
  * percentile of the distance from the centroid, so a few outliers do not zoom the view out.
  * @param {{count: number, positions: Float32Array, dynasty: Uint8Array}} stars
- * @returns {{target: number[], radius: number, count: number}}
+ * @returns {{target: [number, number, number], radius: number, count: number}}
  */
 function frameOfDynasties(stars, mask) {
   const m = normalizeMask(mask);
