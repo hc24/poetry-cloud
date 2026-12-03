@@ -7,6 +7,7 @@ const { formatInt } = require('../../shared/countup');
 const { SKINS, ORDER } = require('../../shared/skins');
 const { readTopbar } = require('../../shared/topbar');
 const { panelMetrics } = require('../../shared/panelLayout');
+const sel = require('../../shared/dynastySelect');
 
 const C_MILESTONES = progress.MILESTONES;
 function windowInfo() {
@@ -31,6 +32,8 @@ function ringStyle(i, color, lit, total, m) {
 Component({
   properties: {
     open: { type: Boolean, value: false },
+    // Dynasties currently shown on the star map (7-bit mask). The legend below the rings is its second entry point.
+    filterMask: { type: Number, value: 0x7f },
   },
 
   data: {
@@ -46,11 +49,15 @@ Component({
     skins: [],
     favCount: 0,
     hint: '',
+    chipOff: [false, false, false, false, false, false, false],
   },
 
   observers: {
     open(open) {
       if (open) this.refresh();
+    },
+    filterMask(mask) {
+      this.setData({ chipOff: C.DYNASTIES.map((d) => !sel.hasDynasty(mask, d.code)) });
     },
   },
 
@@ -128,6 +135,14 @@ Component({
       if (!progress.selectSkin(id)) return;
       this.setData({ skins: this.data.skins.map((s) => Object.assign({}, s, { selected: s.id === id })) });
       this.triggerEvent('skinchange', { id });
+    },
+
+    /** A legend label was tapped: the star map shows only the chosen dynasties (the page owns the selection). */
+    pickDynasty(e) {
+      const code = Number(e.currentTarget.dataset.code);
+      const next = sel.toggleMask(this.properties.filterMask, code);
+      this.triggerEvent('dynasty', { code });
+      this.whisper(sel.isAll(next) ? '星图显示全部朝代' : sel.summaryOf(next, sel.countsByDynasty(data.getStars())));
     },
 
     whisper(text) {

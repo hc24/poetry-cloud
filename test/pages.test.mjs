@@ -16,7 +16,7 @@ const MP = join(ROOT, 'miniprogram');
 const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(ROOT, 'dist', 'poetry', 'v1', 'manifest.json'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
-const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index', 'components/fish-card/index', 'components/favorites-panel/index'];
+const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index', 'components/fish-card/index', 'components/favorites-panel/index', 'components/dynasty-filter/index'];
 
 const dockAwayExpr = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8').match(/<star-dock\b[\s\S]*?away="\{\{([^"]*)\}\}"/)[1];
 const dockVisible = (data) => !new Function('scope', `with (scope) { return (${dockAwayExpr}); }`)(data);
@@ -35,7 +35,7 @@ test('every WXML handler exists and tags are balanced', () => {
   for (const unit of UNITS) {
     const wxml = readFileSync(join(MP, `${unit}.wxml`), 'utf8');
     assert.equal(wxmlBalanced(wxml), '', `${unit}.wxml balanced`);
-    const extras = ['journey.js', 'cloud.js'].map((f) => join(MP, `${unit.replace(/index$/, '')}${f}`));
+    const extras = ['journey.js', 'cloud.js', 'filter.js'].map((f) => join(MP, `${unit.replace(/index$/, '')}${f}`));
     const src = readFileSync(join(MP, `${unit}.js`), 'utf8') + extras.map((f) => (existsSync(f) ? readFileSync(f, 'utf8') : '')).join('\n');
     for (const h of wxmlHandlers(wxml)) {
       assert.ok(new RegExp(`\\b${h}\\s*\\(`).test(src) || new RegExp(`\\b${h}\\s*:`).test(src), `${unit}: handler ${h} defined`);

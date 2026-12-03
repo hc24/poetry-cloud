@@ -73,6 +73,16 @@
     bind:toggle="toggleCloud"
   />
 
+  <dynasty-filter
+    chips="{{filterChips}}"
+    active="{{filterActive}}"
+    summary="{{filterSummary}}"
+    away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen || cloudOn || favOpen}}"
+    top="{{bar.bottom + 8}}"
+    bind:toggle="onFilterToggle"
+    bind:all="onFilterAll"
+  />
+
   <fav-entry
     count="{{favCount}}"
     show="{{cloudOn}}"
@@ -130,7 +140,7 @@
     bind:close="onDailyClose"
   />
 
-  <journey-panel open="{{journeyOpen}}" bind:close="closeJourney" bind:skinchange="onSkinChange" bind:favorites="onJourneyFavorites" />
+  <journey-panel open="{{journeyOpen}}" filter-mask="{{filterMask}}" bind:dynasty="onFilterToggle" bind:close="closeJourney" bind:skinchange="onSkinChange" bind:favorites="onJourneyFavorites" />
 
   <fish-card
     items="{{fishItems}}"

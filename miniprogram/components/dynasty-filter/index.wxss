@@ -1,0 +1,106 @@
+.wrap {
+  position: fixed;
+  left: 12px;
+  right: calc(88rpx + 20px);
+  opacity: 1;
+  transition: opacity 0.6s ease-out;
+}
+.wrap.away {
+  opacity: 0;
+  pointer-events: none;
+}
+.strip {
+  width: 100%;
+  height: 76rpx;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 44rpx), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 44rpx), transparent 100%);
+}
+.hit {
+  display: inline-block;
+  padding: 8rpx 5rpx;
+  vertical-align: top;
+}
+.hit:last-child {
+  margin-right: 56rpx;
+}
+.pressed {
+  opacity: 0.6;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  height: 56rpx;
+  padding: 0 22rpx;
+  box-sizing: border-box;
+  border-radius: 28rpx;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(12, 14, 32, 0.42);
+  color: rgba(214, 210, 232, 0.8);
+  transition: opacity 0.35s ease-out, border-color 0.35s ease-out, box-shadow 0.35s ease-out, color 0.35s ease-out;
+}
+.dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  margin-right: 10rpx;
+  box-shadow: 0 0 10rpx currentColor;
+  transition: opacity 0.35s ease-out, transform 0.35s ease-out;
+}
+.name {
+  font-size: 23rpx;
+  letter-spacing: 3rpx;
+  line-height: 1;
+  white-space: nowrap;
+}
+.chip.all.on {
+  border-color: rgba(243, 213, 138, 0.5);
+  color: #f3e3b6;
+  box-shadow: 0 0 16rpx rgba(243, 213, 138, 0.18);
+}
+.active .chip.all {
+  opacity: 0.7;
+}
+.active .chip.on {
+  color: #fbf6ea;
+}
+.active .chip.off {
+  opacity: 0.42;
+}
+.active .chip.off .dot {
+  opacity: 0.35;
+  transform: scale(0.7);
+}
+.status {
+  display: flex;
+  align-items: center;
+  height: 40rpx;
+  margin: 2rpx 0 0 10rpx;
+  opacity: 0;
+  transform: translateY(-6rpx);
+  pointer-events: none;
+  transition: opacity 0.45s ease-out, transform 0.45s ease-out;
+}
+.active .status {
+  opacity: 1;
+  transform: translateY(0);
+}
+.active .status .clear {
+  pointer-events: auto;
+}
+.summary {
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+  color: rgba(243, 226, 176, 0.88);
+  text-shadow: 0 0 12rpx rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+.clear {
+  margin-left: 6rpx;
+  padding: 10rpx 14rpx;
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+  color: rgba(190, 184, 224, 0.95);
+  text-shadow: 0 0 12rpx rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}

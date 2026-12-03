@@ -54,7 +54,7 @@ test('the capsule clearance is kept: content starts below the close button row',
 test('legend is a compact wrapped row of chips, not a vertical list', () => {
   const wxml = read('components/journey-panel/index.wxml');
   const css = read('components/journey-panel/index.wxss');
-  assert.match(wxml, /class="chip"/);
+  assert.match(wxml, /class="chip[ "]/);
   assert.ok(!/legend-row/.test(wxml));
   assert.match(css, /\.legend \{[^}]*flex-wrap: wrap/);
   assert.match(css, /\.chip \{[^}]*width: 25%/);

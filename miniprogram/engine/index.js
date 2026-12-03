@@ -7,8 +7,9 @@ const M = require('./math');
 const { STAR_VS, STAR_FS, RING_VS, RING_FS, CLOUD_VS, CLOUD_FS } = require('./shaders');
 const cloudLogic = require('../shared/cloud');
 const { createProgram, createBuffer, bindAttrib } = require('./gl');
-const { createCamera } = require('./camera');
+const { createCamera, FOV } = require('./camera');
 const { createGestures } = require('./gestures');
+const dynastyFilter = require('./dynastyFilter');
 
 const LOW_QUALITY_STARS = 4000;
 const DUST_COUNT = 6000;
@@ -135,6 +136,8 @@ function createEngine(host, options) {
   let tint = [1, 1, 1];
   let clearColor = CLEAR_COLOR;
   const lightingUp = new Map();
+  // Dynasty filter (setDynastyFilter): per-dynasty fades live in a uniform array, no buffer is touched.
+  const filter = dynastyFilter.createDynastyFilter();
 
   // 诗云模式: a layer of character sprites, built lazily on first use and skipped entirely while off.
   const cloudCtl = cloudLogic.createCloudController();
@@ -218,6 +221,7 @@ function createEngine(host, options) {
     gl.uniform1f(u.uMinPoint, 1.25 * pixelRatio);
     gl.uniform1f(u.uMaxPoint, maxPoint);
     gl.uniform1fv(u.uDim, dim);
+    gl.uniform1fv(u.uShow, filter.show);
     gl.uniform1f(u.uUnlit, unlitLevel);
     gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
     gl.uniform1f(u.uBoost, 1 + 0.45 * smooth01(cloud.progress));
@@ -234,7 +238,7 @@ function createEngine(host, options) {
 
     if (cloud.progress > 0) drawCloud(t);
 
-    if (selected >= 0) {
+    if (selected >= 0 && filter.opacity(stars.dynasty[selected]) > 0.05) {
       ringPos[0] = stars.positions[selected * 3];
       ringPos[1] = stars.positions[selected * 3 + 1];
       ringPos[2] = stars.positions[selected * 3 + 2];
@@ -453,6 +457,7 @@ function createEngine(host, options) {
       cameraDirty = false;
     }
     stepLightUp(now);
+    filter.step(dt);
     cloud.progress = cloudCtl.progressAt(now);
     stepCloud(dt);
     render(now);
@@ -476,6 +481,7 @@ function createEngine(host, options) {
       if (w <= 0.1) continue;
       const sx = ((vp[0] * px + vp[4] * py + vp[8] * pz + vp[12]) / w * 0.5 + 0.5) * width;
       const sy = (0.5 - (vp[1] * px + vp[5] * py + vp[9] * pz + vp[13]) / w * 0.5) * height;
+      if (!filter.pickable(stars.dynasty[i])) continue;
       const dx = sx - x;
       const dy = sy - y;
       if (Math.abs(dx) > 64 || Math.abs(dy) > 64) continue;
@@ -603,6 +609,7 @@ function createEngine(host, options) {
      */
     setCloudMode(on) {
       cloudCtl.setTarget(!!on, host.now());
+      filter.setSuspended(!!on);
       if (!on) cloud.pickTarget = 0;
       if (on) ensureCloud();
     },
@@ -667,6 +674,35 @@ function createEngine(host, options) {
     setSkin(skin) {
       tint = skin && skin.tint ? skin.tint.slice(0, 3) : [1, 1, 1];
       clearColor = skin && skin.clear ? skin.clear.slice(0, 3) : CLEAR_COLOR;
+    },
+    /**
+     * Dynasty filter: only dynasties with their bit set are drawn and pickable; the others fade out in about
+     * half a second (immediate: true skips the fade). 0 means all. Suspended while 诗云模式 is on.
+     */
+    setDynastyFilter(mask, opts = {}) {
+      filter.setMask(mask, !!opts.immediate);
+    },
+    getDynastyFilter() {
+      return { mask: filter.getMask(), show: Array.from(filter.show.subarray(0, 7)) };
+    },
+    /** Whether the poet's dynasty is shown (and not still mostly faded out). */
+    isPoetVisible(i) {
+      return i >= 0 && i < stars.count && filter.pickable(stars.dynasty[i]);
+    },
+    /** Camera framing of the given dynasties (default: the current filter): target and distance, or null when empty. */
+    frameDynasties(mask) {
+      const m = mask === undefined ? filter.getMask() : mask;
+      if (dynastyFilter.normalizeMask(m) === dynastyFilter.ALL_MASK) return { target: [0, -6, 0], distance: 250, count: stars.count };
+      const f = dynastyFilter.frameOfDynasties(stars, m);
+      if (!f.count) return null;
+      return { target: f.target, distance: dynastyFilter.distanceForRadius(f.radius, width / Math.max(1, height), FOV), count: f.count };
+    },
+    /** Gently flies to the centre of the chosen dynasties (default: the current filter), keeping yaw and pitch. A touch interrupts it. */
+    flyToDynasties(mask, opts = {}) {
+      const f = engine.frameDynasties(mask);
+      if (!f) return Promise.resolve();
+      lastInteract = host.now();
+      return camera.animateTo({ target: f.target, distance: f.distance }, opts.durationMs || 1300, host.now());
     },
     setDynastyHighlight(mask) {
       for (let d = 0; d < 7; d++) dim[d] = mask & (1 << d) ? 1 : DIM_LEVEL;

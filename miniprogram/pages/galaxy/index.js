@@ -9,6 +9,7 @@ const { readTopbar } = require('../../shared/topbar');
 const share = require('../../shared/share');
 const { journeyData, journeyMethods } = require('./journey');
 const { cloudData, cloudMethods } = require('./cloud');
+const { filterData, filterMethods } = require('./filter');
 
 const LABEL_LIMIT = 14;
 const LABEL_CANDIDATES = 300;
@@ -25,10 +26,12 @@ function touchList(e) {
 Page({
   ...journeyMethods,
   ...cloudMethods,
+  ...filterMethods,
 
   data: {
     ...journeyData,
     ...cloudData,
+    ...filterData,
     status: 'loading',
     errorMessage: '',
     poetIndex: -1,
@@ -51,6 +54,7 @@ Page({
     if (!settings.onboarded) this.setData({ showOnboarding: true });
     this.journeyLoad();
     this.cloudLoad();
+    this.filterLoad();
   },
 
   onReady() {
@@ -112,6 +116,7 @@ Page({
         this.engine.on('cameraChange', (e) => (e.auto ? this.updateLabels() : this.scheduleLabels()));
         this.engine.on('contextLost', () => this.fail('图形上下文已丢失，请重新进入页面'));
         this.engine.setDynastyHighlight(this.highlightMask());
+        this.filterReady();
         this.engine.start();
         this.setData({ status: 'ready' });
         this.scheduleLabels();
@@ -162,6 +167,7 @@ Page({
     this.onHide();
     this.journeyUnload();
     this.cloudUnload();
+    this.filterUnload();
     clearTimeout(this.labelTimer);
     if (this.engine) this.engine.dispose();
     this.engine = null;
@@ -194,10 +200,11 @@ Page({
     if (!this.engine) return;
     const placed = [];
     const labels = [];
-    const mask = this.highlightMask();
+    const mask = this.highlightMask() & this.currentFilterMask();
+    const labelTop = this.labelTop();
     const tryPlace = (i, selected) => {
       const p = this.engine.project(i);
-      if (!p.visible || p.y < this.data.bar.bottom + 30) return;
+      if (!p.visible || p.y < labelTop) return;
       for (const q of placed) if (Math.abs(q.x - p.x) < 64 && Math.abs(q.y - p.y) < 20) return;
       placed.push(p);
       labels.push({ i, name: this.stars.nameAt(i), x: Math.round(p.x), y: Math.round(p.y), selected });
@@ -265,6 +272,7 @@ Page({
   async flyAndOpen(payload) {
     if (!this.engine || !payload || payload.poetIndex < 0) return;
     if (this.data.poetIndex >= 0) this.setData({ poetIndex: -1 });
+    this.filterShowPoet(payload.poetIndex);
     this.engine.start();
     this.engine.setSelected(payload.poetIndex);
     await this.engine.flyTo(payload.poetIndex);

@@ -12,6 +12,7 @@
     "cloud-toggle": "/components/cloud-toggle/index",
     "fish-card": "/components/fish-card/index",
     "fav-entry": "/components/fav-entry/index",
-    "favorites-panel": "/components/favorites-panel/index"
+    "favorites-panel": "/components/favorites-panel/index",
+    "dynasty-filter": "/components/dynasty-filter/index"
   }
 }

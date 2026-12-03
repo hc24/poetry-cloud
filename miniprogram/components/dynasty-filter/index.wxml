@@ -1,0 +1,26 @@
+<view class="wrap {{away ? 'away' : ''}} {{active ? 'active' : ''}}" style="top: {{top}}px;">
+  <scroll-view class="strip" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" aria-label="按朝代筛选星图">
+    <view class="hit" hover-class="pressed" bindtap="onAll" aria-role="button" aria-label="全部朝代">
+      <view class="chip all {{active ? '' : 'on'}}"><text class="name">全部</text></view>
+    </view>
+    <view
+      wx:for="{{chips}}"
+      wx:key="code"
+      class="hit"
+      hover-class="pressed"
+      data-code="{{item.code}}"
+      bindtap="onChip"
+      aria-role="button"
+      aria-label="{{item.name}}，{{item.count}} 位诗人，{{item.on ? (active ? '已选' : '显示中') : '未选'}}"
+    >
+      <view class="chip {{item.on ? 'on' : 'off'}}" style="{{item.style}}">
+        <view class="dot" style="{{item.dotStyle}}"></view>
+        <text class="name">{{item.name}}</text>
+      </view>
+    </view>
+  </scroll-view>
+  <view class="status">
+    <text class="summary">{{summary}}</text>
+    <view class="clear" hover-class="pressed" bindtap="onAll" aria-role="button" aria-label="清除筛选，显示全部朝代"><text>清除</text></view>
+  </view>
+</view>

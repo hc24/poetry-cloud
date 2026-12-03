@@ -99,7 +99,7 @@ miniprogram/
   engine/      星图渲染引擎（不依赖 wx，可在浏览器运行）
   services/    offlineStore 离线包与缓存、search 搜索、settings 设置、progress 本地进度（点亮、连续天数、皮肤、游戏统计）、daily 每日之星、gameCore / gameData 每日游戏
   pages/       galaxy 星图、search 搜索、offline 离线诗库与设置、game 每日游戏「真诗还是云诗」
-  components/  poet-sheet 诗人卡片、offline-card 离线包卡片
+  components/  poet-sheet 诗人卡片、offline-card 离线包卡片、dynasty-filter 朝代胶囊条
 brand/         小程序头像（不在 miniprogram/ 里，不占主包体积）：`avatar-1024.png`、`avatar-512.png`、`avatar-144.png`（正方形 PNG，均小于 2MB）和圆形裁切预览 `avatar-circle-preview.png`
 pipeline/      数据构建与校验（Node），锁定上游 commit
 deploy/        nginx 配置、上传脚本、上线复核
@@ -116,7 +116,7 @@ docs/          接口契约与示例
 - **契约**：编码、二进制布局、星图布局、manifest Schema，以及「仓库里没有诗词数据」的检查。不需要构建数据。
 - **服务**：在本地起一个支持 Range 的服务器，用 Node 实现的 `wx` 接口跑真实下载——小包整包下载、大包分片、暂停后「重启」续传、服务器不支持 Range 时的退化、校验失败、单诗人缓存、搜索与筛选。
 - **页面**：用一个最小的小程序运行时加载每个页面和组件，检查 WXML 里绑定的事件都有实现，并驱动搜索、诗人卡片、离线诗库的主要流程。
-- **交互与配置**：在 Node 里执行两个 WXS 模块（卡片拖拽、搜索标签指示条）、胶囊布局和分享卡片；`test/progress.test.mjs`（连续天数边界、皮肤解锁、里程碑）、`test/daily.test.mjs`（每日之星的确定性、诗签绘制、星轨与皮肤）、`test/engine-light.test.mjs`（点亮与皮肤的引擎接口，用假 WebGL 上下文）；`test/dock.test.mjs`（星坞引导、提示小点状态）、`test/countup.test.mjs` 覆盖数字滚动的插值、格式化、定时器和组件；`test/app-config.test.mjs` 检查 app.json 的页面、分包、preloadRule 和包体积。
+- **交互与配置**：在 Node 里执行两个 WXS 模块（卡片拖拽、搜索标签指示条）、胶囊布局和分享卡片；`test/progress.test.mjs`（连续天数边界、皮肤解锁、里程碑）、`test/daily.test.mjs`（每日之星的确定性、诗签绘制、星轨与皮肤）、`test/engine-light.test.mjs`（点亮与皮肤的引擎接口，用假 WebGL 上下文）；`test/dock.test.mjs`（星坞引导、提示小点状态）、`test/countup.test.mjs` 覆盖数字滚动的插值、格式化、定时器和组件；`test/dynasty-filter.test.mjs`（朝代筛选：引擎的淡入淡出与拾取、诗云模式下的挂起、相机取景，选择规则与保存，胶囊条、页面联动和进度面板图例）；`test/app-config.test.mjs` 检查 app.json 的页面、分包、preloadRule 和包体积。
 
 CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑全部测试。
 
@@ -125,6 +125,10 @@ CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑�
 致敬刘慈欣的《诗云》（不引用原文）。星图页胶囊下方的小图标可以把星图散成一片缓缓盘旋的汉字云（汉字取自语料里频率最高的 256 个），诗人星留作更亮的核；再点一下聚拢回星图。顶部的计数显示五言绝句总数的数量级和你读过的首数。字形用一张 1024 的图集由 GPU 点精灵绘制，粒子上限 4000，帧率不足时自动降到 2500、1200。浏览器预览里按 C 键也能切换。
 
 在诗云模式里轻点一个字，可以「从云里捞诗」：这个字会放大发光、邻近的字让开，浮现一联带它的真诗（取自内置的名家精选，同一个字再点会换另一联），上下滑动可以翻看这个字的更多诗句（每滑到新的一句轻震一下，可在收藏面板里关），可以收藏、去看这位诗人、分享；最近捞到的五句还能合成一张卡片分享。每停留看过的一首都会计入「你已读过 N 首」。
+
+## 按朝代筛选
+
+星图页顶栏下方有一条横向可滑动的朝代胶囊（全部 · 先秦 · 汉魏 · 唐 · 五代 · 宋 · 元 · 清），默认全选。从「全部」点一个朝代就只看它，再点别的朝代是加入或移除，移掉最后一个或点「全部」「清除」回到全选；条下面会写「只看 唐、宋 · 13,192 位诗人」。没选中的朝代在约半秒内淡出，不再显示、不可点击，相机会柔和地飞向所选朝代的中心（碰一下屏幕就中断）。进度面板里的朝代图例是同一个筛选的第二个入口。选择保存在 `shiyun:filter:v1`；诗云模式里仍显示整片天空，退出后恢复筛选。搜索、深链、每日之星、从云里捞到的诗要打开被筛掉的诗人时，会自动把他的朝代加进显示。引擎侧只多了一个 uniform 数组，切换不重建任何缓冲区。细节与「筛选 / 亮度 / 星云」三者的关系见 docs/contracts.md 第 9、11 节。
 
 ## 每日诗云
 

@@ -167,6 +167,11 @@ const journeyMethods = {
     }
     if (!today || token !== this.dailyToken || !this.engine) return;
     this.dailyCache = today;
+    // Today's star sits in a hidden dynasty: the automatic visit is skipped (it would rewrite the choice every day); the dock entry shows the dynasty.
+    if (this.filterHidesDynasty(today.dynasty)) {
+      if (opts.auto) return;
+      this.filterShowDynasty(today.dynasty);
+    }
     this.dailyState.markShown(dateKey);
     progress.recordActivity('daily');
     this.setData({
@@ -269,6 +274,7 @@ const journeyMethods = {
   closeJourney() {
     this.setData({ journeyOpen: false });
     if (this.engine && this.data.poetIndex < 0) this.engine.start();
+    this.filterAfterPanel();
   },
 };
 
