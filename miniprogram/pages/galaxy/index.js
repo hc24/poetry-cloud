@@ -231,10 +231,11 @@ Page({
     this.hideDaily();
     this.engine.setSelected(poetIndex);
     const linked = this.relationsShow(poetIndex);
+    const reveal = this.relationsReveal(poetIndex);
     this.setData({ poetIndex, focusPoemIndex: poemIndex >= 0 ? poemIndex : -1 });
     this.updateLabels();
-    // The sheet covers most of the canvas; stop rendering to save battery (after the lines have faded in).
-    setTimeout(() => this.data.poetIndex >= 0 && this.engine && this.engine.stop(), linked ? this.engine.linkSettleMs : 350);
+    // The sheet covers most of the canvas; stop rendering to save battery (after the star has moved up and the lines have faded in).
+    this.scheduleSheetStop(Math.max(reveal + 100, linked ? this.engine.linkSettleMs : 0));
   },
 
   onSheetClose() {

@@ -240,8 +240,10 @@ function createEngine(host, options) {
 
     if (cloud.progress > 0) drawCloud(t);
 
-    // Relation links are hidden in 诗云模式 (they fade with the cloud transition) and follow the dynasty filter of both ends.
-    if (links.active()) links.draw(camera.view, camera.proj, t, 1 - smooth01(Math.min(1, cloud.progress * 1.6)), filter.show);
+    if (links.active()) {
+      const visibility = 1 - smooth01(Math.min(1, cloud.progress * 1.6));
+      links.draw({ view: camera.view, proj: camera.proj, time: t, visibility, show: filter.show, width: Math.round(width * pixelRatio), height: Math.round(height * pixelRatio), pixelRatio });
+    }
 
     if (selected >= 0 && filter.opacity(stars.dynasty[selected]) > 0.05) {
       ringPos[0] = stars.positions[selected * 3];
@@ -596,7 +598,6 @@ function createEngine(host, options) {
     setSelected(i) {
       selected = i >= 0 && i < stars.count ? i : -1;
     },
-    /** Soft lines from star `from` to related stars (`{ to, rgb, weight }[]`); a visible set cross-fades. */
     setLinks(from, list) {
       const valid = (list || []).filter((l) => l.to >= 0 && l.to < stars.count && l.to !== from);
       if (from < 0 || from >= stars.count || !valid.length) links.clear();
@@ -605,7 +606,17 @@ function createEngine(host, options) {
     clearLinks() {
       links.clear();
     },
-    /** Milliseconds after setLinks until the line animation is over. */
+    getLinkState: () => links.state(),
+    /** Slides the camera target (zoom and angle stay) so star i appears screenY (0 top .. 1 bottom) of the way down. */
+    revealAbove(i, screenY, opts = {}) {
+      if (i < 0 || i >= stars.count) return Promise.resolve();
+      lastInteract = host.now();
+      const { pitch, yaw, distance } = camera.state;
+      const lift = (1 - 2 * screenY) * distance * Math.tan(FOV / 2);
+      const up = [-Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), -Math.sin(pitch) * Math.cos(yaw)];
+      const target = [0, 1, 2].map((k) => stars.positions[i * 3 + k] - up[k] * lift);
+      return camera.animateTo({ target }, opts.durationMs || 700, host.now());
+    },
     linkSettleMs: LINK_SETTLE_MS,
     /** flags[i] = 1 lights star i, 0 leaves it dim; null turns the light-up look off (all stars normal). */
     setLitStars(flags) {

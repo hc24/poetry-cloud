@@ -405,6 +405,8 @@ function fakeEngine(calls) {
     setSelected: () => {},
     setLinks: () => {},
     clearLinks: () => {},
+    getLinkState: () => ({ vertices: 0 }),
+    revealAbove: () => {},
     setLitStars: () => {},
     setSkin: () => {},
     setDynastyHighlight: () => {},

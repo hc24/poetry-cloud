@@ -112,10 +112,6 @@
   align-items: center;
   gap: 12rpx;
 }
-.friends-label {
-  font-size: 22rpx;
-  color: #9a96ad;
-}
 .friend {
   display: flex;
   align-items: center;
@@ -131,6 +127,7 @@
   height: 10rpx;
   border-radius: 5rpx;
 }
+.friends-label,
 .friend-rel {
   font-size: 20rpx;
   color: #9a96ad;

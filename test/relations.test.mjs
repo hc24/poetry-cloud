@@ -1,6 +1,6 @@
 // Poet relations: binary codec and lookup, title mining, curated file rules, edge scope, the generated data,
 // the link layer of the engine (fake WebGL), the page mixin and the poet sheet "诗友" row.
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -321,6 +321,7 @@ function fakeGl() {
     ACTIVE_UNIFORMS: 'nu',
     LINES: 1,
     POINTS: 0,
+    TRIANGLES: 4,
     FLOAT: 5126,
     getParameter: () => [1, 63],
     getShaderParameter: () => true,
@@ -341,6 +342,7 @@ function fakeGl() {
     uniform1f: (name, v) => (uniforms[name] = v),
     uniform1fv: (name, v) => (uniforms[name] = Array.from(v)),
     uniform3f: (name, ...v) => (uniforms[name] = v),
+    uniform2f: (name, ...v) => (uniforms[name] = v),
     drawArrays: (mode, first, count) => draws.push({ mode, count, uniforms: { ...uniforms }, program: target.current }),
   };
   const gl = new Proxy(target, { get: (t, k) => (k in t ? t[k] : () => undefined) });
@@ -372,7 +374,7 @@ function engineSetup(n = 6) {
   };
   engine.start();
   frame(16);
-  const lineDraws = () => fake.draws.filter((d) => d.mode === 1);
+  const lineDraws = () => fake.draws.filter((d) => d.mode === 4);
   return { engine, fake, frame, lineDraws };
 }
 
@@ -390,15 +392,16 @@ test('engine links: nothing is drawn until setLinks, then one draw call fades in
   frame(100);
   const draws = lineDraws();
   assert.ok(draws.length >= 2);
-  const { SEGMENTS } = require(join(MP, 'engine/links.js'));
-  assert.equal(draws[0].count, NEIGHBORS.length * SEGMENTS * 2, 'one arc of segments per neighbour, in a single call');
+  const { SEGMENTS, VERTS_PER_SEGMENT } = require(join(MP, 'engine/links.js'));
+  assert.equal(draws[0].count, NEIGHBORS.length * SEGMENTS * VERTS_PER_SEGMENT, 'one ribbon of quads per neighbour, in a single call');
+  assert.deepEqual(draws[0].uniforms.uViewport, [600, 1200], 'device pixels');
+  assert.equal(draws[0].uniforms.uHalf, 1.15 * 2, 'the ribbon is a fixed number of pixels wide, not a hairline');
   const fades = draws.map((d) => d.uniforms.uFade);
   assert.deepEqual(fades, [...fades].sort((a, b) => a - b), 'fade rises monotonically');
   assert.ok(fades[0] < fades[fades.length - 1] && fades[fades.length - 1] < 1);
   for (let k = 0; k < 20; k++) frame(100);
   assert.equal(lineDraws().pop().uniforms.uFade, 1);
   assert.ok(engine.linkSettleMs >= 1100 && engine.linkSettleMs <= 2000);
-  assert.equal(fake.draws.filter((d) => d.mode === 1).every((d) => d.program === lineDraws()[0].program), true);
 });
 
 test('engine links: geometry is uploaded once per selection, never per frame', () => {
@@ -430,7 +433,7 @@ test('engine links: clearLinks fades out and stops drawing; a new set cross-fade
   assert.equal(fake.uploads.length, uploadsBefore, 'the new set waits for the old one to fade');
   for (let k = 0; k < 10; k++) frame(200);
   assert.ok(fake.uploads.length > uploadsBefore, 'then it is uploaded');
-  assert.equal(lineDraws().pop().count, 12 * 2, 'and drawn');
+  assert.equal(lineDraws().pop().count, 12 * 6, 'and drawn');
 });
 
 test('engine links: bad targets are ignored, an empty list clears', () => {
@@ -476,8 +479,8 @@ test('engine links: the layer is cheap to build and hard-capped', () => {
   const { engine, frame, lineDraws } = engineSetup(40);
   engine.setLinks(0, Array.from({ length: 39 }, (_, i) => ({ to: i + 1, mask: REL.FRIEND, weight: 50 })));
   frame(300);
-  assert.equal(lineDraws()[0].count, links.MAX_LINKS * links.SEGMENTS * 2);
-  assert.ok(links.LINK_VS.length < 1400, 'the shader stays small');
+  assert.equal(lineDraws()[0].count, links.MAX_LINKS * links.SEGMENTS * links.VERTS_PER_SEGMENT);
+  assert.ok(links.LINK_VS.length < 2400, 'the shader stays small');
 });
 
 /* ---------- page mixin ---------- */
@@ -492,7 +495,7 @@ test('galaxy page mixin: lines are shown once per selection and hidden on close'
     const index = await loadRelations();
     assert.ok(index && index.edgeCount > 600);
     const calls = [];
-    const page = { ...relationsMethods, engine: { setLinks: (i, list) => calls.push(['set', i, list.length]), clearLinks: () => calls.push(['clear']) } };
+    const page = { ...relationsMethods, data: { poetIndex: -1 }, engine: { setLinks: (i, list) => calls.push(['set', i, list.length]), clearLinks: () => calls.push(['clear']), getLinkState: () => ({ vertices: 0 }) } };
     const { getStars } = require(join(MP, 'data/index.js'));
     const stars = getStars();
     const li = [...Array(stars.count).keys()].find((i) => stars.nameAt(i) === '李白');
@@ -562,4 +565,231 @@ test('poet sheet: 诗友 chips with the relation word, tapping one asks the page
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/* ---------- why lines did not show on a phone ---------- */
+
+test('loader: a subpackage that is not ready is retried and logged, never cached as "no data"', async () => {
+  const { createRelationsLoader } = require(join(MP, 'services/relations.js'));
+  const lib = { poetCount: 7, edges: 1 };
+  const warnings = [];
+  let tries = 0;
+  const loader = createRelationsLoader({
+    loadLib: async () => {
+      tries++;
+      if (tries <= 2) throw new Error('subpackage not downloaded yet');
+      return lib;
+    },
+    decode: (l) => ({ ...l, neighbors: () => [] }),
+    starCount: () => 7,
+    delay: async () => {},
+    warn: (m) => warnings.push(m),
+  });
+  assert.equal(loader.peek(), null);
+  const index = await loader.load();
+  assert.equal(tries, 3, 'two failures, then it worked');
+  assert.equal(index.poetCount, 7);
+  assert.equal(loader.peek(), index);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /\[relations\] subpackage not ready \(1\/4\): subpackage not downloaded yet/);
+  assert.equal(await loader.load(), index, 'loaded once, then served from memory');
+  assert.equal(tries, 3);
+});
+
+test('loader: when every attempt fails the answer is null, and the next call starts over', async () => {
+  const { createRelationsLoader } = require(join(MP, 'services/relations.js'));
+  let ready = false;
+  let tries = 0;
+  const warnings = [];
+  const loader = createRelationsLoader({
+    loadLib: async () => {
+      tries++;
+      if (!ready) throw new Error('offline');
+      return { poetCount: 3 };
+    },
+    decode: (l) => l,
+    starCount: () => 3,
+    delay: async () => {},
+    warn: (m) => warnings.push(m),
+  });
+  assert.equal(await loader.load(), null);
+  assert.equal(tries, 4);
+  assert.equal(warnings.length, 4, 'every failed attempt is reported');
+  ready = true;
+  assert.equal((await loader.load()).poetCount, 3, 'a failure is not remembered');
+  const concurrent = createRelationsLoader({ loadLib: async () => ({ poetCount: 3 }), decode: (l) => l, starCount: () => 3, warn: () => {} });
+  const [a, b] = await Promise.all([concurrent.load(), concurrent.load()]);
+  assert.equal(a, b);
+});
+
+test('loader: data built for another star list switches relations off, loudly and once', async () => {
+  const { createRelationsLoader } = require(join(MP, 'services/relations.js'));
+  const warnings = [];
+  let loads = 0;
+  const loader = createRelationsLoader({ loadLib: async () => (loads++, { poetCount: 100 }), decode: (l) => l, starCount: () => 200, delay: async () => {}, warn: (m) => warnings.push(m) });
+  assert.equal(await loader.load(), null);
+  assert.equal(await loader.load(), null);
+  assert.equal(loads, 1);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /100 poets.*200/);
+});
+
+function mixinWith(stub) {
+  const servicePath = require.resolve(join(MP, 'services/relations.js'));
+  const mixinPath = require.resolve(join(MP, 'pages/galaxy/relations.js'));
+  const saved = require.cache[servicePath];
+  require.cache[servicePath] = { id: servicePath, filename: servicePath, loaded: true, exports: stub };
+  delete require.cache[mixinPath];
+  const { relationsMethods } = require(mixinPath);
+  delete require.cache[mixinPath];
+  require.cache[servicePath] = saved;
+  return relationsMethods;
+}
+
+function fakePageEngine(log) {
+  return {
+    linkSettleMs: 1700,
+    setLinks: (i, list) => log.push(['setLinks', i, list.length]),
+    clearLinks: () => log.push(['clearLinks']),
+    getLinkState: () => ({ vertices: 144 }),
+    start: () => log.push(['start']),
+    stop: () => log.push(['stop']),
+    revealAbove: (i, y, o) => log.push(['revealAbove', i, y, o.durationMs]),
+  };
+}
+
+test('page: data that arrives after the tap draws the lines then, and wakes the renderer that was paused behind the sheet', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  mock.method(console, 'warn', () => {});
+  const info = mock.method(console, 'log', () => {});
+  try {
+    let resolve;
+    const slow = new Promise((r) => (resolve = r));
+    const index = { edgeCount: 800, neighbors: (i) => (i === 3 ? [{ to: 1, mask: 2, weight: 50 }, { to: 2, mask: 4, weight: 40 }] : []) };
+    const stub = { loadRelations: () => slow, peekRelations: () => null };
+    const log = [];
+    const page = { ...mixinWith(stub), engine: fakePageEngine(log), data: { poetIndex: 3, bar: { bottom: 80 } }, size: { height: 700 } };
+    assert.equal(page.relationsShow(3), false, 'nothing to wait for yet');
+    assert.deepEqual(log, [], 'no lines, and nothing started');
+    page.scheduleSheetStop(350);
+    mock.timers.tick(400);
+    assert.deepEqual(log.pop(), ['stop'], 'the sheet had already paused rendering');
+
+    resolve(index);
+    await slow;
+    await Promise.resolve();
+    assert.deepEqual(log.slice(0, 2), [['setLinks', 3, 2], ['start']], 'late data: lines are set and rendering resumes');
+    log.length = 0;
+    mock.timers.tick(1000);
+    assert.deepEqual(log, [], 'rendering stays on while the lines fade in');
+    mock.timers.tick(800);
+    assert.deepEqual(log, [['stop']], 'and pauses again once they are in');
+    assert.equal(info.mock.calls.length, 1);
+    assert.match(info.mock.calls[0].arguments[0], /\[relations\] ok: poet 3, edges 800, links 2, vertices 144/);
+  } finally {
+    mock.timers.reset();
+    mock.restoreAll();
+  }
+});
+
+test('page: a poet without edges and data that never loaded each log one diagnostic line, and draw nothing', async () => {
+  const warn = mock.method(console, 'warn', () => {});
+  try {
+    const log = [];
+    const empty = { edgeCount: 800, neighbors: () => [] };
+    const page = { ...mixinWith({ loadRelations: async () => empty, peekRelations: () => empty }), engine: fakePageEngine(log), data: { poetIndex: -1 } };
+    assert.equal(page.relationsShow(5), false);
+    page.relationsHide();
+    page.relationsShow(6);
+    assert.equal(warn.mock.calls.length, 1, 'once, not per selection');
+    assert.match(warn.mock.calls[0].arguments[0], /\[relations\] empty: poet 5, edges 800, links 0, vertices 144/);
+
+    const down = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: fakePageEngine([]), data: { poetIndex: 2 } };
+    down.relationsShow(2);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(warn.mock.calls.length, 2);
+    assert.match(warn.mock.calls[1].arguments[0], /\[relations\] unloaded: poet 2, edges n\/a/);
+  } finally {
+    mock.restoreAll();
+  }
+});
+
+test('page: the star is lifted into the band above the sheet', () => {
+  const log = [];
+  const page = { ...mixinWith({ loadRelations: async () => null, peekRelations: () => null }), engine: fakePageEngine(log), data: { bar: { bottom: 80 } }, size: { height: 700 } };
+  assert.equal(page.relationsReveal(9), 700);
+  const [, i, y] = log[0];
+  assert.equal(i, 9);
+  assert.ok(y > 0.15 && y < 0.3, `screenY ${y} is between the top bar and the sheet (which starts at 0.36)`);
+  const src = readFileSync(join(MP, 'pages/galaxy/index.js'), 'utf8');
+  assert.match(src, /const reveal = this\.relationsReveal\(poetIndex\)/);
+  assert.match(src, /this\.scheduleSheetStop\(Math\.max\(reveal \+ 100, linked \? this\.engine\.linkSettleMs : 0\)\)/);
+});
+
+test('engine: revealAbove puts the star where asked without changing zoom or angle', () => {
+  const { engine, frame } = engineSetup();
+  const before = engine.getCamera();
+  const star = 4;
+  for (const screenY of [0.2, 0.25, 0.7]) {
+    engine.revealAbove(star, screenY, { durationMs: 500 });
+    for (let k = 0; k < 12; k++) frame(100);
+    const p = engine.project(star);
+    assert.ok(Math.abs(p.y - screenY * 600) < 1.5, `y ${p.y} for ${screenY}`);
+  }
+  const after = engine.getCamera();
+  assert.equal(after.distance, before.distance);
+  assert.equal(after.yaw, before.yaw);
+  assert.equal(after.pitch, before.pitch);
+});
+
+test('popular poets always have lines: the index has them, the engine builds vertices, and a triangle draw follows', { skip }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'syu-pop-'));
+  try {
+    installRuntime(createWxMock({ userDataPath: dir }));
+    const { loadRelations } = require(join(MP, 'services/relations.js'));
+    const index = await loadRelations();
+    const { getStars } = require(join(MP, 'data/index.js'));
+    const stars = getStars();
+    const id = (name) => [...Array(stars.count).keys()].find((i) => stars.nameAt(i) === name);
+    const { createEngine } = require(join(MP, 'engine/index.js'));
+    const { SEGMENTS, VERTS_PER_SEGMENT } = require(join(MP, 'engine/links.js'));
+    const fake = fakeGl();
+    let t = 0;
+    const rafs = [];
+    const engine = createEngine({ gl: fake.gl, now: () => t, requestAnimationFrame: (cb) => rafs.push(cb), cancelAnimationFrame: () => {} }, { width: 390, height: 844, pixelRatio: 3, stars });
+    engine.start();
+    for (const name of ['李白', '杜甫', '苏轼', '白居易', '陆游', '王安石']) {
+      const i = id(name);
+      assert.ok(i >= 0 && i < stars.count, name);
+      const list = index.neighbors(i);
+      assert.ok(list.length >= 3, `${name} has ${list.length} neighbours`);
+      assert.ok(list.every((n) => n.to !== i && n.to < stars.count && n.rgb.length === 3), `${name}: valid targets and colours`);
+      engine.setLinks(i, list);
+      for (let k = 0; k < 40; k++) {
+        t += 100;
+        rafs.shift()(t);
+      }
+      const state = engine.getLinkState();
+      assert.equal(state.vertices, Math.min(list.length, 24) * SEGMENTS * VERTS_PER_SEGMENT, `${name}: line vertices`);
+      assert.equal(state.fade, 1);
+      const draw = fake.draws.filter((d) => d.mode === 4).pop();
+      assert.equal(draw.count, state.vertices, `${name}: drawn`);
+      assert.equal(draw.uniforms.uViewport[0], 1170);
+      engine.clearLinks();
+      for (let k = 0; k < 20; k++) {
+        t += 100;
+        rafs.shift()(t);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the line shader is a ribbon with soft edges, brighter than the first version, and highp in the vertex stage', () => {
+  const { LINK_VS } = require(join(MP, 'engine/links.js'));
+  assert.match(LINK_VS, /precision highp float/);
+  assert.match(LINK_VS, /uniform vec2 uViewport/);
+  assert.match(LINK_VS, /mix\(0\.9, 0\.34, t\)/, 'starts at 0.9 and softens towards the far end');
+  assert.doesNotMatch(LINK_VS, /texture2D/);
 });
