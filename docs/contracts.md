@@ -235,7 +235,9 @@ v1/
 | `syu.offline.v{n}` | 各包下载状态与已下载字节，结构由 d 路自定 | 离线服务（d 路） | 仅 d 路 |
 | `syu.singles.v{n}` | 单诗人文件 LRU 索引，结构由 d 路自定 | 离线服务（d 路） | 仅 d 路 |
 
-只有 `syu.settings` 是跨路共享的；其他键只能通过 `OfflineStore` 接口访问。
+| `shiyun:progress:v1` | 读过的诗人、连续天数、皮肤、游戏统计（见 10.4） | `services/progress.js` | 星图页、游戏页、各视图 |
+
+只有 `syu.settings` 和 `shiyun:progress:v1`（经 `progress.js`）是跨路共享的；其他键只能通过 `OfflineStore` 接口访问。
 
 ## 9. 渲染引擎 API（`miniprogram/engine/`）
 
@@ -279,6 +281,24 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 - `searchPoems` 只扫描**设备上已有的包**的 catalog（包括内置名家精选）。先按筛选条件过滤 refs，再对诗题做子串匹配；关键词为空时就是按分类浏览。按 (poetIndex, poemIndex) 去重，结果按 poetIndex 升序（即作品多的诗人在前），同一诗人内按 poemIndex。
 - 筛选里包含未下载的朝代时，把这些朝代放进 `missingDynasties`。
 - catalog 第一次使用时读入并解压，之后缓存在内存；搜索页 `onHide` / `onUnload` 调 `releaseCatalogs()`。
+
+### 10.4 进度服务 `progress.js`
+
+纯本地（`wx` 存储键 `shiyun:progress:v1`），没有服务器。纯 JS，存储和时钟可注入：`createProgress({ storage, now })`；`require('.../progress')` 上的同名函数代理到共享实例（`getProgress()`）。日期一律是本地日历日 `YYYY-MM-DD`。
+
+| 函数 | 说明 |
+|---|---|
+| `markPoetRead(poetId)` | 看过诗人的诗作后调用，幂等，记录首次阅读日期。返回 `{ newlyLit, count, milestone }`（`milestone` 为刚达到的 10/50/100，否则 null）。同时计入当天活跃 |
+| `recordActivity(kind, date?)` | `kind` 为 `'read' \| 'daily' \| 'game'`。每个自然日最多推进一次连续天数：隔天 +1，断天重置为 1，日期早于上次活跃日（时钟回拨）忽略。返回 `{ changed, streak, unlocked }` |
+| `recordGameResult({ correct, total, date? })` | 累计游戏统计（局数、答对、总题数、最佳正确率、按日记录），并计入当天活跃，所以游戏侧调这个即可，再调 `recordActivity('game')` 也不会重复计数 |
+| `getSummary()` | `{ litCount, firstReadDate, milestones, streak: { current, best, lastActiveDate, activeToday, history }, skins: { unlocked, selected, next }, game: { plays, correct, total, bestRate, lastDate, today } }`。`streak.current` 是展示值：断了一天就是 0 |
+| `isPoetLit(poetId)` | 是否读过 |
+| `litCountByDynasty(stars)` | `[{ code, lit, total }]`，按朝代编码 0..6 |
+| `litFlags(stars)` | 每颗星一个字节（1 = 点亮）的 `Uint8Array`，进度不变时是同一个数组 |
+| `selectSkin(id)` | 只能选已解锁的皮肤，选择会持久化 |
+| `subscribe(cb)` | 返回取消函数。事件 `{ type }`：`poet`、`activity`、`game`、`skin`、`unlock`（`skins`）、`milestone`、`reload`、`reset`。订阅者抛错不影响写入 |
+
+皮肤解锁按历史最佳连续天数：`aurora` 7 天，`ember` 30 天，`violet` 100 天，`midnight` 默认。
 
 ## 11. 页面、组件与数据流
 
