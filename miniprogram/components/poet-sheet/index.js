@@ -130,7 +130,9 @@ Component({
 
     togglePoem(e) {
       const i = e.currentTarget.dataset.i;
-      this.setData({ [`expanded.${i}`]: !this.data.expanded[i] });
+      const open = !this.data.expanded[i];
+      this.setData({ [`expanded.${i}`]: open });
+      if (open) this.triggerEvent('poemread', { poetIndex: this.properties.poetIndex, poemIndex: Number(i) });
     },
 
     toggleBio() {

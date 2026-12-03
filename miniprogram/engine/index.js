@@ -4,7 +4,8 @@
 const { DYNASTIES } = require('../shared/constants');
 const { BANDS, GALAXY_RADIUS } = require('../shared/layout');
 const M = require('./math');
-const { STAR_VS, STAR_FS, RING_VS, RING_FS } = require('./shaders');
+const { STAR_VS, STAR_FS, RING_VS, RING_FS, CLOUD_VS, CLOUD_FS } = require('./shaders');
+const cloudLogic = require('../shared/cloud');
 const { createProgram, createBuffer, bindAttrib } = require('./gl');
 const { createCamera } = require('./camera');
 const { createGestures } = require('./gestures');
@@ -99,13 +100,15 @@ function createEngine(host, options) {
 
   const starProg = createProgram(gl, STAR_VS, STAR_FS);
   const ringProg = createProgram(gl, RING_VS, RING_FS);
+  const cloudProg = createProgram(gl, CLOUD_VS, CLOUD_FS);
   const maxPoint = Math.min(63, (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) || [1, 63])[1]);
 
+  const starColors = buildStarColors(stars, palette);
   const dynAttr = new Float32Array(stars.count);
   for (let i = 0; i < stars.count; i++) dynAttr[i] = stars.dynasty[i];
   const buffers = {
     pos: createBuffer(gl, stars.positions),
-    color: createBuffer(gl, buildStarColors(stars, palette)),
+    color: createBuffer(gl, starColors),
     size: createBuffer(gl, stars.sizes),
     seed: createBuffer(gl, stars.seeds),
     dyn: createBuffer(gl, dynAttr),
@@ -132,6 +135,10 @@ function createEngine(host, options) {
   let tint = [1, 1, 1];
   let clearColor = CLEAR_COLOR;
   const lightingUp = new Map();
+
+  // 诗云模式: a layer of character sprites, built lazily on first use and skipped entirely while off.
+  const cloudCtl = cloudLogic.createCloudController();
+  const cloud = { particles: null, buffers: null, texture: null, atlas: null, level: cloudLogic.startLevel(quality), dirty: true, progress: 0 };
   const camera = createCamera();
   let selected = -1;
   let running = false;
@@ -197,6 +204,7 @@ function createEngine(host, options) {
     gl.uniform1fv(u.uDim, dim);
     gl.uniform1f(u.uUnlit, unlitLevel);
     gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
+    gl.uniform1f(u.uBoost, 1 + 0.45 * smooth01(cloud.progress));
 
     if (quality === 'high') {
       gl.uniform1f(u.uTwinkle, 1);
@@ -206,6 +214,8 @@ function createEngine(host, options) {
     gl.uniform1f(u.uTwinkle, quality === 'high' ? 1 : 0);
     bindStarAttribs(buffers);
     gl.drawArrays(gl.POINTS, 0, drawCount());
+
+    if (cloud.progress > 0) drawCloud(t);
 
     if (selected >= 0) {
       ringPos[0] = stars.positions[selected * 3];
@@ -224,6 +234,79 @@ function createEngine(host, options) {
       gl.uniform3f(ringProg.uniforms.uColor, 1, 0.93, 0.75);
       gl.drawArrays(gl.POINTS, 0, 1);
     }
+  }
+
+  const smooth01 = (v) => v * v * (3 - 2 * v);
+
+  function cloudDrawCount() {
+    if (!cloud.particles) return 0;
+    const level = Math.max(cloud.level, cloudLogic.startLevel(quality));
+    return Math.min(cloud.particles.count, cloudLogic.LEVELS[level]);
+  }
+
+  function freeCloudBuffers() {
+    if (!cloud.buffers) return;
+    for (const b of Object.values(cloud.buffers)) gl.deleteBuffer(b);
+    cloud.buffers = null;
+  }
+
+  /** Particle attributes are generated once, on first use, and again only if the atlas size changes. */
+  function ensureCloud() {
+    if (cloud.particles && !cloud.dirty) return;
+    freeCloudBuffers();
+    const p = cloudLogic.buildParticles({
+      count: cloudLogic.LEVELS[0],
+      starCount: stars.count,
+      positions: stars.positions,
+      colors: starColors,
+      glyphCount: cloud.atlas ? cloud.atlas.count : 1,
+    });
+    cloud.buffers = {
+      orbit: createBuffer(gl, p.orbit),
+      start: createBuffer(gl, p.start),
+      color: createBuffer(gl, p.color),
+      seed: createBuffer(gl, p.seed),
+      size: createBuffer(gl, p.size),
+      glyph: createBuffer(gl, p.glyph),
+    };
+    cloud.particles = p;
+    cloud.dirty = false;
+  }
+
+  function drawCloud(t) {
+    ensureCloud();
+    const n = cloudDrawCount();
+    if (!n) return;
+    gl.useProgram(cloudProg.program);
+    const cu = cloudProg.uniforms;
+    const a = cloudProg.attribs;
+    const b = cloud.buffers;
+    gl.uniformMatrix4fv(cu.uView, false, camera.view);
+    gl.uniformMatrix4fv(cu.uProj, false, camera.proj);
+    gl.uniform1f(cu.uTime, t);
+    gl.uniform1f(cu.uProgress, cloud.progress);
+    gl.uniform1f(cu.uRadius, Math.max(GALAXY_RADIUS * 1.2, Math.min(camera.state.distance * 0.95, 260)));
+    gl.uniform1f(cu.uSizeScale, sizeScale() * 2.2);
+    gl.uniform1f(cu.uMinPoint, 1.25 * pixelRatio);
+    gl.uniform1f(cu.uMaxPoint, maxPoint);
+    const target = camera.state.target;
+    gl.uniform3f(cu.uCenter, target[0], target[1], target[2]);
+    if (cloud.atlas && cloud.texture) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, cloud.texture);
+      gl.uniform1i(cu.uAtlas, 0);
+      gl.uniform2f(cu.uGrid, cloud.atlas.cols, cloud.atlas.rows);
+      gl.uniform1f(cu.uHasAtlas, 1);
+    } else {
+      gl.uniform1f(cu.uHasAtlas, 0);
+    }
+    bindAttrib(gl, a.aOrbit, b.orbit, 3);
+    bindAttrib(gl, a.aStart, b.start, 3);
+    bindAttrib(gl, a.aColor, b.color, 3);
+    bindAttrib(gl, a.aSeed, b.seed, 1);
+    bindAttrib(gl, a.aSize, b.size, 1);
+    bindAttrib(gl, a.aGlyph, b.glyph, 1);
+    gl.drawArrays(gl.POINTS, 0, n);
   }
 
   function stepLightUp(now) {
@@ -251,7 +334,9 @@ function createEngine(host, options) {
       }
     }
     if (now - fpsWindowStart >= 1000) {
-      emit('fps', { fps: Math.round((fpsFrames * 1000) / (now - fpsWindowStart)), quality, drawnCount: drawCount() });
+      const fps = Math.round((fpsFrames * 1000) / (now - fpsWindowStart));
+      cloud.level = cloudLogic.nextLevel(cloud.level, fps, cloud.progress);
+      emit('fps', { fps, quality, drawnCount: drawCount(), cloudParticles: cloud.progress > 0 ? cloudDrawCount() : 0 });
       fpsFrames = 0;
       fpsWindowStart = now;
     }
@@ -286,6 +371,7 @@ function createEngine(host, options) {
       cameraDirty = false;
     }
     stepLightUp(now);
+    cloud.progress = cloudCtl.progressAt(now);
     render(now);
     trackFps(now);
   }
@@ -369,6 +455,9 @@ function createEngine(host, options) {
       for (const b of Object.values(buffers)) gl.deleteBuffer(b);
       for (const b of Object.values(dustBuffers)) gl.deleteBuffer(b);
       gl.deleteBuffer(ringBuffer);
+      freeCloudBuffers();
+      if (cloud.texture) gl.deleteTexture(cloud.texture);
+      gl.deleteProgram(cloudProg.program);
       gl.deleteProgram(starProg.program);
       gl.deleteProgram(ringProg.program);
       for (const k of Object.keys(listeners)) delete listeners[k];
@@ -416,6 +505,42 @@ function createEngine(host, options) {
       lightingUp.set(i, host.now());
     },
     /** tint multiplies star and dust colour, clear is the background colour; both [r, g, b] in 0..1. */
+    /**
+     * 诗云模式: true disperses the star map into a drifting cloud of characters (poet stars stay as
+     * brighter nuclei), false gathers it back. Transitions run about 2.6 s and can be reversed midway.
+     */
+    setCloudMode(on) {
+      cloudCtl.setTarget(!!on, host.now());
+      if (on) ensureCloud();
+    },
+    /** Glyph atlas as raw RGBA bytes (alpha = glyph). Without one the cloud draws soft dots instead of characters. */
+    setCloudAtlas(atlas) {
+      if (cloud.texture) gl.deleteTexture(cloud.texture);
+      cloud.texture = null;
+      cloud.atlas = null;
+      if (atlas && atlas.pixels && atlas.pixels.length === atlas.width * atlas.height * 4 && atlas.cols > 0 && atlas.count > 0) {
+        try {
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.width, atlas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.pixels);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          cloud.texture = tex;
+          cloud.atlas = { cols: atlas.cols, rows: atlas.rows, count: Math.min(atlas.count, atlas.cols * atlas.rows) };
+        } catch (err) {
+          cloud.texture = null;
+          cloud.atlas = null;
+        }
+      }
+      cloud.dirty = true;
+    },
+    getCloudState() {
+      const now = host.now();
+      return { on: cloudCtl.target() === 1, progress: cloudCtl.progressAt(now), particles: cloud.progress > 0 ? cloudDrawCount() : 0, atlas: !!cloud.atlas };
+    },
     setSkin(skin) {
       tint = skin && skin.tint ? skin.tint.slice(0, 3) : [1, 1, 1];
       clearColor = skin && skin.clear ? skin.clear.slice(0, 3) : CLEAR_COLOR;

@@ -2,6 +2,8 @@
 // in dist/poetry/v1 (served by preview/server.mjs). Not part of the mini program.
 
 const { createEngine } = require('../miniprogram/engine/index');
+const { renderAtlas } = require('../miniprogram/shared/cloudAtlas');
+const { CLOUD_CHARS } = require('../miniprogram/shared/cloud-chars');
 const loader = require('../miniprogram/data/loader');
 const fzstd = require('../miniprogram/vendor/fzstd');
 const C = require('../miniprogram/shared/constants');
@@ -64,6 +66,14 @@ async function main() {
     engine.resize(window.innerWidth, window.innerHeight, dpr);
   });
   window.__engine = engine;
+
+  // 诗云模式: press C (or open the page with #cloud) to disperse the star map into characters.
+  const atlas = renderAtlas((w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), CLOUD_CHARS);
+  if (atlas) engine.setCloudAtlas(atlas);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'c' || e.key === 'C') engine.setCloudMode(!engine.getCloudState().on);
+  });
+  if (location.hash.includes('cloud')) engine.setCloudMode(true);
   window.__stars = stars;
 
   $('stats').textContent = `${stars.count.toLocaleString()} 位诗人 · ${manifest.totals.poems.toLocaleString()} 首 · 解析 ${parseMs.toFixed(0)}ms`;

@@ -7,6 +7,7 @@ const VERSION = 1;
 const HISTORY_LIMIT = 120;
 const MILESTONES = [10, 50, 100];
 const ACTIVITY_KINDS = ['read', 'daily', 'game'];
+const POEM_LIMIT = 30000;
 
 const DEFAULT_SKIN = 'midnight';
 /** Streak (best, in days) needed for each nebula skin. `midnight` is always available. */
@@ -39,6 +40,7 @@ function emptyState() {
   return {
     v: VERSION,
     read: {},
+    poems: {},
     streak: { lastActiveDate: '', current: 0, best: 0, history: [] },
     skins: { unlocked: [DEFAULT_SKIN], selected: DEFAULT_SKIN },
     game: { plays: 0, correct: 0, total: 0, bestRate: 0, lastDate: '', days: {} },
@@ -56,6 +58,15 @@ function normalize(raw) {
   if (!raw || typeof raw !== 'object') return s;
   if (raw.read && typeof raw.read === 'object') {
     for (const [id, date] of Object.entries(raw.read)) if (typeof id === 'string' && id) s.read[id] = isDateKey(date) ? date : '';
+  }
+  if (raw.poems && typeof raw.poems === 'object') {
+    let total = 0;
+    for (const [id, list] of Object.entries(raw.poems)) {
+      if (!Array.isArray(list) || !id || total >= POEM_LIMIT) continue;
+      const ok = Array.from(new Set(list.filter((n) => Number.isInteger(n) && n >= 0))).slice(0, POEM_LIMIT - total);
+      if (ok.length) s.poems[id] = ok;
+      total += ok.length;
+    }
   }
   const st = raw.streak || {};
   s.streak.lastActiveDate = isDateKey(st.lastActiveDate) ? st.lastActiveDate : '';
@@ -148,6 +159,12 @@ function createProgress(options) {
     return gap > 1 ? 0 : current;
   }
 
+  function poemsReadCount() {
+    let n = 0;
+    for (const id of Object.keys(state.poems)) n += state.poems[id].length;
+    return n;
+  }
+
   function litCount() {
     return Object.keys(state.read).length;
   }
@@ -198,6 +215,26 @@ function createProgress(options) {
     if (milestone) notify({ type: 'milestone', milestone, count });
     recordActivity('read');
     return { newlyLit: true, count, milestone };
+  }
+
+  /**
+   * A poem counts as read once the user has opened it. Idempotent per (poet, poem).
+   * @returns {{newlyRead: boolean, count: number}}
+   */
+  function markPoemRead(poetId, poemIndex) {
+    if (typeof poetId !== 'string' || !poetId || !Number.isInteger(poemIndex) || poemIndex < 0) return { newlyRead: false, count: poemsReadCount() };
+    const list = state.poems[poetId] || (state.poems[poetId] = []);
+    if (list.includes(poemIndex)) {
+      if (!list.length) delete state.poems[poetId];
+      return { newlyRead: false, count: poemsReadCount() };
+    }
+    if (poemsReadCount() >= POEM_LIMIT) return { newlyRead: false, count: POEM_LIMIT };
+    list.push(poemIndex);
+    save();
+    const count = poemsReadCount();
+    notify({ type: 'poem', poetId, poemIndex, count });
+    recordActivity('read');
+    return { newlyRead: true, count };
   }
 
   /** @param {{correct: number, total: number, date?: string}} result */
@@ -274,6 +311,7 @@ function createProgress(options) {
     const t = today();
     return {
       litCount: litCount(),
+      poemsRead: poemsReadCount(),
       firstReadDate: dates[0] || '',
       milestones: state.milestones.slice(),
       streak: {
@@ -308,7 +346,7 @@ function createProgress(options) {
     notify({ type: 'reset' });
   }
 
-  return { markPoetRead, recordActivity, recordGameResult, selectSkin, isPoetLit, litCountByDynasty, litFlags, getSummary, subscribe, reload, reset };
+  return { markPoetRead, markPoemRead, recordActivity, recordGameResult, selectSkin, isPoetLit, litCountByDynasty, litFlags, getSummary, subscribe, reload, reset };
 }
 
 let shared = null;
@@ -322,6 +360,7 @@ function getProgress() {
 // Module-level shortcuts for callers that only need the shared instance: require('.../progress').recordActivity('game').
 const api = {
   markPoetRead: (id) => getProgress().markPoetRead(id),
+  markPoemRead: (id, i) => getProgress().markPoemRead(id, i),
   recordActivity: (kind, date) => getProgress().recordActivity(kind, date),
   recordGameResult: (r) => getProgress().recordGameResult(r),
   selectSkin: (id) => getProgress().selectSkin(id),

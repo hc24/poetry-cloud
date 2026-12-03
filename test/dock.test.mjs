@@ -196,3 +196,29 @@ test('slogan: shown only with the first-launch captions, faint, clear of the doc
   assert.match(share.appMessage({ name: '李白', poemCount: 9, poetId: 'a1' }, 'app').title, /李白/);
   assert.match(readFileSync(new URL('../README.md', import.meta.url), 'utf8'), /点亮三千年的诗人星空/);
 });
+
+test('cloud-toggle: captions wait for the guide, play once, tap toggles', () => {
+  withFakeTimers((advance) => {
+    const toggle = installRuntime({}).loadComponent(MP + 'components/cloud-toggle/index.js');
+    toggle.setProp('guide', false);
+    toggle.setProp('captions', true);
+    assert.equal(toggle.data.intro, false);
+    toggle.setProp('guide', true);
+    assert.equal(toggle.data.intro, true);
+    advance(16000);
+    assert.equal(toggle.data.intro, false);
+    toggle.setProp('guide', false);
+    toggle.setProp('guide', true);
+    assert.equal(toggle.data.intro, false, 'no replay');
+    toggle.tap();
+    assert.deepEqual(toggle.events.pop(), { name: 'toggle', detail: { on: true } });
+    toggle.setProp('on', true);
+    toggle.tap();
+    assert.deepEqual(toggle.events.pop().detail, { on: false });
+
+    const later = installRuntime({}).loadComponent(MP + 'components/cloud-toggle/index.js');
+    later.setProp('captions', false);
+    later.setProp('guide', true);
+    assert.equal(later.data.intro, false, 'no captions after the first launches');
+  });
+});

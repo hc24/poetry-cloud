@@ -1,0 +1,106 @@
+.toggle {
+  position: fixed;
+  right: 12px;
+  width: 88rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.6s ease-out;
+}
+.toggle.away {
+  opacity: 0;
+  pointer-events: none;
+}
+.pressed {
+  opacity: 0.6;
+}
+.glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(150, 140, 230, 0.3), rgba(150, 140, 230, 0.08) 62%, rgba(150, 140, 230, 0));
+  opacity: 0.55;
+  transition: opacity 1s ease-out, transform 1s ease-out;
+  animation: breathe 6s ease-in-out infinite;
+}
+.toggle.on .glow {
+  opacity: 1;
+  background: radial-gradient(closest-side, rgba(243, 213, 138, 0.38), rgba(243, 213, 138, 0.1) 62%, rgba(243, 213, 138, 0));
+}
+.icon {
+  position: relative;
+  width: 60rpx;
+  height: 60rpx;
+  opacity: 0.85;
+  transition: opacity 0.8s ease-out;
+}
+.toggle.on .icon {
+  opacity: 1;
+}
+.pulse {
+  position: absolute;
+  left: 6rpx;
+  top: 6rpx;
+  right: 6rpx;
+  bottom: 6rpx;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgba(243, 213, 138, 0), rgba(243, 213, 138, 0) 70%, rgba(243, 213, 138, 0.55) 92%, rgba(243, 213, 138, 0));
+}
+.pulse.play {
+  animation: pulse 1.8s ease-out 6.2s 1 forwards;
+}
+.caption {
+  position: absolute;
+  top: 84rpx;
+  right: 0;
+  white-space: nowrap;
+  font-size: 21rpx;
+  letter-spacing: 6rpx;
+  text-indent: 6rpx;
+  font-weight: 300;
+  color: rgba(246, 236, 208, 0.9);
+  text-shadow: 0 0 16rpx rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  animation: caption 8s ease-out 6.5s both;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.92);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes caption {
+  0% {
+    opacity: 0;
+    transform: translateY(6rpx);
+  }
+  10% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

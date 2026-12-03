@@ -8,6 +8,7 @@
     "daily-card": "/components/daily-card/index",
     "journey-panel": "/components/journey-panel/index",
     "poster-card": "/components/poster-card/index",
-    "star-dock": "/components/star-dock/index"
+    "star-dock": "/components/star-dock/index",
+    "cloud-toggle": "/components/cloud-toggle/index"
   }
 }

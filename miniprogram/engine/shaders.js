@@ -18,6 +18,7 @@ uniform float uMaxPoint;
 uniform float uDim[8];
 uniform float uUnlit;
 uniform vec3 uTint;
+uniform float uBoost;
 varying vec3 vColor;
 varying float vAlpha;
 void main() {
@@ -31,7 +32,7 @@ void main() {
   gl_PointSize = clamp(size, uMinPoint, uMaxPoint);
   float tw = mix(1.0, 0.72 + 0.28 * sin(uTime * 0.7 + aSeed * 6.2832), uTwinkle);
   float dim = uDim[int(aDyn + 0.5)];
-  vColor = aColor * uTint * dim * level;
+  vColor = aColor * uTint * dim * level * uBoost;
   vAlpha = tw * clamp(size / uMinPoint, 0.35, 1.0);
 }
 `;
@@ -73,4 +74,72 @@ void main() {
 }
 `;
 
-module.exports = { STAR_VS, STAR_FS, RING_VS, RING_FS };
+// Character cloud (诗云模式): every particle slides from a star position to a slow swirl around the
+// target. uProgress 0..1 is staggered per particle (aSeed) and eased here. Glyphs come from an atlas.
+const CLOUD_VS = `
+precision mediump float;
+attribute vec3 aOrbit;
+attribute vec3 aStart;
+attribute vec3 aColor;
+attribute float aSeed;
+attribute float aSize;
+attribute float aGlyph;
+uniform mat4 uView;
+uniform mat4 uProj;
+uniform float uTime;
+uniform float uProgress;
+uniform float uRadius;
+uniform float uSizeScale;
+uniform float uMinPoint;
+uniform float uMaxPoint;
+uniform vec3 uCenter;
+varying vec3 vColor;
+varying float vAlpha;
+varying float vGlyph;
+void main() {
+  float k = clamp((uProgress - aSeed * 0.45) / 0.55, 0.0, 1.0);
+  k = k * k * (3.0 - 2.0 * k);
+  float r = uRadius * (0.28 + 0.72 * aOrbit.x);
+  float ang = aOrbit.y + uTime * 0.045 * (0.55 + aSeed) / (0.35 + aOrbit.x);
+  float h = aOrbit.z * uRadius * 0.5 + sin(uTime * 0.23 + aSeed * 6.2832) * uRadius * 0.025;
+  vec3 c = vec3(cos(ang) * r, h, sin(ang) * r);
+  float t = (aSeed - 0.5) * 0.9;
+  c = vec3(c.x * cos(t) - c.y * sin(t), c.x * sin(t) + c.y * cos(t), c.z);
+  vec3 pos = mix(aStart, uCenter + c, k);
+  vec4 mv = uView * vec4(pos, 1.0);
+  gl_Position = uProj * mv;
+  float size = aSize * uSizeScale / max(-mv.z, 0.1);
+  gl_PointSize = clamp(size, uMinPoint, uMaxPoint);
+  float tw = 0.7 + 0.3 * sin(uTime * 0.8 + aSeed * 40.0);
+  float near = smoothstep(0.0, 12.0, -mv.z);
+  vAlpha = k * tw * near * clamp(size / uMinPoint, 0.3, 1.0);
+  vColor = aColor;
+  vGlyph = aGlyph;
+}
+`;
+
+const CLOUD_FS = `
+precision mediump float;
+uniform sampler2D uAtlas;
+uniform vec2 uGrid;
+uniform float uHasAtlas;
+varying vec3 vColor;
+varying float vAlpha;
+varying float vGlyph;
+void main() {
+  float a;
+  if (uHasAtlas > 0.5) {
+    float g = floor(vGlyph + 0.5);
+    float col = mod(g, uGrid.x);
+    float row = floor(g / uGrid.x);
+    a = texture2D(uAtlas, (vec2(col, row) + gl_PointCoord) / uGrid).a;
+  } else {
+    float d = length(gl_PointCoord - vec2(0.5));
+    a = smoothstep(0.5, 0.05, d);
+    a = a * a;
+  }
+  gl_FragColor = vec4(vColor * 1.3 + vec3(0.25), a * vAlpha);
+}
+`;
+
+module.exports = { STAR_VS, STAR_FS, RING_VS, RING_FS, CLOUD_VS, CLOUD_FS };

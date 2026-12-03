@@ -64,6 +64,30 @@
     <text class="error-text">{{errorMessage}}</text>
   </view>
 
+  <cloud-toggle
+    on="{{cloudOn}}"
+    away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
+    guide="{{status === 'ready' && !showOnboarding && !dailyVisible}}"
+    captions="{{dockCaptions}}"
+    top="{{bar.bottom + 12}}"
+    bind:toggle="toggleCloud"
+  />
+
+  <view class="cloud-counter {{cloudOn ? 'on' : ''}}" wx:if="{{cloudShow}}" style="top: {{bar.bottom + 24}}px;">
+    <view class="cc-big">
+      <text>10 的 </text>
+      <count-up class="cc-num" value="{{cloudExp}}" ready="{{true}}" duration="{{1800}}" />
+      <text> 次方</text>
+    </view>
+    <text class="cc-small">种五言绝句</text>
+    <view class="cc-read">
+      <text>你已读过 </text>
+      <count-up class="cc-num" value="{{cloudRead}}" ready="{{true}}" duration="{{1400}}" />
+      <text> 首</text>
+    </view>
+    <text class="cc-line">{{cloudLine}}</text>
+  </view>
+
   <star-dock
     away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
     guide="{{status === 'ready' && !showOnboarding && !dailyVisible}}"
@@ -85,6 +109,7 @@
     bind:requestpack="onRequestPack"
     bind:requestmode="onRequestMode"
     bind:viewed="onSheetViewed"
+    bind:poemread="onPoemRead"
   />
 
   <daily-card

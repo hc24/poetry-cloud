@@ -19,6 +19,7 @@ npm run verify               # 约 1 秒
 | `encode.mjs` | 以上 | stars / bios / 诗人 frame / 离线包 / catalog 的二进制编码 |
 | `build.mjs` | 以上 | `dist/poetry/v1/`、`miniprogram/data/*.js`、`miniprogram/pkg-data/*.js`、`manifests/v1.json` |
 | `verify.mjs` | `dist/` | 见下 |
+| `cloud-chars.mjs` | 语料 | `npm run build:cloud-chars`：统计频率最高的 256 个汉字，写入 `miniprogram/shared/cloud-chars.js`（入库；只在 `source.lock.json` 变化时需要重新生成） |
 
 星图坐标、星等和闪烁种子不在 pipeline 里算，而是由 [`miniprogram/shared/layout.js`](../miniprogram/shared/layout.js) 在客户端从名字和作品数推导，所以 stars 只有约 55KB。
 

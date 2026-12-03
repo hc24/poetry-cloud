@@ -7,7 +7,8 @@
   },
   "scripts": {
     "build": "node src/build.mjs",
-    "verify": "node src/verify.mjs"
+    "verify": "node src/verify.mjs",
+    "cloud-chars": "node src/cloud-chars.mjs"
   },
   "dependencies": {
     "opencc-js": "1.4.2"

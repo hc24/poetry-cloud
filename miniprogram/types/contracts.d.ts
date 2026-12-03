@@ -209,7 +209,7 @@ export interface EngineEvents {
   /** Throttled to about 10 Hz. `auto` is true when the only motion is the idle auto-rotation. */
   cameraChange: CameraState & { auto: boolean };
   /** Emitted about once per second. */
-  fps: { fps: number; quality: 'high' | 'low'; drawnCount: number };
+  fps: { fps: number; quality: 'high' | 'low'; drawnCount: number; /** Character sprites drawn in 诗云模式, 0 while the mode is off. */ cloudParticles: number };
   contextLost: {};
 }
 
@@ -238,6 +238,14 @@ export interface Engine {
   setLitStars(flags: Uint8Array | null): void;
   /** Fade star i from dim to lit over about 1.4 s. No-op until setLitStars was called with an array. */
   lightUp(poetIndex: PoetIndex): void;
+  /**
+   * 诗云模式: true disperses the star map into a slowly swirling cloud of character sprites (stars stay as brighter
+   * nuclei), false gathers them back. About 2.6 s, reversible midway. The layer is built on first use and skipped while off.
+   */
+  setCloudMode(on: boolean): void;
+  /** Glyph atlas for the cloud as raw RGBA bytes (alpha = glyph, cells of cols x rows, most frequent character first). null = soft dots. */
+  setCloudAtlas(atlas: { width: number; height: number; pixels: Uint8Array; cols: number; rows: number; count: number } | null): void;
+  getCloudState(): { on: boolean; progress: number; particles: number; atlas: boolean };
   /** Nebula skin: tint multiplies star and dust colours, clear is the background colour (rgb 0..1). */
   setSkin(skin: { tint?: [number, number, number]; clear?: [number, number, number] } | null): void;
   /** Bit i set = dynasty i fully readable offline; others drawn dimmer. 0x7f = all bright. */
@@ -380,6 +388,8 @@ export interface PoetSheetEvents {
   close: {};
   /** The poet's poems were shown (counts as read). */
   viewed: { poetIndex: PoetIndex };
+  /** The user opened (expanded) one poem. */
+  poemread: { poetIndex: PoetIndex; poemIndex: PoemIndex };
   /** User asked to download the pack containing this poet. */
   requestpack: { packId: string };
   /** User wants to switch Settings.mode to 'poems'. */

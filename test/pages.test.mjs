@@ -16,7 +16,7 @@ const MP = join(ROOT, 'miniprogram');
 const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(ROOT, 'dist', 'poetry', 'v1', 'manifest.json'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
-const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index'];
+const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index'];
 
 const dockAwayExpr = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8').match(/<star-dock\b[\s\S]*?away="\{\{([^"]*)\}\}"/)[1];
 const dockVisible = (data) => !new Function('scope', `with (scope) { return (${dockAwayExpr}); }`)(data);
@@ -35,8 +35,8 @@ test('every WXML handler exists and tags are balanced', () => {
   for (const unit of UNITS) {
     const wxml = readFileSync(join(MP, `${unit}.wxml`), 'utf8');
     assert.equal(wxmlBalanced(wxml), '', `${unit}.wxml balanced`);
-    const extra = join(MP, `${unit.replace(/index$/, '')}journey.js`);
-    const src = readFileSync(join(MP, `${unit}.js`), 'utf8') + (existsSync(extra) ? readFileSync(extra, 'utf8') : '');
+    const extras = ['journey.js', 'cloud.js'].map((f) => join(MP, `${unit.replace(/index$/, '')}${f}`));
+    const src = readFileSync(join(MP, `${unit}.js`), 'utf8') + extras.map((f) => (existsSync(f) ? readFileSync(f, 'utf8') : '')).join('\n');
     for (const h of wxmlHandlers(wxml)) {
       assert.ok(new RegExp(`\\b${h}\\s*\\(`).test(src) || new RegExp(`\\b${h}\\s*:`).test(src), `${unit}: handler ${h} defined`);
     }
@@ -278,6 +278,78 @@ test('galaxy dock: dots follow the daily star, the game and progress; hint is on
   fourth.onLoad({});
   assert.equal(fourth.data.dockCaptions, false, 'no captions from the 4th launch');
   for (const p of [page, again, third, fourth]) p.onUnload();
+});
+
+test('galaxy page: 诗云模式 toggle, counter, atlas fallback, poems read', { skip }, async () => {
+  const progress = require(join(MP, 'services/progress.js'));
+  progress.getProgress().reset();
+  const calls = [];
+  const engine = () => ({
+    setCloudMode: (on) => calls.push(['mode', on]),
+    setCloudAtlas: (a) => calls.push(['atlas', a.count, a.pixels.length]),
+    start() {},
+    stop() {},
+    dispose() {},
+  });
+  const page = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  page.onLoad({});
+  page.stars = stars;
+  page.toggleCloud();
+  assert.equal(page.data.cloudOn, false, 'nothing to toggle before the engine exists');
+
+  page.engine = engine();
+  page.toggleCloud();
+  assert.equal(page.data.cloudOn, true);
+  assert.equal(page.data.cloudShow, true);
+  assert.equal(page.data.cloudExp, 74);
+  assert.equal(page.data.cloudRead, 0);
+  assert.match(page.data.cloudLine, /还没被读过/);
+  assert.deepEqual(calls.filter((c) => c[0] === 'mode'), [['mode', true]]);
+  assert.equal(calls.some((c) => c[0] === 'atlas'), false, 'without an offscreen canvas the cloud falls back to dots');
+
+  const li = indexOf('李白');
+  page.onPoemRead({ detail: { poetIndex: li, poemIndex: 3 } });
+  page.onPoemRead({ detail: { poetIndex: li, poemIndex: 3 } });
+  page.onPoemRead({ detail: { poetIndex: li, poemIndex: 4 } });
+  assert.equal(page.data.cloudRead, 2, 'each poem counts once, and the counter follows live');
+  assert.equal(progress.getSummary().poemsRead, 2);
+  assert.ok(!/还没被读过/.test(page.data.cloudLine));
+
+  page.toggleCloud();
+  assert.equal(page.data.cloudOn, false);
+  assert.equal(page.data.cloudShow, true, 'the counter fades out before it is removed');
+  assert.deepEqual(calls.filter((c) => c[0] === 'mode').pop(), ['mode', false]);
+  assert.ok(await until(() => page.data.cloudShow === false, 3000));
+
+  // With an offscreen canvas the atlas is rendered once, on first use.
+  const pixels = [];
+  globalThis.wx.createOffscreenCanvas = ({ width, height }) => ({
+    getContext: () => ({
+      clearRect() {},
+      fillText() {},
+      getImageData: () => ({ data: new Uint8ClampedArray(width * height * 4) }),
+      set fillStyle(v) {},
+      set textAlign(v) {},
+      set textBaseline(v) {},
+      set font(v) {},
+    }),
+  });
+  const second = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  second.onLoad({});
+  second.stars = stars;
+  second.engine = engine();
+  second.toggleCloud();
+  second.toggleCloud();
+  second.toggleCloud();
+  const atlases = calls.filter((c) => c[0] === 'atlas');
+  assert.equal(atlases.length, 1, 'rendered once');
+  assert.deepEqual(atlases[0].slice(1), [256, 1024 * 1024 * 4]);
+  delete globalThis.wx.createOffscreenCanvas;
+  void pixels;
+  for (const p of [page, second]) {
+    clearTimeout(p.cloudHideTimer);
+    p.onUnload();
+  }
 });
 
 test('journey panel: rings per dynasty, locked and unlocked skins', { skip }, () => {

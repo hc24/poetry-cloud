@@ -8,6 +8,7 @@ const { getSettings, updateSettings } = require('../../services/settings');
 const { readTopbar } = require('../../shared/topbar');
 const share = require('../../shared/share');
 const { journeyData, journeyMethods } = require('./journey');
+const { cloudData, cloudMethods } = require('./cloud');
 
 const LABEL_LIMIT = 14;
 const LABEL_CANDIDATES = 300;
@@ -23,9 +24,11 @@ function touchList(e) {
 
 Page({
   ...journeyMethods,
+  ...cloudMethods,
 
   data: {
     ...journeyData,
+    ...cloudData,
     status: 'loading',
     errorMessage: '',
     poetIndex: -1,
@@ -159,6 +162,7 @@ Page({
   onUnload() {
     this.onHide();
     this.journeyUnload();
+    this.cloudUnload();
     clearTimeout(this.labelTimer);
     if (this.engine) this.engine.dispose();
     this.engine = null;

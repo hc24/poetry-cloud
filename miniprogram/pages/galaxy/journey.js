@@ -121,6 +121,8 @@ const journeyMethods = {
     const res = progress.markPoetRead(this.stars.poetIdAt(i));
     // The engine is paused behind the open sheet, so the glow-up plays once the sheet closes.
     if (res.newlyLit) this.pendingLit = i;
+    // A poem opened from search arrives expanded: that is a read too.
+    if (this.data.focusPoemIndex >= 0) progress.markPoemRead(this.stars.poetIdAt(i), this.data.focusPoemIndex);
   },
 
   afterSheetClose() {

@@ -259,6 +259,11 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 - `flyTo` 被用户触摸打断时也要 resolve。
 - `setDynastyHighlight(mask)`：第 i 位为 1 的朝代正常亮度，其他朝代压暗。初始值 0x7f（全亮）。
 - `setLitStars(flags)`：`flags[i] = 1` 的星画得更亮、略大，其余压暗到 0.55（不是全黑）；传 `null` 关闭这个效果，所有星正常亮度（默认）。`lightUp(i)`：把第 i 颗星在约 1.4 秒内从暗渐亮，每帧只更新这一颗的一个 float（`bufferSubData`），渲染循环暂停时不会推进，所以星图页在卡片关闭后才调用。`setSkin({ tint, clear })`：`tint`（rgb 0..1）乘到所有星和星尘的颜色上，`clear` 是背景色，传 `null` 恢复默认。星尘不受点亮影响。
+- **诗云模式**（致敬刘慈欣的《诗云》，不引用原文）：`setCloudMode(true)` 把星图散成一片缓缓盘旋的汉字云，诗人星保留并更亮（星色 ×1.45）；`false` 则聚拢回星图。过渡约 2.6 秒，进度按时钟线性推进，缓动和逐粒错开在着色器里完成，中途反向从当前进度继续。`setCloudAtlas(atlas)` 传入字形图集（原始 RGBA 字节，alpha 即字形，`cols × rows` 个格子，最常见的字在前）；没有图集时退化成柔和的光点。`getCloudState()` 返回 `{ on, progress, particles, atlas }`，`fps` 事件多一个 `cloudParticles`。
+  - **实现**：第二个点精灵程序（`CLOUD_VS/FS`），粒子属性（轨道参数、起点、颜色、种子、大小、字形号）在第一次开启时由 `shared/cloud.js` 确定性生成并上传一次，随机顺序，所以取任意前缀都是均匀的稀释。每个粒子从一颗真实星的位置出发，滑向以相机目标为中心、半径随相机距离变化的缓慢旋转的壳层；顶点着色器里每粒子带一点倾斜，形成立体的旋涡。模式关闭且过渡结束后整层不绘制、不占 GPU。
+  - **预算与降级**：粒子上限 4000，降级档位 4000 → 2500 → 1200；云完全成形后若每秒帧率低于 42 就降一档（不会升回来），`quality: 'low'` 直接从 1200 起步。
+  - **图集为什么是原始字节**：小程序里用 `wx.createOffscreenCanvas({ type: '2d' })` 画 256 个字（1024×1024，每格 64px，`shared/cloudAtlas.js`），再用 `getImageData` 取出字节，通过 `texImage2D(…, UNSIGNED_BYTE, pixels)` 上传。不把 canvas 或图片当纹理源，因为那是各端实现差异最大的地方；字节数组到处都能用。图集拿不到（没有离屏 canvas）时云照样工作，只是画光点。
+  - **汉字来源**：`pipeline/src/cloud-chars.mjs`（`npm run build:cloud-chars`）统计锁定语料中频率最高的 256 个汉字（占全部字数的 48.5%），写入入库的 `miniprogram/shared/cloud-chars.js`，只在 `source.lock.json` 变化时需要重新生成。
 - 无操作 5 秒后星系缓慢自转（有选中星时不转）。`cameraChange` 约 10Hz 节流，自转时 `auto: true`：宿主可以直接跟着移动标签，不必先隐藏。
 - 自适应降级：前 2 秒平均帧率低于 45 时自动切到 low（只画前 K 颗星、关闭闪烁），通过 `fps` 事件报告。
 
@@ -294,7 +299,8 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 | `markPoetRead(poetId)` | 看过诗人的诗作后调用，幂等，记录首次阅读日期。返回 `{ newlyLit, count, milestone }`（`milestone` 为刚达到的 10/50/100，否则 null）。同时计入当天活跃 |
 | `recordActivity(kind, date?)` | `kind` 为 `'read' \| 'daily' \| 'game'`。每个自然日最多推进一次连续天数：隔天 +1，断天重置为 1，日期早于上次活跃日（时钟回拨）忽略。返回 `{ changed, streak, unlocked }` |
 | `recordGameResult({ correct, total, date? })` | 累计游戏统计（局数、答对、总题数、最佳正确率、按日记录），并计入当天活跃，所以游戏侧调这个即可，再调 `recordActivity('game')` 也不会重复计数 |
-| `getSummary()` | `{ litCount, firstReadDate, milestones, streak: { current, best, lastActiveDate, activeToday, history }, skins: { unlocked, selected, next }, game: { plays, correct, total, bestRate, lastDate, today } }`。`streak.current` 是展示值：断了一天就是 0 |
+| `getSummary()` | `{ litCount, poemsRead, firstReadDate, milestones, streak: { current, best, lastActiveDate, activeToday, history }, skins: { unlocked, selected, next }, game: { plays, correct, total, bestRate, lastDate, today } }`。`streak.current` 是展示值：断了一天就是 0 |
+| `markPoemRead(poetId, poemIndex)` | 打开（展开）一首诗时调用，每首只记一次，同时计入当天活跃。返回 `{ newlyRead, count }`；最多记 3 万首 |
 | `isPoetLit(poetId)` | 是否读过 |
 | `litCountByDynasty(stars)` | `[{ code, lit, total }]`，按朝代编码 0..6 |
 | `litFlags(stars)` | 每颗星一个字节（1 = 点亮）的 `Uint8Array`，进度不变时是同一个数组 |
@@ -345,6 +351,7 @@ flowchart LR
 - **每日诗云（星图页）**：逻辑放在 `pages/galaxy/journey.js`（混入 `Page`），页面文件只有几处调用。
   - **今日之星**：星图就绪后约 1.2 秒，若今天还没自动展示过，相机用 3.6 秒缓缓飞到当天的星，随后出现柔和的光晕（CSS 动画，约 8 秒后淡出，外围按连续天数画星轨）和底部的 `daily-card`（诗人、两句诗、一句轻话，渐次浮现）。触摸星空会收起光晕。每天自动展示一次，之后点底部星坞的「今日之星」才再次展示；展示即计入当天活跃（`recordActivity('daily')`）。开着诗人卡片、进度面板、诗签或首次引导时不打断。
   - **诗签**：`daily-card` 里点「诗签」，`poster-card` 用 canvas 2d 画 750×1100 的图（`shared/poster.js`：星空背景、星、诗句、诗人、日期、小程序名，配色跟当前星云），生成临时文件后作为分享封面：`onShareAppMessage` 在诗签打开时返回 `share.dailyMessage`（标题「今日之星 · 李白：「床前明月光」」，路径带 `?poet=`），也可以保存到相册。
+  - **诗云模式**（`pages/galaxy/cloud.js` 和 `components/cloud-toggle`）：胶囊下方右侧一个很淡的点状云图标，轻点开关；前 3 次启动时跟在星坞引导之后脉冲一下并浮现「诗云」二字。开启后顶部居中出现一块安静的计数：「10 的 74 次方 种五言绝句」（`shared/quatrain.js`：词汇量 5000 时 5000^20 ≈ 9.5×10^73，取数量级 74）、「你已读过 N 首」（`progress.getSummary().poemsRead`，即展开过的不同诗作数）和一句随阅读量变化的话；数字用 `count-up` 滚动，每次开启重新从 0 数起，读新诗时实时更新。关闭时计数先淡出再移除。切换时诗人卡片会停掉渲染循环，云在关闭卡片后继续。
   - **点亮星图**：诗人卡片展示出诗作后触发 `viewed` 事件，星图页调用 `progress.markPoetRead`，卡片关闭后对这颗星 `engine.lightUp`；启动时 `engine.setLitStars(progress.litFlags(stars))`。读过的星常亮，没读过的压暗。
   - **里程碑**：点亮第 10、50、100 颗星时出现一圈缓慢扩散的光和一行字，不拦截操作。解锁新星云时也有一行同样的轻提示。
   - **进度面板**（底部星坞的「我的星图」）：`journey-panel`，七个朝代的同心弧环（`conic-gradient` + mask，错峰淡入），朝代图例是一两行紧凑的小标签（圆点、名称、点亮/总数）。整个面板在 667–915px 高的手机上一屏放下：环、星轨和色板的尺寸由 `shared/panelLayout.js` 按可用高度平滑缩放，空余高度均匀分配，只有更小的屏幕才退回滚动。星云色板每个都有自己的占位盒，选中环和光晕不会碰到下面的名称与「使用中」、中央的点亮总数（`count-up`）、10/50/100 里程碑、星轨（`orbit-ring`：每个连续活跃日一颗小星，每圈 30 天，最多 90 天，缓慢自转）和星云选择。面板打开时渲染循环暂停。
