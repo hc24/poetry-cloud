@@ -256,6 +256,7 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 - 拾取在 CPU 上做（按当前视图投影矩阵投影全部星，取 12 像素内最近的可见星），不使用 `readPixels`。
 - `flyTo` 被用户触摸打断时也要 resolve。
 - `setDynastyHighlight(mask)`：第 i 位为 1 的朝代正常亮度，其他朝代压暗。初始值 0x7f（全亮）。
+- `setLitStars(flags)`：`flags[i] = 1` 的星画得更亮、略大，其余压暗到 0.55（不是全黑）；传 `null` 关闭这个效果，所有星正常亮度（默认）。`lightUp(i)`：把第 i 颗星在约 1.4 秒内从暗渐亮，每帧只更新这一颗的一个 float（`bufferSubData`），渲染循环暂停时不会推进，所以星图页在卡片关闭后才调用。`setSkin({ tint, clear })`：`tint`（rgb 0..1）乘到所有星和星尘的颜色上，`clear` 是背景色，传 `null` 恢复默认。星尘不受点亮影响。
 - 无操作 5 秒后星系缓慢自转（有选中星时不转）。`cameraChange` 约 10Hz 节流，自转时 `auto: true`：宿主可以直接跟着移动标签，不必先隐藏。
 - 自适应降级：前 2 秒平均帧率低于 45 时自动切到 low（只画前 K 颗星、关闭闪烁），通过 `fps` 事件报告。
 
@@ -300,6 +301,16 @@ const engine = createEngine(host, { width, height, pixelRatio, stars });
 
 皮肤解锁按历史最佳连续天数：`aurora` 7 天，`ember` 30 天，`violet` 100 天，`midnight` 默认。
 
+### 10.5 每日之星 `daily.js`
+
+纯函数加一小段本地状态（键 `shiyun:daily:v1`，只记「今天是否已自动展示」）。
+
+- `dailyPool(stars)`：带 `FAMOUS | IN_SELECTED` 标记的诗人，按 `poetId` 排序，所以不依赖星的下标顺序。
+- `dailyOrder(dateKey, n)`：从 `fnv1a32('poet:'+date) % n` 开始往后依次尝试。
+- `pickPoem(poems, dateKey, poetId)`：只在唐诗三百首 / 宋词三百首（`fl & (TANG300 | SONG300)`）里选，且开头 2 句以上、每句不超过 14 字；按 poemIndex 排序后取 `fnv1a32('poem:'+date+':'+poetId) % n`。内置精选包和完整包都含这些诗，所以选择与用户下载了什么无关。
+- `resolveDaily({ stars, getPoems, dateKey })`：异步，从当天起点开始，第一个有可用诗的诗人胜出，所有设备结果一致。返回 `{ dateKey, poetIndex, poetId, name, dynasty, poemCount, title, lines, line }`；`line` 是按日期选的一句轻声的话。
+- `createDailyState().shownOn(dateKey) / markShown(dateKey)`。
+
 ## 11. 页面、组件与数据流
 
 ```mermaid
@@ -328,6 +339,14 @@ flowchart LR
 - **统计数字滚动**：`components/count-up` 把数字从 0 滚动到 `value`（`shared/countup.js`：ease-out cubic、整数、千分位）。`ready` 为真时才开始；`value` 不变不重跑；不可见（`ready` 为假）时直接落在终值，下次出现不同的值再从 0 开始。单个定时器（约 30 次/秒），进度按时钟计算，卡顿时跳数而不是拖长；`setData` 只发生在组件自身，不会触发页面和 WebGL 画布重渲染。固定宽度靠一份隐藏的终值文本占位，加 `font-variant-numeric: tabular-nums`。星图页顶部的诗人数、诗作数（1.5s、1.8s）和诗人卡片的作品数（1.2s）使用它；`animated="{{false}}"` 直接显示终值。
 
 - **每日游戏「真诗还是云诗」**（`pages/game`，致敬「诗云」的构想）：每天 5 题，题目由本地日期（`progress.dateKey`）确定，同一天所有人相同。每题两句同形（五言或七言）的诗，一句是内置名家精选包（`getSelectedPack`，不联网）里的真句（优先唐诗三百首的五七言绝句、律诗），另一句是「云句」：按阅读节奏（五言 2+3，七言 4+3 或 2+2+3）从同长度真句里按原位置拼接字词，末字取自同一联位置（出句或对句）的句末字，作为没有平仄表时对声调的近似；云句保证不等于也不包含在语料的任何一句里。含生僻字（全库出现少于 3 次）的句子、佚名作者不出题。纯逻辑在 `services/gameCore.js`（种子、出题、云句、评分，有单测），读包在 `services/gameData.js`，页面只做展示：动画全部是 CSS transform / opacity，作答和揭晓各一次 `setData`。每天第一次完成调用 `progress.recordGameResult({correct, total, date})`，同一天重玩视为练习，不再计入；分享卡片「我在诗云里找到了 N/5 首真诗，你能分辨吗？」落地页是游戏页。星图页右下角有一个很小的星形入口（`goGame`）。
+
+- **每日诗云（星图页）**：逻辑放在 `pages/galaxy/journey.js`（混入 `Page`），页面文件只有几处调用。
+  - **今日之星**：星图就绪后约 1.2 秒，若今天还没自动展示过，相机用 3.6 秒缓缓飞到当天的星，随后出现柔和的光晕（CSS 动画，约 8 秒后淡出，外围按连续天数画星轨）和底部的 `daily-card`（诗人、两句诗、一句轻话，渐次浮现）。触摸星空会收起光晕。每天自动展示一次，之后点右下角的「✦」图标才再次展示；展示即计入当天活跃（`recordActivity('daily')`）。开着诗人卡片、进度面板或首次引导时不打断。
+  - **诗签**：`daily-card` 里点「诗签」，`poster-card` 用 canvas 2d 画 750×1100 的图（`shared/poster.js`：星空背景、星、诗句、诗人、日期、小程序名，配色跟当前星云），生成临时文件后作为分享封面：`onShareAppMessage` 在诗签打开时返回 `share.dailyMessage`（标题「今日之星 · 李白：「床前明月光」」，路径带 `?poet=`），也可以保存到相册。
+  - **点亮星图**：诗人卡片展示出诗作后触发 `viewed` 事件，星图页调用 `progress.markPoetRead`，卡片关闭后对这颗星 `engine.lightUp`；启动时 `engine.setLitStars(progress.litFlags(stars))`。读过的星常亮，没读过的压暗。
+  - **里程碑**：点亮第 10、50、100 颗星时出现一圈缓慢扩散的光和一行字，不拦截操作。解锁新星云时也有一行同样的轻提示。
+  - **进度面板**（右下角「◌」图标）：`journey-panel`，七个朝代的同心弧环（`conic-gradient` + mask，错峰淡入）、中央的点亮总数（`count-up`）、10/50/100 里程碑、星轨（`orbit-ring`：每个连续活跃日一颗小星，每圈 30 天，最多 90 天，缓慢自转）和星云选择。面板打开时渲染循环暂停。
+  - **星云皮肤**：`shared/skins.js`（`midnight` 默认，`aurora` 7 天，`ember` 30 天，`violet` 100 天）。皮肤通过 `engine.setSkin` 改变星和星尘的色调与背景色，再叠一层 CSS 渐变星云；选择经 `progress.selectSkin` 持久化。
 
 ## 12. 修改契约
 

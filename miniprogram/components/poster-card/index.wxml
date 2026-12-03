@@ -1,0 +1,12 @@
+<canvas type="2d" id="poster" class="offscreen" style="width: 750px; height: 1100px;"></canvas>
+<view class="veil {{open ? 'open' : ''}}" catchtouchmove="noop" bindtap="close">
+  <view class="stage" catchtap="noop">
+    <image wx:if="{{src}}" class="card" src="{{src}}" mode="widthFix" show-menu-by-longpress="{{true}}" />
+    <view wx:else class="placeholder"><text>{{error || '正在铺开星图…'}}</text></view>
+    <view class="actions {{src ? 'on' : ''}}">
+      <button class="act" open-type="share" hover-class="dim">发 给 朋 友</button>
+      <button class="act" hover-class="dim" bindtap="save">保 存</button>
+      <button class="act faint" hover-class="dim" bindtap="close">关 闭</button>
+    </view>
+  </view>
+</view>

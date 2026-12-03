@@ -1,0 +1,20 @@
+<view class="wrap {{visible && daily ? 'on' : ''}}" catchtouchmove="noop">
+  <view class="fade"></view>
+  <view class="body" wx:if="{{daily}}">
+    <view class="kicker r0"><text>今 日 之 星 · {{dateText}}</text></view>
+    <view class="r1" bindtap="openPoet">
+      <text class="name">{{daily.name}}</text>
+    </view>
+    <view class="meta r2" bindtap="openPoet"><text>{{dynastyName}} · {{daily.poemCount}} 首</text></view>
+    <view class="poem r3" bindtap="openPoet">
+      <text wx:for="{{daily.lines}}" wx:key="index" class="line">{{item}}</text>
+      <text class="title">《{{daily.title}}》</text>
+    </view>
+    <view class="whisper r4"><text>{{daily.line}}</text></view>
+    <view class="actions r5">
+      <view class="act" hover-class="dim" bindtap="openPoet"><text>读 一 读</text></view>
+      <view class="act" hover-class="dim" bindtap="openPoster"><text>诗 签</text></view>
+      <view class="act faint" hover-class="dim" bindtap="close"><text>收 起</text></view>
+    </view>
+  </view>
+</view>

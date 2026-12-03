@@ -1,0 +1,138 @@
+// "星图进度" panel: per-dynasty light-up rings, milestones, streak orbit and the nebula skin picker.
+// Everything animates with CSS; numbers use the count-up component. Reads progress when opened.
+const data = require('../../data/index');
+const C = require('../../shared/constants');
+const progress = require('../../services/progress');
+const { formatInt } = require('../../shared/countup');
+const { SKINS, ORDER } = require('../../shared/skins');
+const { readTopbar } = require('../../shared/topbar');
+
+const C_MILESTONES = progress.MILESTONES;
+const RING_OUTER = 600;
+const RING_STEP = 64;
+const RING_WIDTH = 12;
+
+function ringStyle(i, color, lit, total) {
+  const size = RING_OUTER - i * RING_STEP;
+  const fraction = total ? lit / total : 0;
+  // A faint arc stays visible even when only a handful of poets are lit.
+  const deg = lit > 0 ? Math.max(4, Math.round(fraction * 360)) : 0;
+  const mask = `radial-gradient(farthest-side, transparent calc(100% - ${RING_WIDTH}rpx), #000 calc(100% - ${RING_WIDTH - 1}rpx))`;
+  return [
+    `width: ${size}rpx; height: ${size}rpx;`,
+    `background: conic-gradient(${color} 0deg ${deg}deg, rgba(255, 255, 255, 0.06) ${deg}deg 360deg);`,
+    `-webkit-mask: ${mask}; mask: ${mask};`,
+    `animation-delay: ${(i * 0.12).toFixed(2)}s;`,
+  ].join(' ');
+}
+
+Component({
+  properties: {
+    open: { type: Boolean, value: false },
+  },
+
+  data: {
+    top: 44,
+    litCount: 0,
+    totalPoets: 0,
+    totalText: '0',
+    rings: [],
+    milestones: [],
+    streak: { current: 0, best: 0 },
+    nextText: '',
+    skins: [],
+    hint: '',
+  },
+
+  observers: {
+    open(open) {
+      if (open) this.refresh();
+    },
+  },
+
+  lifetimes: {
+    attached() {
+      this.setData({ top: readTopbar().top });
+    },
+    detached() {
+      clearTimeout(this.hintTimer);
+    },
+  },
+
+  methods: {
+    refresh() {
+      const stars = data.getStars();
+      const summary = progress.getSummary();
+      const by = progress.litCountByDynasty(stars);
+      const rings = by.map((d, i) => {
+        const dyn = C.DYNASTIES[d.code];
+        return {
+          name: dyn.name,
+          color: dyn.color,
+          lit: d.lit,
+          totalText: formatInt(d.total),
+          style: ringStyle(i, dyn.color, d.lit, d.total),
+          dotStyle: `background: ${dyn.color}; color: ${dyn.color};`,
+        };
+      });
+      const next = summary.skins.next;
+      const current = summary.streak.current;
+      let nextText = '今天读一首诗，星轨便亮起第一颗。';
+      if (next) {
+        const left = Math.max(1, next.days - current);
+        nextText = current > 0 ? `再连续 ${left} 天，解锁「${SKINS[next.id].name}」星云` : `连续 ${next.days} 天，解锁「${SKINS[next.id].name}」星云`;
+      } else if (current > 0) {
+        nextText = '所有星云都已解锁。';
+      }
+      this.setData({
+        litCount: summary.litCount,
+        totalPoets: stars.count,
+        totalText: formatInt(stars.count),
+        rings,
+        milestones: C_MILESTONES.map((n) => ({ n, reached: summary.litCount >= n })),
+        streak: { current, best: summary.streak.best },
+        nextText,
+        skins: ORDER.map((id) => {
+          const skin = SKINS[id];
+          const unlocked = summary.skins.unlocked.includes(id);
+          const need = progress.SKIN_UNLOCKS.find((u) => u.id === id);
+          return {
+            id,
+            name: skin.name,
+            locked: !unlocked,
+            selected: summary.skins.selected === id,
+            need: need ? need.days : 0,
+            swatch: `background: radial-gradient(circle at 32% 30%, ${skin.swatch[1]}, ${skin.swatch[0]} 70%);`,
+          };
+        }),
+        hint: '',
+      });
+    },
+
+    pickSkin(e) {
+      const id = e.currentTarget.dataset.id;
+      const skin = this.data.skins.find((s) => s.id === id);
+      if (!skin) return;
+      if (skin.locked) {
+        this.whisper(`连续 ${skin.need} 天后解锁「${skin.name}」`);
+        return;
+      }
+      if (!progress.selectSkin(id)) return;
+      this.setData({ skins: this.data.skins.map((s) => Object.assign({}, s, { selected: s.id === id })) });
+      this.triggerEvent('skinchange', { id });
+    },
+
+    whisper(text) {
+      clearTimeout(this.hintTimer);
+      this.setData({ hint: text });
+      this.hintTimer = setTimeout(() => this.setData({ hint: '' }), 2600);
+    },
+
+    close() {
+      this.triggerEvent('close', {});
+    },
+
+    noop() {},
+  },
+});
+

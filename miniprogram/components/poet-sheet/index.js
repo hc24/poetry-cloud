@@ -110,6 +110,7 @@ Component({
             expanded,
             scrollInto: focusAt >= 0 ? `poem-${focus}` : 'sheet-top',
           });
+          if (res.poems.length) this.triggerEvent('viewed', { poetIndex: i });
         })
         .catch((err) => {
           if (token !== this.token) return;

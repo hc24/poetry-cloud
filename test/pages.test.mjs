@@ -16,7 +16,7 @@ const MP = join(ROOT, 'miniprogram');
 const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(ROOT, 'dist', 'poetry', 'v1', 'manifest.json'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
-const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index'];
+const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index'];
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms = 5000) {
@@ -32,7 +32,8 @@ test('every WXML handler exists and tags are balanced', () => {
   for (const unit of UNITS) {
     const wxml = readFileSync(join(MP, `${unit}.wxml`), 'utf8');
     assert.equal(wxmlBalanced(wxml), '', `${unit}.wxml balanced`);
-    const src = readFileSync(join(MP, `${unit}.js`), 'utf8');
+    const extra = join(MP, `${unit.replace(/index$/, '')}journey.js`);
+    const src = readFileSync(join(MP, `${unit}.js`), 'utf8') + (existsSync(extra) ? readFileSync(extra, 'utf8') : '');
     for (const h of wxmlHandlers(wxml)) {
       assert.ok(new RegExp(`\\b${h}\\s*\\(`).test(src) || new RegExp(`\\b${h}\\s*:`).test(src), `${unit}: handler ${h} defined`);
     }
@@ -124,6 +125,130 @@ test('galaxy page: share cards and deep link', { skip }, () => {
   assert.equal(ignored.pendingPoetId, '');
 });
 
+test('daily star on real data: famous, deterministic, varied', { skip }, async () => {
+  const daily = require(join(MP, 'services/daily.js'));
+  const C = require(join(MP, 'shared/constants.js'));
+  const offline = require(join(MP, 'services/offlineStore.js')).getOfflineStore();
+  await offline.init();
+  const getPoems = (i) => offline.getPoetPoems(i, { allowNetwork: false });
+  const a = await daily.resolveDaily({ stars, getPoems, dateKey: '2026-12-03' });
+  const b = await daily.resolveDaily({ stars, getPoems, dateKey: '2026-12-03' });
+  assert.deepEqual(a, b);
+  assert.ok(stars.flags[a.poetIndex] & C.POET_FLAG.FAMOUS);
+  assert.ok(a.lines.length >= 2 && a.lines.every((l) => l.length <= daily.MAX_SEGMENT));
+  const seen = new Set();
+  for (let d = 1; d <= 40; d++) seen.add((await daily.resolveDaily({ stars, getPoems, dateKey: `2027-01-${String(d).padStart(2, '0')}`.replace('-3', '-0') })).poetIndex);
+  assert.ok(seen.size >= 20, `${seen.size} different poets in 40 days`);
+});
+
+test('galaxy page: today\'s star, light-up, milestone, skins, panel', { skip }, async () => {
+  const progress = require(join(MP, 'services/progress.js'));
+  const page = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  page.onLoad({});
+  page.setData({ showOnboarding: false });
+  const calls = [];
+  page.stars = stars;
+  page.engine = {
+    flyTo: async (i, o) => calls.push(['flyTo', i, o.durationMs]),
+    project: () => ({ x: 120.4, y: 300.2, visible: true }),
+    start: () => calls.push(['start']),
+    stop: () => calls.push(['stop']),
+    setSelected: () => {},
+    setLitStars: (f) => calls.push(['setLitStars', f.length]),
+    lightUp: (i) => calls.push(['lightUp', i]),
+    setSkin: (s) => calls.push(['setSkin', s]),
+    setDynastyHighlight: () => {},
+    handleTouch: () => {},
+    dispose: () => {},
+  };
+  page.journeyReady();
+  assert.deepEqual(calls.find((c) => c[0] === 'setLitStars'), ['setLitStars', stars.count]);
+  clearTimeout(page.dailyTimer);
+
+  await page.showDaily({ auto: true });
+  assert.equal(page.data.dailyVisible, true);
+  assert.equal(page.data.halo.show, true);
+  assert.deepEqual([page.data.halo.x, page.data.halo.y], [120, 300]);
+  const fly = calls.find((c) => c[0] === 'flyTo');
+  assert.equal(fly[1], page.data.daily.poetIndex);
+  assert.ok(fly[2] >= 3000, 'a slow flight');
+  assert.equal(progress.getSummary().streak.activeToday, true, 'seeing the daily star counts as activity');
+
+  page.hideDaily();
+  assert.equal(page.data.dailyVisible, false);
+  const flights = () => calls.filter((c) => c[0] === 'flyTo').length;
+  await page.showDaily({ auto: true });
+  assert.equal(flights(), 1, 'shown once per day');
+  await page.showDaily({ auto: false });
+  assert.equal(flights(), 2, 'the star entry revisits it');
+  page.onTouchStart({ touches: [] });
+  assert.equal(page.data.halo.show, false, 'touching the sky puts the halo away');
+
+  page.onDailyPoster();
+  assert.equal(page.data.posterOpen, true);
+  assert.equal(page.data.posterSpec.poet, page.data.daily.name);
+  assert.equal(page.onShareAppMessage().imageUrl.startsWith('/assets/'), true, 'no poster yet: normal cover');
+  page.onPosterReady({ detail: { path: '/tmp/poster.jpg' } });
+  const shared = page.onShareAppMessage();
+  assert.equal(shared.imageUrl, '/tmp/poster.jpg');
+  assert.match(shared.path, /\?poet=/);
+  page.onPosterClose();
+  assert.equal(page.onShareAppMessage().imageUrl.startsWith('/assets/'), true);
+
+  const li = indexOf('李白');
+  page.onSheetViewed({ detail: { poetIndex: li } });
+  assert.equal(progress.isPoetLit(stars.poetIdAt(li)), true);
+  page.afterSheetClose();
+  assert.ok(await until(() => calls.some((c) => c[0] === 'lightUp' && c[1] === li), 1500), 'glow-up plays after the sheet closes');
+  page.onSheetViewed({ detail: { poetIndex: li } });
+  assert.equal(page.pendingLit, -1, 're-reading does not glow again');
+
+  for (let k = 0; k < 9; k++) progress.markPoetRead(`milestone-${k}`);
+  assert.equal(page.data.bloom, true, 'the 10th lit star blooms');
+  assert.match(page.data.whisper, /第 10 颗/);
+
+  page.onSkinChange({ detail: { id: 'ember' } });
+  assert.equal(page.data.skinId, 'ember');
+  assert.ok(calls.filter((c) => c[0] === 'setSkin').pop()[1].tint[0] > 1);
+  assert.match(page.data.nebula, /radial-gradient/);
+
+  page.openJourney();
+  assert.equal(page.data.journeyOpen, true);
+  assert.ok(calls.some((c) => c[0] === 'stop'), 'rendering pauses behind the panel');
+  page.closeJourney();
+  assert.equal(calls.filter((c) => c[0] === 'start').pop() !== undefined, true);
+  page.onUnload();
+  clearTimeout(page.bloomTimer);
+  clearTimeout(page.whisperTimer);
+});
+
+test('journey panel: rings per dynasty, locked and unlocked skins', { skip }, () => {
+  const progress = require(join(MP, 'services/progress.js'));
+  progress.getProgress().reset();
+  const panel = rt.loadComponent(join(MP, 'components/journey-panel/index.js'));
+  panel.attach();
+  panel.setProp('open', true);
+  assert.equal(panel.data.rings.length, 7);
+  assert.equal(panel.data.litCount, progress.getSummary().litCount);
+  assert.equal(panel.data.totalPoets, stars.count);
+  assert.ok(panel.data.rings.every((r) => /conic-gradient/.test(r.style)));
+  assert.equal(panel.data.skins.length, 4);
+  assert.deepEqual(panel.data.skins.filter((s) => s.locked).map((s) => s.id), ['aurora', 'ember', 'violet'].filter((id) => !progress.getSummary().skins.unlocked.includes(id)));
+
+  panel.pickSkin({ currentTarget: { dataset: { id: 'violet' } } });
+  assert.match(panel.data.hint, /100 天/);
+  assert.equal(panel.events.some((e) => e.name === 'skinchange'), false);
+  for (let d = 1; d <= 7; d++) progress.recordActivity('read', `2026-01-0${d}`);
+  panel.refresh();
+  panel.pickSkin({ currentTarget: { dataset: { id: 'aurora' } } });
+  assert.equal(panel.events.find((e) => e.name === 'skinchange').detail.id, 'aurora');
+  assert.equal(progress.getSummary().skins.selected, 'aurora');
+  assert.match(panel.data.nextText, /天/);
+  panel.close();
+  assert.equal(panel.events.pop().name, 'close');
+  panel.detach();
+});
+
 test('search page: poets, aliases, poems, filters, EventChannel result', { skip }, async () => {
   const emitted = [];
   const page = rt.loadPage(join(MP, 'pages/search/index.js'), { getOpenerEventChannel: () => ({ emit: (n, p) => emitted.push([n, p]) }) });
@@ -179,6 +304,7 @@ test('poet sheet: bio, poems, focus, paging, poets-only mode', { skip }, async (
   assert.equal(sheet.data.open, true);
   assert.equal(sheet.data.name, '李白');
   assert.ok(await until(() => sheet.data.state === 'ready' && sheet.data.bio));
+  assert.deepEqual(sheet.events.find((e) => e.name === 'viewed').detail, { poetIndex: li }, 'showing poems counts as reading');
   assert.equal(sheet.data.poems[0].t, '静夜思', 'focused poem first');
   assert.equal(sheet.data.expanded[jys.i], true);
   assert.equal(sheet.data.poems.length, 30);

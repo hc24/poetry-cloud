@@ -13,6 +13,9 @@ const LOW_QUALITY_STARS = 4000;
 const DUST_COUNT = 6000;
 const DUST_SLOT = 7;
 const DIM_LEVEL = 0.12;
+const UNLIT_LEVEL = 0.55;
+const LIGHT_UP_MS = 1400;
+const CLEAR_COLOR = [0.02, 0.024, 0.06];
 const AUTO_FPS_WINDOW_MS = 2000;
 const AUTO_FPS_THRESHOLD = 45;
 const IDLE_ROTATE_AFTER_MS = 5000;
@@ -106,7 +109,12 @@ function createEngine(host, options) {
     size: createBuffer(gl, stars.sizes),
     seed: createBuffer(gl, stars.seeds),
     dyn: createBuffer(gl, dynAttr),
+    lit: gl.createBuffer(),
   };
+  const litValues = new Float32Array(stars.count);
+  const litOne = new Float32Array(1);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffers.lit);
+  gl.bufferData(gl.ARRAY_BUFFER, litValues, gl.DYNAMIC_DRAW);
   const dust = buildDust(palette);
   const dustBuffers = {
     pos: createBuffer(gl, dust.pos),
@@ -114,11 +122,16 @@ function createEngine(host, options) {
     size: createBuffer(gl, dust.size),
     seed: createBuffer(gl, dust.seed),
     dyn: createBuffer(gl, dust.dyn),
+    lit: createBuffer(gl, new Float32Array(DUST_COUNT)),
   };
   const ringPos = new Float32Array(3);
   const ringBuffer = gl.createBuffer();
 
   const dim = new Float32Array(8).fill(1);
+  let unlitLevel = 1;
+  let tint = [1, 1, 1];
+  let clearColor = CLEAR_COLOR;
+  const lightingUp = new Map();
   const camera = createCamera();
   let selected = -1;
   let running = false;
@@ -161,12 +174,13 @@ function createEngine(host, options) {
     bindAttrib(gl, starProg.attribs.aSize, set.size, 1);
     bindAttrib(gl, starProg.attribs.aSeed, set.seed, 1);
     bindAttrib(gl, starProg.attribs.aDyn, set.dyn, 1);
+    bindAttrib(gl, starProg.attribs.aLit, set.lit, 1);
   }
 
   function render(now) {
     const t = (now - startTime) / 1000;
     gl.viewport(0, 0, Math.round(width * pixelRatio), Math.round(height * pixelRatio));
-    gl.clearColor(0.02, 0.024, 0.06, 1);
+    gl.clearColor(clearColor[0], clearColor[1], clearColor[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -181,6 +195,8 @@ function createEngine(host, options) {
     gl.uniform1f(u.uMinPoint, 1.25 * pixelRatio);
     gl.uniform1f(u.uMaxPoint, maxPoint);
     gl.uniform1fv(u.uDim, dim);
+    gl.uniform1f(u.uUnlit, unlitLevel);
+    gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
 
     if (quality === 'high') {
       gl.uniform1f(u.uTwinkle, 1);
@@ -207,6 +223,19 @@ function createEngine(host, options) {
       gl.uniform1f(ringProg.uniforms.uTime, t);
       gl.uniform3f(ringProg.uniforms.uColor, 1, 0.93, 0.75);
       gl.drawArrays(gl.POINTS, 0, 1);
+    }
+  }
+
+  function stepLightUp(now) {
+    if (!lightingUp.size) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.lit);
+    for (const [i, t0] of lightingUp) {
+      const k = Math.min(1, (now - t0) / LIGHT_UP_MS);
+      const eased = 1 - Math.pow(1 - k, 3);
+      litValues[i] = eased;
+      litOne[0] = eased;
+      gl.bufferSubData(gl.ARRAY_BUFFER, i * 4, litOne);
+      if (k >= 1) lightingUp.delete(i);
     }
   }
 
@@ -256,6 +285,7 @@ function createEngine(host, options) {
       emit('cameraChange', Object.assign(camera.snapshot(), { auto: !cameraDirty }));
       cameraDirty = false;
     }
+    stepLightUp(now);
     render(now);
     trackFps(now);
   }
@@ -371,6 +401,24 @@ function createEngine(host, options) {
     },
     setSelected(i) {
       selected = i >= 0 && i < stars.count ? i : -1;
+    },
+    /** flags[i] = 1 lights star i, 0 leaves it dim; null turns the light-up look off (all stars normal). */
+    setLitStars(flags) {
+      lightingUp.clear();
+      unlitLevel = flags ? UNLIT_LEVEL : 1;
+      for (let i = 0; i < stars.count; i++) litValues[i] = flags && flags[i] ? 1 : 0;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.lit);
+      gl.bufferData(gl.ARRAY_BUFFER, litValues, gl.DYNAMIC_DRAW);
+    },
+    /** Fade star i from dim to lit over about 1.4 s (needs setLitStars first). */
+    lightUp(i) {
+      if (i < 0 || i >= stars.count || unlitLevel === 1 || litValues[i] >= 1 || lightingUp.has(i)) return;
+      lightingUp.set(i, host.now());
+    },
+    /** tint multiplies star and dust colour, clear is the background colour; both [r, g, b] in 0..1. */
+    setSkin(skin) {
+      tint = skin && skin.tint ? skin.tint.slice(0, 3) : [1, 1, 1];
+      clearColor = skin && skin.clear ? skin.clear.slice(0, 3) : CLEAR_COLOR;
     },
     setDynastyHighlight(mask) {
       for (let d = 0; d < 7; d++) dim[d] = mask & (1 << d) ? 1 : DIM_LEVEL;

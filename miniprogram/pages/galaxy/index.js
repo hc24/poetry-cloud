@@ -7,6 +7,7 @@ const { getOfflineStore } = require('../../services/offlineStore');
 const { getSettings, updateSettings } = require('../../services/settings');
 const { readTopbar } = require('../../shared/topbar');
 const share = require('../../shared/share');
+const { journeyData, journeyMethods } = require('./journey');
 
 const LABEL_LIMIT = 14;
 const LABEL_CANDIDATES = 300;
@@ -21,7 +22,10 @@ function touchList(e) {
 }
 
 Page({
+  ...journeyMethods,
+
   data: {
+    ...journeyData,
     status: 'loading',
     errorMessage: '',
     poetIndex: -1,
@@ -42,6 +46,7 @@ Page({
     this.pendingPoetId = share.validPoetId(sharedPoet) ? sharedPoet : '';
     const settings = getSettings();
     if (!settings.onboarded) this.setData({ showOnboarding: true });
+    this.journeyLoad();
   },
 
   onReady() {
@@ -108,6 +113,7 @@ Page({
         this.engine.start();
         this.setData({ status: 'ready' });
         this.scheduleLabels();
+        this.journeyReady();
         this.openSharedPoet();
       });
   },
@@ -117,7 +123,10 @@ Page({
     this.pendingPoetId = '';
     if (!id || !this.stars) return;
     const poetIndex = this.stars.indexOfPoetId(id);
-    if (poetIndex >= 0) this.flyAndOpen({ poetIndex });
+    if (poetIndex >= 0) {
+      clearTimeout(this.dailyTimer);
+      this.flyAndOpen({ poetIndex });
+    }
   },
 
   fail(message) {
@@ -136,7 +145,7 @@ Page({
     this.offMask = store.on('dynastymask', () => this.engine && this.engine.setDynastyHighlight(this.highlightMask()));
     if (this.engine) {
       this.engine.setDynastyHighlight(this.highlightMask());
-      if (this.data.poetIndex < 0) this.engine.start();
+      if (this.data.poetIndex < 0 && !this.data.journeyOpen) this.engine.start();
     }
   },
 
@@ -148,6 +157,7 @@ Page({
 
   onUnload() {
     this.onHide();
+    this.journeyUnload();
     clearTimeout(this.labelTimer);
     if (this.engine) this.engine.dispose();
     this.engine = null;
@@ -155,6 +165,8 @@ Page({
 
   /* ---------- touches ---------- */
   onTouchStart(e) {
+    this.interaction = (this.interaction || 0) + 1;
+    if (this.data.halo.show) this.setData({ halo: { show: false, x: 0, y: 0, days: 0 } });
     if (this.engine) this.engine.handleTouch('start', touchList(e));
   },
   onTouchMove(e) {
@@ -202,6 +214,7 @@ Page({
   /* ---------- poet sheet ---------- */
   openPoet(poetIndex, poemIndex) {
     if (!this.engine) return;
+    this.hideDaily();
     this.engine.setSelected(poetIndex);
     this.setData({ poetIndex, focusPoemIndex: poemIndex >= 0 ? poemIndex : -1 });
     this.updateLabels();
@@ -216,6 +229,7 @@ Page({
       this.engine.start();
     }
     this.scheduleLabels();
+    this.afterSheetClose();
   },
 
   onRequestPack(e) {
@@ -258,6 +272,7 @@ Page({
     updateSettings({ mode, onboarded: true });
     this.setData({ showOnboarding: false });
     if (this.engine) this.engine.setDynastyHighlight(this.highlightMask());
+    this.scheduleDaily();
     if (mode === 'poems') {
       const store = getOfflineStore();
       if (!store.hasServer()) {
@@ -297,7 +312,7 @@ Page({
   },
 
   onShareAppMessage() {
-    return share.appMessage(this.sharedPoet(), 'app');
+    return this.posterShare() || share.appMessage(this.sharedPoet(), 'app');
   },
 
   onShareTimeline() {

@@ -245,3 +245,150 @@
   0%, 100% { opacity: 0.25; transform: scale(0.8); }
   50% { opacity: 0.85; transform: scale(1); }
 }
+
+.nebula {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  transition: opacity 1.2s ease-out;
+}
+
+.halo {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  animation: halo-life 8s ease-out both;
+}
+.halo-pulse {
+  position: absolute;
+  left: -110rpx;
+  top: -110rpx;
+  width: 220rpx;
+  height: 220rpx;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 238, 200, 0.5), rgba(255, 224, 160, 0.16) 55%, rgba(255, 224, 160, 0));
+  animation: halo-pulse 2.6s ease-out 3 both;
+}
+.halo-pulse.second {
+  animation-delay: 1.3s;
+}
+.halo-orbit {
+  position: absolute;
+  left: -160rpx;
+  top: -160rpx;
+}
+@keyframes halo-pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.25);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes halo-life {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.dock {
+  position: absolute;
+  right: 32rpx;
+  bottom: calc(140rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 28rpx;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s ease-out;
+}
+.dock.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.dock-btn {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(closest-side, rgba(24, 26, 56, 0.7), rgba(24, 26, 56, 0));
+}
+.dock-icon {
+  width: 44rpx;
+  height: 44rpx;
+  opacity: 0.9;
+}
+
+.bloom {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 120rpx;
+  height: 120rpx;
+  margin: -60rpx 0 0 -60rpx;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 238, 200, 0.4), rgba(243, 213, 138, 0.14) 50%, rgba(243, 213, 138, 0));
+  animation: bloom 5s ease-out both;
+}
+@keyframes bloom {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(9);
+  }
+}
+.whisper {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 56%;
+  text-align: center;
+  pointer-events: none;
+  font-size: 26rpx;
+  letter-spacing: 10rpx;
+  text-indent: 10rpx;
+  font-weight: 300;
+  color: rgba(246, 236, 208, 0.92);
+  text-shadow: 0 0 24rpx rgba(243, 213, 138, 0.4);
+  animation: whisper 4.2s ease-out both;
+}
+@keyframes whisper {
+  0% {
+    opacity: 0;
+    transform: translateY(12rpx);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

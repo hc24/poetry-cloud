@@ -1,0 +1,65 @@
+<view class="veil {{open ? 'open' : ''}}" catchtouchmove="noop">
+  <view class="close" style="top: {{top}}px;" hover-class="dim" bindtap="close" aria-role="button" aria-label="关闭"><view class="close-x"></view></view>
+
+  <scroll-view class="scroll" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <block wx:if="{{open}}">
+      <view class="section first" style="padding-top: {{top + 56}}px;">
+        <text class="kicker">已 点 亮</text>
+        <view class="rings">
+          <view wx:for="{{rings}}" wx:key="name" class="ring" style="{{item.style}}"></view>
+          <view class="center">
+            <count-up class="big" value="{{litCount}}" ready="{{open}}" duration="{{1600}}" />
+            <text class="of">/ {{totalText}} 位诗人</text>
+          </view>
+        </view>
+
+        <view class="legend">
+          <view wx:for="{{rings}}" wx:key="name" class="legend-row" style="animation-delay: {{index * 0.08 + 0.5}}s;">
+            <view class="legend-dot" style="{{item.dotStyle}}"></view>
+            <text class="legend-name">{{item.name}}</text>
+            <view class="legend-num">
+              <count-up value="{{item.lit}}" ready="{{open}}" duration="{{1300}}" />
+              <text class="legend-total"> / {{item.totalText}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="milestones">
+          <view wx:for="{{milestones}}" wx:key="n" class="milestone {{item.reached ? 'reached' : ''}}">
+            <view class="m-dot"></view>
+            <text class="m-n">{{item.n}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="section">
+        <text class="kicker">星 轨</text>
+        <view class="orbit-wrap">
+          <orbit-ring days="{{streak.current}}" size="{{520}}" />
+          <view class="orbit-center">
+            <view class="streak-line">
+              <count-up class="big" value="{{streak.current}}" ready="{{open}}" duration="{{1200}}" />
+              <text class="streak-unit"> 天</text>
+            </view>
+            <text class="of">最长 {{streak.best}} 天</text>
+          </view>
+        </view>
+        <text class="next">{{nextText}}</text>
+      </view>
+
+      <view class="section last">
+        <text class="kicker">星 云</text>
+        <view class="skins">
+          <view wx:for="{{skins}}" wx:key="id" class="skin {{item.selected ? 'selected' : ''}} {{item.locked ? 'locked' : ''}}" data-id="{{item.id}}" bindtap="pickSkin">
+            <view class="swatch" style="{{item.swatch}}"></view>
+            <text class="skin-name">{{item.name}}</text>
+            <text class="skin-need">{{item.locked ? item.need + ' 天' : (item.selected ? '使用中' : ' ')}}</text>
+          </view>
+        </view>
+        <view class="safe"></view>
+      </view>
+    </block>
+  </scroll-view>
+
+  <view class="hint {{hint ? 'show' : ''}}"><text>{{hint}}</text></view>
+</view>

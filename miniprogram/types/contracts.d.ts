@@ -234,6 +234,12 @@ export interface Engine {
 
   /** Selection ring/glow; -1 clears. */
   setSelected(poetIndex: PoetIndex | -1): void;
+  /** Light-up map: flags[i] = 1 draws star i bright (and slightly larger), 0 leaves it dim. null = feature off. */
+  setLitStars(flags: Uint8Array | null): void;
+  /** Fade star i from dim to lit over about 1.4 s. No-op until setLitStars was called with an array. */
+  lightUp(poetIndex: PoetIndex): void;
+  /** Nebula skin: tint multiplies star and dust colours, clear is the background colour (rgb 0..1). */
+  setSkin(skin: { tint?: [number, number, number]; clear?: [number, number, number] } | null): void;
   /** Bit i set = dynasty i fully readable offline; others drawn dimmer. 0x7f = all bright. */
   setDynastyHighlight(mask: number): void;
   setQuality(q: 'auto' | 'high' | 'low'): void;
@@ -372,6 +378,8 @@ export interface PoetSheetProps {
 /** components/poet-sheet triggerEvent names and detail payloads. */
 export interface PoetSheetEvents {
   close: {};
+  /** The poet's poems were shown (counts as read). */
+  viewed: { poetIndex: PoetIndex };
   /** User asked to download the pack containing this poet. */
   requestpack: { packId: string };
   /** User wants to switch Settings.mode to 'poems'. */

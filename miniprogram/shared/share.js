@@ -29,6 +29,13 @@ function appMessage(poet, kind) {
   return { title: TITLES[kind] || TITLES.app, path: GALAXY_PATH, imageUrl: COVER };
 }
 
+/** Share card for today's 诗签: the poster image as cover, deep link to the poet. */
+function dailyMessage(daily, imagePath) {
+  const title = `今日之星 · ${daily.name}：「${daily.lines[0].replace(/[，。？！；、]$/, '')}」`;
+  if (validPoetId(daily.poetId)) return { title, path: `${GALAXY_PATH}?${POET_PARAM}=${daily.poetId}`, imageUrl: imagePath || COVER };
+  return { title, path: GALAXY_PATH, imageUrl: imagePath || COVER };
+}
+
 /** Moments cards carry a query string (no path): the page reopens with it in onLoad. */
 function timeline(poet, kind) {
   if (poet && validPoetId(poet.poetId)) {
@@ -53,4 +60,4 @@ function enableMenu(options) {
   }
 }
 
-module.exports = { COVER, GALAXY_PATH, POET_PARAM, TITLES, appMessage, timeline, enableMenu, validPoetId };
+module.exports = { COVER, GALAXY_PATH, POET_PARAM, TITLES, appMessage, dailyMessage, timeline, enableMenu, validPoetId };

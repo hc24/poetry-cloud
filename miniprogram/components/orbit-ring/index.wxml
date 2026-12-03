@@ -1,0 +1,6 @@
+<view class="orbit" style="width: {{size}}rpx; height: {{size}}rpx;">
+  <view class="spin">
+    <view wx:for="{{rings}}" wx:key="index" class="track" style="{{item.style}}"></view>
+    <view wx:for="{{dots}}" wx:key="index" class="dot" style="{{item.style}}"></view>
+  </view>
+</view>

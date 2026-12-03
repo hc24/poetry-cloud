@@ -10,6 +10,8 @@
     bindtouchcancel="onTouchCancel"
   ></canvas>
 
+  <view class="nebula" style="background: {{nebula}};"></view>
+
   <view class="labels {{labelsVisible ? 'shown' : ''}}">
     <view
       wx:for="{{labels}}"
@@ -42,8 +44,27 @@
     </view>
   </view>
 
-  <view class="hint" wx:if="{{status === 'ready' && poetIndex < 0}}">单指旋转 · 双指缩放 · 轻点星辰看诗人</view>
+  <view class="halo" wx:if="{{halo.show}}" style="left: {{halo.x}}px; top: {{halo.y}}px;">
+    <view class="halo-pulse"></view>
+    <view class="halo-pulse second"></view>
+    <orbit-ring class="halo-orbit" wx:if="{{halo.days}}" days="{{halo.days}}" size="{{320}}" />
+  </view>
+
+  <view class="dock {{status === 'ready' && poetIndex < 0 && !dailyVisible ? 'show' : ''}}">
+    <view class="dock-btn" hover-class="pressed" bindtap="onDailyEntry" aria-role="button" aria-label="今日之星">
+      <image class="dock-icon" src="/assets/icon-daily.png" mode="aspectFit" />
+    </view>
+    <view class="dock-btn" hover-class="pressed" bindtap="openJourney" aria-role="button" aria-label="星图进度">
+      <image class="dock-icon" src="/assets/icon-journey.png" mode="aspectFit" />
+    </view>
+  </view>
+
   <view class="game-star" wx:if="{{status === 'ready' && poetIndex < 0}}" bindtap="goGame" aria-role="button" aria-label="今日诗云：真诗还是云诗"></view>
+
+  <view class="bloom" wx:if="{{bloom}}"></view>
+  <view class="whisper" wx:if="{{whisper}}"><text>{{whisper}}</text></view>
+
+  <view class="hint" wx:if="{{status === 'ready' && poetIndex < 0 && !dailyVisible}}">单指旋转 · 双指缩放 · 轻点星辰看诗人</view>
 
   <view class="overlay" wx:if="{{status === 'loading'}}">
     <view class="spinner"></view>
@@ -60,7 +81,22 @@
     bind:close="onSheetClose"
     bind:requestpack="onRequestPack"
     bind:requestmode="onRequestMode"
+    bind:viewed="onSheetViewed"
   />
+
+  <daily-card
+    daily="{{daily}}"
+    visible="{{dailyVisible}}"
+    date-text="{{dailyDateText}}"
+    dynasty-name="{{dailyDynasty}}"
+    bind:open="onDailyOpen"
+    bind:poster="onDailyPoster"
+    bind:close="hideDaily"
+  />
+
+  <journey-panel open="{{journeyOpen}}" bind:close="closeJourney" bind:skinchange="onSkinChange" />
+
+  <poster-card open="{{posterOpen}}" spec="{{posterSpec}}" bind:ready="onPosterReady" bind:close="onPosterClose" />
 
   <view class="modal-mask" wx:if="{{showOnboarding}}" catchtouchmove="noop">
     <view class="modal">

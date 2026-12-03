@@ -1,0 +1,45 @@
+:host {
+  display: block;
+}
+.orbit {
+  position: relative;
+  pointer-events: none;
+}
+.spin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  animation: orbit-spin 160s linear infinite;
+}
+.track {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, transparent 97%, rgba(243, 213, 138, 0.07) 99%, transparent 100%);
+}
+.dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8rpx;
+  height: 8rpx;
+  margin: -4rpx 0 0 -4rpx;
+  border-radius: 50%;
+  background: #f3d58a;
+  box-shadow: 0 0 12rpx 2rpx rgba(243, 213, 138, 0.55);
+  animation: orbit-in 1.4s ease-out both;
+}
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes orbit-in {
+  from {
+    opacity: 0;
+  }
+}
