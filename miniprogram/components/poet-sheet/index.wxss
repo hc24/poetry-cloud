@@ -133,26 +133,56 @@
   color: #9a96ad;
 }
 .bio {
+  position: relative;
   margin-top: 24rpx;
   font-size: 26rpx;
   line-height: 1.8;
   color: #cfcade;
 }
-.bio-text {
+/* The clip animates its height (a CSS transition, nothing per frame); the clamp supplies the ellipsis when collapsed. */
+.bio-clip {
+  overflow: hidden;
+  transition: max-height 0.42s ease-out;
+}
+.bio-text.clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
-.bio.expanded .bio-text {
-  display: block;
-  -webkit-line-clamp: unset;
+/* A hidden, unclamped copy used only to measure how tall the whole text is. */
+.bio-measure {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  height: auto;
 }
 .bio-more {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 22rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12rpx;
+  font-size: 26rpx;
+  letter-spacing: 4rpx;
   color: #f3d58a;
+}
+.bio-more-pressed {
+  opacity: 0.55;
+}
+.bio-arrow {
+  width: 12rpx;
+  height: 12rpx;
+  border-right: 2rpx solid #f3d58a;
+  border-bottom: 2rpx solid #f3d58a;
+  transform: translateY(-3rpx) rotate(45deg);
+  transition: transform 0.42s ease-out;
+}
+.bio-arrow.up {
+  transform: translateY(3rpx) rotate(-135deg);
 }
 .bio-skeleton {
   margin-top: 24rpx;

@@ -41,9 +41,15 @@
       </view>
     </view>
 
-    <view class="bio {{bioExpanded ? 'expanded' : ''}}" wx:if="{{bio}}" bindtap="toggleBio">
-      <text class="bio-text" user-select="{{true}}">{{bio}}</text>
-      <text class="bio-more">{{bioExpanded ? '收起' : '展开小传'}}</text>
+    <view class="bio {{bioExpanded ? 'expanded' : ''}}" wx:if="{{bio}}">
+      <view class="bio-clip" style="max-height: {{bioMax}}px;">
+        <view class="bio-text {{bioClamp ? 'clamp' : ''}}"><text user-select="{{bioExpanded}}">{{bio}}</text></view>
+      </view>
+      <view class="bio-measure"><text>{{bio}}</text></view>
+      <view class="bio-more" wx:if="{{bioLong}}" hover-class="bio-more-pressed" bindtap="toggleBio" aria-role="button" aria-label="{{bioExpanded ? '收起小传' : '展开小传'}}">
+        <text>{{bioExpanded ? '收起' : '展开'}}</text>
+        <view class="bio-arrow {{bioExpanded ? 'up' : ''}}"></view>
+      </view>
     </view>
     <view class="bio-skeleton" wx:elif="{{bioLoading}}"></view>
 

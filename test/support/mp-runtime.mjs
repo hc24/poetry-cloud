@@ -35,6 +35,9 @@ export function installRuntime(wx) {
       inst.data[k] = def.value;
     }
     inst.events = [];
+    // Layout queries: tests put the rect they want measured in inst.measureRect (null = not measurable).
+    inst.measureRect = null;
+    inst.createSelectorQuery = () => ({ select: () => ({ boundingClientRect: (cb) => ({ exec: () => cb(inst.measureRect) }) }) });
     inst.setData = function (patch, cb) {
       for (const [k, v] of Object.entries(patch)) setPath(this.data, k, JSON.parse(JSON.stringify(v === undefined ? null : v)));
       const obs = opts.observers || {};

@@ -721,6 +721,68 @@ test('poet sheet: bio, poems, focus, paging, poets-only mode', { skip }, async (
   assert.ok(await until(() => sheet.events.some((e) => e.name === 'close'), 1000));
 });
 
+test('poet sheet biography: collapsed to three lines, toggle only when it is longer, animated, reset per poet', { skip }, async () => {
+  const settings = require(join(MP, 'services/settings.js'));
+  settings.updateSettings({ mode: 'poets' });
+  const sheet = rt.loadComponent(join(MP, 'components/poet-sheet/index.js'));
+  const { linesHeightPx } = require(join(MP, 'shared/bioClamp.js'));
+  const collapsed = Math.round(linesHeightPx(390));
+  const withBio = (name) => [...Array(stars.count).keys()].filter((i) => stars.flags[i] & 4 && stars.nameAt(i) === name)[0] ?? indexOf(name);
+  const li = indexOf('李白');
+  const du = indexOf('杜甫');
+
+  sheet.measureRect = { height: 330, width: 348 };
+  sheet.setProp('poetIndex', li);
+  assert.equal(sheet.data.bioExpanded, false, 'collapsed by default');
+  assert.equal(sheet.data.bioClamp, true);
+  assert.equal(sheet.data.bioMax, collapsed, 'three lines high from the first frame');
+  assert.equal(sheet.data.bioLong, false);
+  assert.ok(await until(() => sheet.data.bio && sheet.data.bioLong), 'a long biography gets the toggle');
+  assert.equal(sheet.data.bioMax, collapsed);
+  assert.equal(sheet.data.bioClamp, true);
+
+  sheet.toggleBio();
+  assert.equal(sheet.data.bioExpanded, true);
+  assert.equal(sheet.data.bioClamp, false, 'the ellipsis clamp is off while it is open');
+  assert.equal(sheet.data.bioMax, 330, 'it grows to the measured full height');
+  sheet.toggleBio();
+  assert.equal(sheet.data.bioExpanded, false);
+  assert.equal(sheet.data.bioMax, collapsed, 'and back to three lines');
+  assert.equal(sheet.data.bioClamp, false, 'the clamp returns after the transition, not during it');
+  assert.ok(await until(() => sheet.data.bioClamp === true, 1500));
+  sheet.toggleBio();
+  sheet.toggleBio();
+  sheet.toggleBio();
+  assert.equal(sheet.data.bioExpanded, true, 'it toggles back and forth');
+
+  // Switching poets restores the collapsed state.
+  sheet.measureRect = { height: 330, width: 348 };
+  sheet.setProp('poetIndex', du);
+  assert.equal(sheet.data.bioExpanded, false);
+  assert.equal(sheet.data.bioClamp, true);
+  assert.equal(sheet.data.bioLong, false);
+  assert.equal(sheet.data.bioMax, collapsed);
+
+  // A short biography is shown whole, with no button.
+  sheet.measureRect = { height: collapsed - 20, width: 348 };
+  sheet.setProp('poetIndex', -1);
+  sheet.setProp('poetIndex', li);
+  assert.ok(await until(() => sheet.data.bio && sheet.data.bioMax === collapsed - 20));
+  assert.equal(sheet.data.bioLong, false);
+  assert.equal(sheet.data.bioClamp, false);
+  sheet.toggleBio();
+  assert.equal(sheet.data.bioExpanded, false, 'nothing to expand');
+
+  // Not measurable: estimated from the length instead of leaving the text unclamped or the button missing.
+  sheet.measureRect = null;
+  sheet.setProp('poetIndex', -1);
+  sheet.setProp('poetIndex', li);
+  assert.ok(await until(() => sheet.data.bio && sheet.data.bioMax > 0));
+  assert.equal(sheet.data.bioLong, sheet.data.bio.length > 3 * Math.floor((390 * 0.893) / ((26 * 390) / 750)));
+  void withBio;
+  sheet.close();
+});
+
 test('offline page: lists packs, downloads, removes', { skip }, async () => {
   const page = rt.loadPage(join(MP, 'pages/offline/index.js'));
   page.onLoad({});

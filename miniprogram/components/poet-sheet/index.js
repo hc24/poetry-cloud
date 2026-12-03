@@ -4,9 +4,20 @@ const C = require('../../shared/constants');
 const { getOfflineStore } = require('../../services/offlineStore');
 const { getSettings } = require('../../services/settings');
 const { loadRelations, peekRelations } = require('../../services/relations');
+const { bioLayout, linesHeightPx, estimateLines } = require('../../shared/bioClamp');
 
 const PAGE = 30;
 const MAX_FRIENDS = 6;
+const BIO_TRANSITION_MS = 420;
+
+function windowWidth() {
+  try {
+    const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    return win.windowWidth || 375;
+  } catch (err) {
+    return 375;
+  }
+}
 
 const ERROR_TEXT = {
   NO_SERVER: '还没有配置诗库服务器，暂时只能读内置的名家精选。',
@@ -45,6 +56,10 @@ Component({
     packId: '',
     packName: '',
     friends: [],
+    // Biography: collapsed to three lines until the text is known to be longer, then a toggle.
+    bioLong: false,
+    bioClamp: true,
+    bioMax: 0,
   },
 
   observers: {
@@ -70,6 +85,9 @@ Component({
         bio: '',
         bioLoading: (stars.flags[i] & C.POET_FLAG.HAS_BIO) !== 0,
         bioExpanded: false,
+        bioLong: false,
+        bioClamp: true,
+        bioMax: Math.round(linesHeightPx(windowWidth())),
         state: 'loading',
         poems: [],
         hasMore: false,
@@ -83,7 +101,7 @@ Component({
       if (stars.flags[i] & C.POET_FLAG.HAS_BIO) {
         data
           .getBios()
-          .then((bios) => token === this.token && this.setData({ bio: bios.bioAt(i), bioLoading: false }))
+          .then((bios) => token === this.token && this.setData({ bio: bios.bioAt(i), bioLoading: false }, () => this.measureBio(token)))
           .catch(() => token === this.token && this.setData({ bioLoading: false }));
       }
       this.loadPoems(i, token);
@@ -159,8 +177,46 @@ Component({
       if (open) this.triggerEvent('poemread', { poetIndex: this.properties.poetIndex, poemIndex: Number(i) });
     },
 
+    /** Measures the whole biography in a hidden, unclamped copy and decides whether it needs the toggle. */
+    measureBio(token) {
+      const width = windowWidth();
+      const apply = (fullHeightPx) => {
+        if (token !== this.token) return;
+        const layout = bioLayout({ fullHeightPx, windowWidth: width });
+        if (layout.long) this.setData({ bioLong: true, bioClamp: true, bioMax: Math.round(layout.collapsedPx) });
+        // A short biography is shown whole: no clamp, no button.
+        else this.setData({ bioLong: false, bioClamp: false, bioMax: layout.fullPx });
+      };
+      this.bioFullPx = 0;
+      this.createSelectorQuery()
+        .select('.bio-measure')
+        .boundingClientRect((rect) => {
+          if (rect && rect.height > 0) {
+            this.bioFullPx = Math.ceil(rect.height);
+            apply(rect.height);
+          } else {
+            // No measurement (rare): estimate from the character count instead.
+            const lines = estimateLines(this.data.bio.length, rect && rect.width ? rect.width : width * 0.893, width);
+            apply(linesHeightPx(width, lines));
+            this.bioFullPx = Math.ceil(linesHeightPx(width, lines));
+          }
+        })
+        .exec();
+    },
+
+    /** 展开 / 收起. The height animates with a CSS transition; the line clamp (ellipsis) is off while it is open. */
     toggleBio() {
-      this.setData({ bioExpanded: !this.data.bioExpanded });
+      if (!this.data.bioLong) return;
+      const expand = !this.data.bioExpanded;
+      const token = this.token;
+      clearTimeout(this.bioTimer);
+      if (expand) {
+        this.setData({ bioExpanded: true, bioClamp: false, bioMax: this.bioFullPx || this.data.bioMax });
+      } else {
+        this.setData({ bioExpanded: false, bioMax: Math.round(linesHeightPx(windowWidth())) });
+        // The ellipsis comes back once the text has finished shrinking.
+        this.bioTimer = setTimeout(() => token === this.token && !this.data.bioExpanded && this.setData({ bioClamp: true }), BIO_TRANSITION_MS);
+      }
     },
 
     retry() {
@@ -180,6 +236,7 @@ Component({
     },
 
     close() {
+      clearTimeout(this.bioTimer);
       this.token = (this.token || 0) + 1;
       this.setData({ open: false });
       setTimeout(() => this.triggerEvent('close', {}), 220);
