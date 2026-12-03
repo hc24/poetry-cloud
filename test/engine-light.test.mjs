@@ -8,7 +8,7 @@ const { createEngine } = require('../miniprogram/engine/index.js');
 const { STAR_VS } = require('../miniprogram/engine/shaders.js');
 
 const ATTRIBS = ['aPos', 'aColor', 'aSize', 'aSeed', 'aDyn', 'aLit', 'aOrbit', 'aStart', 'aGlyph', 'aId'];
-const UNIFORMS = ['uView', 'uProj', 'uTime', 'uSizeScale', 'uTwinkle', 'uMinPoint', 'uMaxPoint', 'uDim[0]', 'uUnlit', 'uTint', 'uPointSize', 'uColor', 'uBoost', 'uProgress', 'uRadius', 'uCenter', 'uAtlas', 'uGrid', 'uHasAtlas', 'uCloudTime', 'uPick', 'uPickPos', 'uPickAmt', 'uPartRadius'];
+const UNIFORMS = ['uView', 'uProj', 'uTime', 'uSizeScale', 'uTwinkle', 'uMinPoint', 'uMaxPoint', 'uDim[0]', 'uUnlit', 'uTint', 'uPointSize', 'uColor', 'uBoost', 'uProgress', 'uRadius', 'uCenter', 'uAtlas', 'uGrid', 'uHasAtlas', 'uCloudTime', 'uPick', 'uPickPos', 'uPickAmt', 'uPartRadius', 'uCalm'];
 
 function fakeGl() {
   const log = [];
@@ -328,7 +328,7 @@ test('highlightCloud: eases in, slows the swirl, settles back and releases the p
   assert.ok(uniforms.uCloudTime - t2 > free * 0.9, 'and the swirl is back to normal speed');
 });
 
-test('tap payload carries cloudIndex: a character wins, empty sky gives -1, a closer star keeps the tap', () => {
+test('tap payload carries cloudIndex; in 诗云模式 stars are not tappable, outside it they are', () => {
   const { engine, frame } = formed();
   const taps = [];
   engine.on('tap', (e) => taps.push(e));
@@ -343,12 +343,17 @@ test('tap payload carries cloudIndex: a character wins, empty sky gives -1, a cl
   assert.equal(typeof taps[0].poetIndex, 'number');
   doTap(-400, -400);
   assert.equal(taps[1].cloudIndex, -1);
-  // The stars all sit at the centre of this fake sky: tapping exactly there prefers a star over a far character.
+  assert.equal(taps[0].poetIndex, -1, 'a character tap never reports a star');
+  // The stars all sit at the centre of this fake sky: tapping exactly there does not open a star while the cloud is on.
   const centre = engine.project(0);
   doTap(centre.x, centre.y);
-  const last = taps[taps.length - 1];
-  assert.ok(last.poetIndex >= 0);
-  assert.ok(last.cloudIndex === -1 || engine.cloudGlyphAt(last.cloudIndex) >= 0);
+  assert.equal(taps[taps.length - 1].poetIndex, -1, 'poet stars are not tappable inside the cloud');
+  engine.setCloudMode(false);
+  for (let k = 0; k < 200; k++) frame(16);
+  doTap(centre.x, centre.y);
+  const after = taps[taps.length - 1];
+  assert.ok(after.poetIndex >= 0, 'stars are tappable again once the mode is off');
+  assert.equal(after.cloudIndex, -1);
 
   const off = setup(200);
   off.engine.start();
@@ -359,4 +364,29 @@ test('tap payload carries cloudIndex: a character wins, empty sky gives -1, a cl
   off.frame(10);
   off.engine.handleTouch('end', []);
   assert.equal(offTaps[0].cloudIndex, -1, 'cloud off: stars only');
+});
+
+test('a fished character calms the rest: galaxy and other characters dim smoothly, then recover', () => {
+  const { engine, frame, uniforms } = formed();
+  const v = visibleParticle(engine);
+  frame(16);
+  assert.equal(uniforms.uCalm, 0);
+  engine.highlightCloud(v.i);
+  frame(16);
+  const early = uniforms.uCalm;
+  assert.ok(early > 0 && early < 0.2, `eases in, not a jump (${early})`);
+  for (let k = 0; k < 110; k++) frame(16);
+  assert.ok(uniforms.uCalm > 0.97, 'fully calm behind an open card');
+  engine.highlightCloud(-1);
+  frame(16);
+  assert.ok(uniforms.uCalm < 0.99 && uniforms.uCalm > 0.9, 'recovers smoothly too');
+  for (let k = 0; k < 200; k++) frame(16);
+  assert.equal(uniforms.uCalm, 0, 'back to full brightness');
+});
+
+test('shader dimming: stars lose about 40%, other characters about 55%, the fished one is exempt', () => {
+  const { STAR_VS, CLOUD_VS } = require('../miniprogram/engine/shaders.js');
+  assert.match(STAR_VS, /\(1\.0 - 0\.42 \* uCalm\)/);
+  assert.match(CLOUD_VS, /mix\(alpha \* \(1\.0 - 0\.55 \* uCalm\), k, lift\)/, 'at full lift the fished character is at full alpha');
+  assert.match(CLOUD_VS, /precision highp float/);
 });

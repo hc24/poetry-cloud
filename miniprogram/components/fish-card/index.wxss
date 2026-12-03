@@ -18,40 +18,55 @@
   pointer-events: auto;
   transition: opacity 0.9s ease-out;
 }
+/* A soft dark pool behind the lines, feathered on every side, so the text reads against the bright galaxy. */
+.scrim {
+  position: absolute;
+  left: -16%;
+  right: -16%;
+  top: -190rpx;
+  bottom: -110rpx;
+  pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 52%, rgba(3, 4, 12, 0.72) 0%, rgba(3, 4, 12, 0.52) 40%, rgba(3, 4, 12, 0.2) 70%, rgba(3, 4, 12, 0) 100%);
+}
 .stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6rpx;
-  margin-bottom: 28rpx;
-}
-.old {
-  font-size: 22rpx;
-  letter-spacing: 6rpx;
-  font-weight: 300;
-  color: rgba(236, 232, 244, 0.9);
-  white-space: nowrap;
-}
-.who {
-  margin-left: 14rpx;
-  font-size: 18rpx;
-  letter-spacing: 4rpx;
-  color: rgba(190, 186, 214, 0.9);
-}
-.stack-share {
-  margin-top: 8rpx;
-  padding: 6rpx 12rpx;
-  font-size: 20rpx;
-  letter-spacing: 6rpx;
-  font-weight: 300;
-  color: rgba(243, 213, 138, 0.75);
-}
-.body {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0 56rpx;
+  gap: 6rpx;
+  margin-bottom: 26rpx;
+}
+.old {
+  font-size: 23rpx;
+  letter-spacing: 6rpx;
+  font-weight: 300;
+  color: rgba(236, 232, 244, 0.95);
+  white-space: nowrap;
+  text-shadow: 0 0 16rpx rgba(0, 0, 0, 0.95);
+}
+.who {
+  margin-left: 14rpx;
+  font-size: 19rpx;
+  letter-spacing: 4rpx;
+  color: rgba(190, 186, 214, 0.95);
+}
+.stack-share {
+  margin-top: 6rpx;
+  padding: 6rpx 12rpx;
+  font-size: 21rpx;
+  letter-spacing: 6rpx;
+  font-weight: 300;
+  color: rgba(243, 213, 138, 0.85);
+  text-shadow: 0 0 14rpx rgba(0, 0, 0, 0.95);
+}
+.body {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 40rpx;
+  box-sizing: border-box;
   text-align: center;
   animation: card-in 1.4s ease-out both;
 }
@@ -61,61 +76,102 @@
     transform: translateY(16rpx);
   }
 }
-.kicker {
-  font-size: 20rpx;
-  letter-spacing: 12rpx;
-  text-indent: 12rpx;
-  color: rgba(243, 213, 138, 0.7);
-  font-weight: 300;
-}
 .poem {
-  margin-top: 28rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14rpx;
-  text-shadow: 0 0 30rpx rgba(4, 5, 14, 0.9);
+  gap: 16rpx;
 }
 .line {
-  font-size: 38rpx;
+  font-size: 44rpx;
   letter-spacing: 8rpx;
   font-weight: 300;
   font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
-  color: rgba(236, 232, 244, 0.95);
+  color: #fbf6ea;
   white-space: nowrap;
+  text-shadow: 0 0 26rpx rgba(0, 0, 0, 0.95), 0 2rpx 10rpx rgba(0, 0, 0, 0.85), 0 0 46rpx rgba(255, 244, 214, 0.18);
 }
 .line .hi {
-  color: #f3d58a;
-  text-shadow: 0 0 22rpx rgba(243, 213, 138, 0.7);
+  color: #f6d68a;
+  text-shadow: 0 0 24rpx rgba(0, 0, 0, 0.9), 0 0 30rpx rgba(243, 213, 138, 0.75);
 }
 .meta {
-  margin-top: 26rpx;
-  font-size: 22rpx;
+  margin-top: 28rpx;
+  font-size: 25rpx;
   letter-spacing: 6rpx;
-  font-weight: 300;
-  color: rgba(190, 186, 214, 0.78);
-  text-shadow: 0 0 20rpx rgba(4, 5, 14, 0.9);
+  font-weight: 400;
+  color: rgba(244, 240, 252, 0.94);
+  white-space: nowrap;
+  text-shadow: 0 0 18rpx rgba(0, 0, 0, 0.95), 0 2rpx 8rpx rgba(0, 0, 0, 0.8);
 }
 .actions {
   margin-top: 30rpx;
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 44rpx;
+  justify-content: space-around;
 }
 .act {
+  flex: 1;
   margin: 0;
-  padding: 10rpx 6rpx;
+  padding: 10rpx 0;
+  min-height: 0;
+  height: 64rpx;
   background: transparent;
   border: none;
   border-radius: 0;
-  font-size: 24rpx;
-  line-height: 1.6;
-  letter-spacing: 6rpx;
-  font-weight: 300;
-  color: #f3d58a;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  box-sizing: border-box;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: visible;
 }
 .act::after {
   border: none;
+}
+.act-icon {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
+  opacity: 0.95;
+}
+.act-text {
+  font-size: 26rpx;
+  letter-spacing: 6rpx;
+  font-weight: 300;
+  color: #f6d68a;
+  white-space: nowrap;
+  text-shadow: 0 0 14rpx rgba(0, 0, 0, 0.95);
+}
+.act.on .act-text {
+  text-shadow: 0 0 14rpx rgba(0, 0, 0, 0.95), 0 0 20rpx rgba(243, 213, 138, 0.6);
+}
+.tip {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  letter-spacing: 4rpx;
+  font-weight: 300;
+  color: rgba(246, 236, 208, 0.92);
+  text-shadow: 0 0 16rpx rgba(0, 0, 0, 0.95);
+  animation: tip 4.2s ease-out both;
+}
+@keyframes tip {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .dim {
   opacity: 0.5;

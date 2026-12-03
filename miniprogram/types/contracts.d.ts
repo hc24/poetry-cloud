@@ -205,7 +205,7 @@ export interface TouchPoint {
 
 export interface EngineEvents {
   /** Short tap that did not move. poetIndex -1 when nothing within 12 css px. */
-  tap: { poetIndex: PoetIndex | -1; /** A cloud character was tapped (诗云模式): takes precedence over poetIndex. -1 otherwise. */ cloudIndex: number; x: number; y: number };
+  tap: { poetIndex: PoetIndex | -1; /** A cloud character was tapped (诗云模式), else -1. While the mode is on, poet stars are not tappable and poetIndex is always -1. */ cloudIndex: number; x: number; y: number };
   /** Throttled to about 10 Hz. `auto` is true when the only motion is the idle auto-rotation. */
   cameraChange: CameraState & { auto: boolean };
   /** Emitted about once per second. */
@@ -251,7 +251,7 @@ export interface Engine {
   cloudGlyphAt(particleIndex: number): number;
   /** Screen position of a particle, for anchoring UI. */
   projectCloud(particleIndex: number): { x: number; y: number; visible: boolean };
-  /** Enlarge and gild one character (neighbours part, the swirl slows); -1 lets it settle back. */
+  /** Enlarge and gild one character (neighbours part, the swirl slows, the galaxy and the other characters dim by about 40%); -1 lets everything settle back. */
   highlightCloud(particleIndex: number): void;
   getCloudState(): { on: boolean; progress: number; particles: number; atlas: boolean };
   /** Nebula skin: tint multiplies star and dust colours, clear is the background colour (rgb 0..1). */

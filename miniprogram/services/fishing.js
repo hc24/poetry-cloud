@@ -126,7 +126,7 @@ function highlightParts(text, ch) {
 
 const PREFS_KEY = 'shiyun:fish:v1';
 
-/** Tiny preference store: a light vibration on a successful catch (on by default, one switch to turn it off). */
+/** Tiny preference store: a light vibration on a successful catch (on by default, one switch to turn it off) and the one-time favorites hint. */
 function createFishPrefs(options) {
   const storage = (options && options.storage) || {
     get(key) {
@@ -148,6 +148,11 @@ function createFishPrefs(options) {
     haptic: () => (storage.get(PREFS_KEY) || {}).haptic !== false,
     setHaptic(on) {
       storage.set(PREFS_KEY, Object.assign({}, storage.get(PREFS_KEY) || {}, { haptic: !!on }));
+    },
+    /** The one-time "已收藏，可在「我的收藏」查看" line. */
+    favHintSeen: () => (storage.get(PREFS_KEY) || {}).favHint === true,
+    markFavHintSeen() {
+      storage.set(PREFS_KEY, Object.assign({}, storage.get(PREFS_KEY) || {}, { favHint: true }));
     },
   };
 }

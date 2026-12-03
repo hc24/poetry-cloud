@@ -151,6 +151,8 @@ function createEngine(host, options) {
     pick: -1,
     pickAmt: 0,
     pickTarget: 0,
+    // 0..1, eased more slowly than pickAmt: dims the galaxy and the other characters behind an open card.
+    calm: 0,
   };
   const pickPos = [0, 0, 0];
   const camera = createCamera();
@@ -219,6 +221,7 @@ function createEngine(host, options) {
     gl.uniform1f(u.uUnlit, unlitLevel);
     gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
     gl.uniform1f(u.uBoost, 1 + 0.45 * smooth01(cloud.progress));
+    gl.uniform1f(u.uCalm, cloud.calm);
 
     if (quality === 'high') {
       gl.uniform1f(u.uTwinkle, 1);
@@ -318,6 +321,7 @@ function createEngine(host, options) {
     gl.uniform1f(cu.uPick, cloud.pick >= 0 && cloud.pick < n ? cloud.pick : -1);
     gl.uniform3f(cu.uPickPos, pickPos[0], pickPos[1], pickPos[2]);
     gl.uniform1f(cu.uPickAmt, cloud.pickAmt);
+    gl.uniform1f(cu.uCalm, cloud.calm);
     gl.uniform1f(cu.uPartRadius, radius * 0.16);
     if (cloud.atlas && cloud.texture) {
       gl.activeTexture(gl.TEXTURE0);
@@ -343,11 +347,14 @@ function createEngine(host, options) {
       cloud.pick = -1;
       cloud.pickAmt = 0;
       cloud.pickTarget = 0;
+      cloud.calm = 0;
       return;
     }
     cloud.time += (dtMs / 1000) * (1 - 0.85 * cloud.pickAmt);
     const delta = cloud.pickTarget - cloud.pickAmt;
     cloud.pickAmt += delta * Math.min(1, dtMs / 260);
+    cloud.calm += (cloud.pickTarget - cloud.calm) * Math.min(1, dtMs / 420);
+    if (cloud.pickTarget === 0 && cloud.calm < 0.01) cloud.calm = 0;
     if (cloud.pickTarget === 0 && cloud.pickAmt < 0.01) {
       cloud.pickAmt = 0;
       cloud.pick = -1;
@@ -511,11 +518,10 @@ function createEngine(host, options) {
       camera.cancel();
     },
     onTap(x, y) {
-      const star = pickStar(x, y);
-      // A character wins unless a star is clearly closer to the finger, so poet stars stay tappable inside the cloud.
+      // In 诗云模式 only characters respond: poet stars are not tappable until the mode is switched off.
+      const cloudMode = cloudCtl.target() === 1;
       const c = pickCloudRaw(x, y);
-      const cloudIndex = c.index >= 0 && (star.index < 0 || c.distance < star.distance - 4) ? c.index : -1;
-      emit('tap', { poetIndex: star.index, cloudIndex, x, y });
+      emit('tap', { poetIndex: cloudMode ? -1 : pickStar(x, y).index, cloudIndex: c.index, x, y });
     },
   });
 

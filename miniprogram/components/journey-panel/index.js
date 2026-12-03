@@ -44,6 +44,7 @@ Component({
     streak: { current: 0, best: 0 },
     nextText: '',
     skins: [],
+    favCount: 0,
     hint: '',
   },
 
@@ -98,6 +99,7 @@ Component({
         milestones: C_MILESTONES.map((n) => ({ n, reached: summary.litCount >= n })),
         streak: { current, best: summary.streak.best },
         nextText,
+        favCount: summary.favorites,
         skins: ORDER.map((id) => {
           const skin = SKINS[id];
           const unlocked = summary.skins.unlocked.includes(id);
@@ -132,6 +134,10 @@ Component({
       clearTimeout(this.hintTimer);
       this.setData({ hint: text });
       this.hintTimer = setTimeout(() => this.setData({ hint: '' }), 2600);
+    },
+
+    openFavorites() {
+      this.triggerEvent('favorites', {});
     },
 
     close() {

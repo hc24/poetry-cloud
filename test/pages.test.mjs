@@ -379,6 +379,7 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
   progress.getProgress().reset();
   const { CLOUD_CHARS } = require(join(MP, 'shared/cloud-chars.js'));
   const moon = Array.from(CLOUD_CHARS).indexOf('月');
+  globalThis.wx.setStorageSync('shiyun:fish:v1', {});
   const calls = [];
   const vibes = [];
   globalThis.wx.vibrateShort = (o) => vibes.push(o.type);
@@ -426,12 +427,15 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
   const before = progress.getSummary().favorites;
   page.onFishFavorite();
   assert.equal(page.data.fishFav, true);
+  assert.match(page.data.fishTip, /已收藏，可在「我的收藏」查看/, 'the first favorite explains where it went');
   assert.equal(progress.getSummary().favorites, before + 1);
+  page.setData({ fishTip: '' });
   assert.equal(progress.getFavorites()[0].id, page.data.fish.id);
   page.onFishFavorite();
   assert.equal(page.data.fishFav, false);
   page.onFishFavorite();
   assert.equal(page.data.favCount, 1);
+  assert.equal(page.data.fishTip, '', 'and only the first time');
 
   const share = page.onShareAppMessage({ from: 'button' });
   assert.match(share.title, /^「.+」· .+《.+》$/);
@@ -456,9 +460,10 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
 
   await page.onEngineTap({ cloudIndex: 5, poetIndex: -1 });
   assert.equal(page.data.fishVisible, true);
+  const opens = calls.filter((c) => c[0] === 'open').length;
   await page.onEngineTap({ cloudIndex: -1, poetIndex: 3 });
-  assert.deepEqual(calls.filter((c) => c[0] === 'open').pop(), ['open', 3], 'a star still opens its poet');
-  assert.equal(page.data.fishVisible, false, 'and puts the card away');
+  assert.equal(calls.filter((c) => c[0] === 'open').length, opens, 'stars are not tappable in 诗云模式');
+  assert.equal(page.data.fishVisible, false, 'and a tap on empty sky puts the card away');
   await page.onEngineTap({ cloudIndex: -1, poetIndex: -1 });
   assert.equal(page.data.fishVisible, false);
 
@@ -469,12 +474,18 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
   page.openFavorites();
   assert.equal(page.data.favOpen, true);
   assert.equal(page.data.fishVisible, false);
+  page.setData({ journeyOpen: true, favOpen: false });
+  page.onJourneyFavorites();
+  assert.equal(page.data.journeyOpen, false, 'the progress panel hands over to the favorites list');
+  assert.equal(page.data.favOpen, true);
   page.onFavGoPoet({ detail: { poetId: stars.poetIdAt(3), poemIndex: 2 } });
   assert.deepEqual(calls.filter((c) => c[0] === 'fly').pop(), ['fly', 3, 2]);
   assert.equal(page.data.favOpen, false);
 
   page.toggleCloud();
   assert.equal(page.data.fishVisible, false, 'leaving 诗云模式 clears the card');
+  await page.onEngineTap({ cloudIndex: -1, poetIndex: 3 });
+  assert.deepEqual(calls.filter((c) => c[0] === 'open').pop(), ['open', 3], 'outside 诗云模式 a star opens its poet as before');
   delete globalThis.wx.vibrateShort;
   clearTimeout(page.cloudHideTimer);
   page.onUnload();
@@ -514,6 +525,9 @@ test('journey panel: rings per dynasty, locked and unlocked skins', { skip }, ()
   assert.equal(panel.data.skins.length, 4);
   assert.deepEqual(panel.data.skins.filter((s) => s.locked).map((s) => s.id), ['aurora', 'ember', 'violet'].filter((id) => !progress.getSummary().skins.unlocked.includes(id)));
 
+  assert.equal(panel.data.favCount, progress.getSummary().favorites);
+  panel.openFavorites();
+  assert.equal(panel.events.pop().name, 'favorites');
   panel.pickSkin({ currentTarget: { dataset: { id: 'violet' } } });
   assert.match(panel.data.hint, /100 天/);
   assert.equal(panel.events.some((e) => e.name === 'skinchange'), false);

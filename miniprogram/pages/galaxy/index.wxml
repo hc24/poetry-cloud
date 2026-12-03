@@ -12,7 +12,7 @@
 
   <view class="nebula" style="background: {{nebula}};"></view>
 
-  <view class="labels {{labelsVisible ? 'shown' : ''}}">
+  <view class="labels {{labelsVisible ? 'shown' : ''}}" wx:if="{{!cloudOn}}">
     <view
       wx:for="{{labels}}"
       wx:key="i"
@@ -53,7 +53,7 @@
   <view class="bloom" wx:if="{{bloom}}"></view>
   <view class="whisper" wx:if="{{whisper}}"><text>{{whisper}}</text></view>
 
-  <view class="hint" wx:if="{{status === 'ready' && poetIndex < 0 && !dailyVisible && !journeyOpen && !dockHint}}">单指旋转 · 双指缩放 · 轻点星辰看诗人</view>
+  <view class="hint" wx:if="{{status === 'ready' && poetIndex < 0 && !dailyVisible && !journeyOpen && !dockHint && !fishVisible}}">{{cloudOn ? '轻点汉字，从云里捞一句诗' : '单指旋转 · 双指缩放 · 轻点星辰看诗人'}}</view>
 
   <view class="overlay" wx:if="{{status === 'loading'}}">
     <view class="spinner"></view>
@@ -73,7 +73,15 @@
     bind:toggle="toggleCloud"
   />
 
-  <view class="cloud-counter {{cloudOn ? 'on' : ''}}" wx:if="{{cloudShow}}" style="top: {{bar.bottom + 24}}px;">
+  <fav-entry
+    count="{{favCount}}"
+    show="{{cloudOn}}"
+    away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
+    top="{{bar.bottom + 12}}"
+    bind:open="openFavorites"
+  />
+
+  <view class="cloud-counter {{cloudOn ? 'on' : ''}} {{fishVisible ? 'compact' : ''}}" wx:if="{{cloudShow}}" style="top: {{bar.bottom + 24}}px;">
     <view class="cc-big">
       <text>10 的 </text>
       <count-up class="cc-num" value="{{cloudExp}}" ready="{{true}}" duration="{{1800}}" />
@@ -86,7 +94,6 @@
       <text> 首</text>
     </view>
     <text class="cc-line">{{cloudLine}}</text>
-    <view class="cc-fav" hover-class="dim" bindtap="openFavorites"><text>收 藏 {{favCount}}</text></view>
   </view>
 
   <star-dock
@@ -123,13 +130,14 @@
     bind:close="onDailyClose"
   />
 
-  <journey-panel open="{{journeyOpen}}" bind:close="closeJourney" bind:skinchange="onSkinChange" />
+  <journey-panel open="{{journeyOpen}}" bind:close="closeJourney" bind:skinchange="onSkinChange" bind:favorites="onJourneyFavorites" />
 
   <fish-card
     entry="{{fish}}"
     stack="{{fishStack}}"
     visible="{{fishVisible && cloudOn}}"
     fav="{{fishFav}}"
+    tip="{{fishTip}}"
     bind:favorite="onFishFavorite"
     bind:gopoet="onFishGoPoet"
     bind:sharestack="onFishShareStack"

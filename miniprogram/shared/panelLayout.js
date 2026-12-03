@@ -2,13 +2,13 @@
 // on a typical phone. Sizes shrink smoothly with the available height; the panel only scrolls when
 // even the smallest layout does not fit (very small screens). All sizes are rpx.
 
-const FIXED_REST = 78 + 128 + 30 + 36 + 98; // kickers, legend rows, milestones, hint line, skin labels
-const GAPS = 8;
+const FIXED_REST = 78 + 128 + 30 + 36 + 98 + 56; // kickers, legend rows, milestones, hint line, skin labels, favorites row
+const GAPS = 9;
 const RANGE = {
-  ring: [260, 400],
-  orbit: [190, 320],
-  swatch: [56, 72],
-  gap: [18, 44],
+  ring: [236, 400],
+  orbit: [168, 320],
+  swatch: [54, 72],
+  gap: [16, 44],
 };
 const BOTTOM_RPX = 40;
 const TOP_EXTRA_PX = 56; // clearance below the capsule row for the close button

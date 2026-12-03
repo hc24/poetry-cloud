@@ -19,6 +19,7 @@ uniform float uDim[8];
 uniform float uUnlit;
 uniform vec3 uTint;
 uniform float uBoost;
+uniform float uCalm;
 varying vec3 vColor;
 varying float vAlpha;
 void main() {
@@ -32,7 +33,7 @@ void main() {
   gl_PointSize = clamp(size, uMinPoint, uMaxPoint);
   float tw = mix(1.0, 0.72 + 0.28 * sin(uTime * 0.7 + aSeed * 6.2832), uTwinkle);
   float dim = uDim[int(aDyn + 0.5)];
-  vColor = aColor * uTint * dim * level * uBoost;
+  vColor = aColor * uTint * dim * level * uBoost * (1.0 - 0.42 * uCalm);
   vAlpha = tw * clamp(size / uMinPoint, 0.35, 1.0);
 }
 `;
@@ -99,6 +100,7 @@ uniform float uPick;
 uniform vec3 uPickPos;
 uniform float uPickAmt;
 uniform float uPartRadius;
+uniform float uCalm;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vGlyph;
@@ -127,7 +129,8 @@ void main() {
   float tw = 0.7 + 0.3 * sin(uTime * 0.8 + aSeed * 40.0);
   float near = smoothstep(0.0, 12.0, -mv.z);
   float alpha = k * tw * near * clamp(size / uMinPoint, 0.3, 1.0);
-  vAlpha = mix(alpha, k, lift);
+  // While a card is open the other characters step back (uCalm); the fished one does not.
+  vAlpha = mix(alpha * (1.0 - 0.55 * uCalm), k, lift);
   vColor = aColor;
   vGlyph = aGlyph;
   vPick = lift;

@@ -283,6 +283,42 @@
   letter-spacing: 2rpx;
   color: rgba(243, 213, 138, 0.6);
 }
+.fav-row {
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fav-icon {
+  width: 36rpx;
+  height: 36rpx;
+  opacity: 0.9;
+}
+.fav-label {
+  margin-left: 12rpx;
+  font-size: 24rpx;
+  letter-spacing: 6rpx;
+  font-weight: 300;
+  color: rgba(246, 236, 208, 0.9);
+}
+.fav-count {
+  margin-left: 14rpx;
+  min-width: 34rpx;
+  height: 30rpx;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+  border-radius: 15rpx;
+  text-align: center;
+  font-size: 20rpx;
+  line-height: 30rpx;
+  background: rgba(243, 213, 138, 0.18);
+  color: #f3d58a;
+}
+.fav-chev {
+  margin-left: 10rpx;
+  font-size: 30rpx;
+  color: rgba(190, 186, 214, 0.6);
+}
 .hint {
   position: absolute;
   left: 0;

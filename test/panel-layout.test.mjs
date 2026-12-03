@@ -40,7 +40,7 @@ test('taller screens get airier layouts, monotonically; very small screens fall 
   assert.deepEqual([tiny.ring, tiny.orbit, tiny.swatch, tiny.gap], [RANGE.ring[0], RANGE.orbit[0], RANGE.swatch[0], RANGE.gap[0]], 'smallest layout, then scroll');
   const huge = panelMetrics({ windowWidth: 375, windowHeight: 1400, topPx: 28 });
   assert.deepEqual([huge.ring, huge.orbit, huge.swatch, huge.gap], [RANGE.ring[1], RANGE.orbit[1], RANGE.swatch[1], RANGE.gap[1]], 'capped at the airy maximum');
-  assert.ok(FIXED_REST > 0 && GAPS === 8);
+  assert.ok(FIXED_REST > 0 && GAPS === 9);
 });
 
 test('the capsule clearance is kept: content starts below the close button row', () => {

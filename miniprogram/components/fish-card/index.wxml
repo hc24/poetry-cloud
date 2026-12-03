@@ -1,14 +1,14 @@
 <view class="wrap {{visible && entry ? 'on' : ''}}" catchtouchmove="noop">
-  <view class="stack" wx:if="{{stack.length}}">
-    <view wx:for="{{stack}}" wx:key="id" class="old" style="opacity: {{0.16 + index * 0.1}};">
+  <view class="scrim"></view>
+  <view class="stack" wx:if="{{older.length}}">
+    <view wx:for="{{older}}" wx:key="id" class="old" style="opacity: {{0.3 + index * 0.14}};">
       <text>{{item.text}}</text>
       <text class="who">{{item.poet}}</text>
     </view>
-    <view class="stack-share" hover-class="dim" bindtap="shareStack"><text>分 享 这 几 句</text></view>
+    <view class="stack-share" hover-class="dim" bindtap="shareStack"><text>分享这几句</text></view>
   </view>
 
   <view wx:for="{{list}}" wx:key="id" class="body">
-    <view class="kicker"><text>捞 到 一 句</text></view>
     <view class="poem">
       <view wx:for="{{item.parts}}" wx:key="index" wx:for-item="line" class="line">
         <text wx:for="{{line}}" wx:key="index" class="{{item.hi ? 'hi' : ''}}">{{item.t}}</text>
@@ -16,9 +16,19 @@
     </view>
     <view class="meta"><text>{{item.poet}} · {{item.dynasty}} 《{{item.title}}》</text></view>
     <view class="actions">
-      <view class="act" hover-class="dim" bindtap="favorite"><text>{{fav ? '已 收 藏' : '收 藏'}}</text></view>
-      <view class="act" hover-class="dim" bindtap="goPoet"><text>去 看 这 位 诗 人</text></view>
-      <button class="act share" hover-class="dim" open-type="share">分 享</button>
+      <view class="act {{fav ? 'on' : ''}}" hover-class="dim" bindtap="favorite" aria-role="button" aria-label="{{fav ? '已收藏' : '收藏'}}">
+        <image class="act-icon" src="{{fav ? '/assets/icon-act-fav-on.png' : '/assets/icon-act-fav.png'}}" mode="aspectFit" />
+        <text class="act-text">收藏</text>
+      </view>
+      <view class="act" hover-class="dim" bindtap="goPoet" aria-role="button" aria-label="看这位诗人">
+        <image class="act-icon" src="/assets/icon-act-poet.png" mode="aspectFit" />
+        <text class="act-text">诗人</text>
+      </view>
+      <button class="act" hover-class="dim" open-type="share">
+        <image class="act-icon" src="/assets/icon-act-share.png" mode="aspectFit" />
+        <text class="act-text">分享</text>
+      </button>
     </view>
+    <view class="tip" wx:if="{{tip}}"><text>{{tip}}</text></view>
   </view>
 </view>

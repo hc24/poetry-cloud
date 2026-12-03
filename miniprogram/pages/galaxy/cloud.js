@@ -27,6 +27,7 @@ const cloudData = {
   fishStack: [],
   favOpen: false,
   favCount: 0,
+  fishTip: '',
   fishHaptic: true,
 };
 
@@ -44,6 +45,7 @@ const cloudMethods = {
 
   cloudUnload() {
     clearTimeout(this.cloudHideTimer);
+    clearTimeout(this.fishTipTimer);
   },
 
   /** Renders the glyph atlas once, on first use: 256 characters on an offscreen canvas, uploaded as raw bytes. */
@@ -92,7 +94,12 @@ const cloudMethods = {
 Object.assign(cloudMethods, {
   /** Taps on the sky: a cloud character is fished, a star opens its poet, empty space puts the card away. */
   onEngineTap(e) {
-    if (e.cloudIndex >= 0 && this.data.cloudOn) return this.fishAt(e.cloudIndex);
+    if (this.data.cloudOn) {
+      // In 诗云模式 only characters respond; stars are not tappable and empty sky closes the card.
+      if (e.cloudIndex >= 0) return this.fishAt(e.cloudIndex);
+      this.clearFish();
+      return undefined;
+    }
     this.clearFish();
     if (e.poetIndex >= 0) this.openPoet(e.poetIndex, -1);
     return undefined;
@@ -158,7 +165,7 @@ Object.assign(cloudMethods, {
   clearFish() {
     if (this.engine) this.engine.highlightCloud(-1);
     this.fishToken += 1;
-    if (this.data.fishVisible) this.setData({ fishVisible: false });
+    if (this.data.fishVisible || this.data.fishTip) this.setData({ fishVisible: false, fishTip: '' });
   },
 
   onFishFavorite() {
@@ -166,6 +173,12 @@ Object.assign(cloudMethods, {
     if (!e) return;
     const on = progress.toggleFavorite({ id: e.id, poetId: e.poetId, poemIndex: e.poemIndex, title: e.title, poet: e.poet, dynasty: e.dynasty, lines: e.lines, ch: e.ch });
     this.setData({ fishFav: on, favCount: progress.getSummary().favorites });
+    if (on && !this.fishPrefs.favHintSeen()) {
+      this.fishPrefs.markFavHintSeen();
+      this.setData({ fishTip: '已收藏，可在「我的收藏」查看' });
+      clearTimeout(this.fishTipTimer);
+      this.fishTipTimer = setTimeout(() => this.setData({ fishTip: '' }), 4400);
+    }
   },
 
   onFishGoPoet() {
@@ -207,6 +220,12 @@ Object.assign(cloudMethods, {
   openFavorites() {
     this.clearFish();
     this.setData({ favOpen: true });
+  },
+
+  /** The "我的收藏" row of the progress panel. */
+  onJourneyFavorites() {
+    this.closeJourney();
+    this.openFavorites();
   },
 
   closeFavorites() {

@@ -389,13 +389,10 @@
   font-weight: 300;
   color: rgba(190, 186, 214, 0.6);
 }
-.cc-fav {
-  margin-top: 14rpx;
-  padding: 8rpx 20rpx;
-  font-size: 20rpx;
-  letter-spacing: 8rpx;
-  text-indent: 8rpx;
-  font-weight: 300;
-  color: rgba(243, 213, 138, 0.8);
-  pointer-events: auto;
+/* While a catch is on screen the counter keeps only its two numbers, so it never meets the card on short screens. */
+.cloud-counter .cc-line {
+  transition: opacity 0.8s ease-out;
+}
+.cloud-counter.compact .cc-line {
+  opacity: 0;
 }

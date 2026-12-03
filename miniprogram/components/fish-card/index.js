@@ -6,14 +6,20 @@ Component({
     stack: { type: Array, value: [] },
     visible: { type: Boolean, value: false },
     fav: { type: Boolean, value: false },
+    // One-time line under the actions ("已收藏，可在「我的收藏」查看").
+    tip: { type: String, value: '' },
   },
 
-  data: { list: [] },
+  data: { list: [], older: [] },
 
   observers: {
     entry(entry) {
       // A one-item keyed list: a new catch remounts the card, so its fade-in plays again.
       this.setData({ list: entry ? [entry] : [] });
+    },
+    // Only the last three older catches are drawn above the card, so it never grows into the counter on short screens.
+    stack(stack) {
+      this.setData({ older: (stack || []).slice(-3) });
     },
   },
 
