@@ -7,6 +7,7 @@ const { getOfflineStore } = require('../../services/offlineStore');
 const { getSkin, nebulaCss } = require('../../shared/skins');
 const { dateLabel } = require('../../shared/poster');
 const share = require('../../shared/share');
+const { createDockState } = require('../../services/dock');
 
 const FLY_MS = 3600;
 const DAILY_DELAY_MS = 1200;
@@ -28,6 +29,9 @@ const journeyData = {
   dailyDateText: '',
   dailyDynasty: '',
   halo: { show: false, x: 0, y: 0, days: 0 },
+  dots: { daily: false, progress: false, game: false },
+  dockCaptions: false,
+  dockHint: false,
   journeyOpen: false,
   posterOpen: false,
   posterSpec: null,
@@ -42,7 +46,11 @@ const journeyMethods = {
     this.interaction = 0;
     this.pendingLit = -1;
     this.dailyToken = 0;
+    this.dockState = createDockState();
+    const launch = this.dockState.beginLaunch();
+    this.setData({ dockCaptions: launch.captions, dockHint: launch.hint });
     this.applySkin(progress.getSummary().skins.selected);
+    this.refreshDots();
     this.offProgress = progress.subscribe((e) => this.onProgress(e));
   },
 
@@ -75,8 +83,33 @@ const journeyMethods = {
     this.applySkin(e.detail.id);
   },
 
+  /* ---------- dock: attention dots and the one-time hint ---------- */
+  refreshDots() {
+    if (!this.dockState) return;
+    const dots = this.dockState.dots(progress.getSummary(), progress.dateKey());
+    const cur = this.data.dots;
+    if (dots.daily !== cur.daily || dots.progress !== cur.progress || dots.game !== cur.game) this.setData({ dots });
+  },
+
+  onDockDaily() {
+    this.dockState.markDailySeen(progress.dateKey());
+    this.refreshDots();
+    this.onDailyEntry();
+  },
+
+  onDockHintShown() {
+    this.dockState.markHintDone();
+  },
+
+  onDailyClose() {
+    this.dockState.markDailySeen(progress.dateKey());
+    this.refreshDots();
+    this.hideDaily();
+  },
+
   /* ---------- progress events ---------- */
   onProgress(event) {
+    if (event.type === 'milestone' || event.type === 'unlock' || event.type === 'game') this.refreshDots();
     if (event.type === 'milestone') this.celebrate(event.milestone);
     else if (event.type === 'unlock') this.whisperText(`解锁新的星云：${event.skins.map((id) => getSkin(id).name).join('、')}`);
   },
@@ -167,6 +200,8 @@ const journeyMethods = {
   onDailyOpen() {
     const today = this.data.daily;
     if (!today) return;
+    this.dockState.markDailySeen(today.dateKey);
+    this.refreshDots();
     this.hideDaily();
     this.openPoet(today.poetIndex, -1);
   },
@@ -175,6 +210,8 @@ const journeyMethods = {
   onDailyPoster() {
     const today = this.data.daily;
     if (!today) return;
+    this.dockState.markDailySeen(today.dateKey);
+    this.refreshDots();
     this.hideDaily();
     const skin = getSkin(this.data.skinId);
     this.setData({
@@ -211,6 +248,8 @@ const journeyMethods = {
   /* ---------- progress panel ---------- */
   openJourney() {
     this.hideDaily();
+    this.dockState.markProgressSeen(progress.getSummary());
+    this.refreshDots();
     this.setData({ journeyOpen: true });
     if (this.engine) this.engine.stop();
   },

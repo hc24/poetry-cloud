@@ -16,7 +16,7 @@ const MP = join(ROOT, 'miniprogram');
 const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(ROOT, 'dist', 'poetry', 'v1', 'manifest.json'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
-const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index'];
+const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index'];
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms = 5000) {
@@ -220,6 +220,43 @@ test('galaxy page: today\'s star, light-up, milestone, skins, panel', { skip }, 
   page.onUnload();
   clearTimeout(page.bloomTimer);
   clearTimeout(page.whisperTimer);
+});
+
+test('galaxy dock: dots follow the daily star, the game and progress; hint is one-time', { skip }, () => {
+  const progress = require(join(MP, 'services/progress.js'));
+  progress.getProgress().reset();
+  globalThis.wx.setStorageSync('shiyun:dock:v1', {});
+  const page = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  page.onLoad({});
+  assert.equal(page.data.dockHint, true, 'first ever launch offers the hint');
+  assert.equal(page.data.dockCaptions, true);
+  assert.deepEqual(page.data.dots, { daily: true, progress: false, game: true });
+
+  page.onDockHintShown();
+  const again = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  again.onLoad({});
+  assert.equal(again.data.dockHint, false, 'hint only once');
+  assert.equal(again.data.dockCaptions, true, 'captions for the first 3 launches');
+
+  page.stars = stars;
+  page.onDockDaily();
+  assert.equal(page.data.dots.daily, false, 'tapping today\'s star clears its dot');
+
+  progress.recordGameResult({ correct: 3, total: 5 });
+  assert.equal(page.data.dots.game, false, 'finishing today\'s game clears the game dot');
+
+  for (let k = 0; k < 10; k++) progress.markPoetRead(`dock-${k}`);
+  assert.equal(page.data.dots.progress, true, 'a new milestone lights the progress dot');
+  page.openJourney();
+  assert.equal(page.data.dots.progress, false, 'opening the panel clears it');
+  page.closeJourney();
+
+  const third = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  third.onLoad({});
+  const fourth = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
+  fourth.onLoad({});
+  assert.equal(fourth.data.dockCaptions, false, 'no captions from the 4th launch');
+  for (const p of [page, again, third, fourth]) p.onUnload();
 });
 
 test('journey panel: rings per dynasty, locked and unlocked skins', { skip }, () => {

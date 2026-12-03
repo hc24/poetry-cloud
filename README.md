@@ -109,13 +109,13 @@ docs/          接口契约与示例
 - **契约**：编码、二进制布局、星图布局、manifest Schema，以及「仓库里没有诗词数据」的检查。不需要构建数据。
 - **服务**：在本地起一个支持 Range 的服务器，用 Node 实现的 `wx` 接口跑真实下载——小包整包下载、大包分片、暂停后「重启」续传、服务器不支持 Range 时的退化、校验失败、单诗人缓存、搜索与筛选。
 - **页面**：用一个最小的小程序运行时加载每个页面和组件，检查 WXML 里绑定的事件都有实现，并驱动搜索、诗人卡片、离线诗库的主要流程。
-- **交互与配置**：在 Node 里执行两个 WXS 模块（卡片拖拽、搜索标签指示条）、胶囊布局和分享卡片；`test/progress.test.mjs`（连续天数边界、皮肤解锁、里程碑）、`test/daily.test.mjs`（每日之星的确定性、诗签绘制、星轨与皮肤）、`test/engine-light.test.mjs`（点亮与皮肤的引擎接口，用假 WebGL 上下文）；`test/countup.test.mjs` 覆盖数字滚动的插值、格式化、定时器和组件；`test/app-config.test.mjs` 检查 app.json 的页面、分包、preloadRule 和包体积。
+- **交互与配置**：在 Node 里执行两个 WXS 模块（卡片拖拽、搜索标签指示条）、胶囊布局和分享卡片；`test/progress.test.mjs`（连续天数边界、皮肤解锁、里程碑）、`test/daily.test.mjs`（每日之星的确定性、诗签绘制、星轨与皮肤）、`test/engine-light.test.mjs`（点亮与皮肤的引擎接口，用假 WebGL 上下文）；`test/dock.test.mjs`（星坞引导、提示小点状态）、`test/countup.test.mjs` 覆盖数字滚动的插值、格式化、定时器和组件；`test/app-config.test.mjs` 检查 app.json 的页面、分包、preloadRule 和包体积。
 
 CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑全部测试。
 
 ## 每日诗云
 
-全部只存在手机本地（`shiyun:progress:v1`、`shiyun:daily:v1`），没有服务器。星图页每天自动展示一次「今日之星」（所有人同一天看到同一颗），读过的诗人会永久点亮，连续活跃天数会画成星轨并解锁新的星云配色，右下角两个小图标分别回看今日之星和打开进度面板。细节见 docs/contracts.md 的 10.4、10.5 和第 11 节。
+全部只存在手机本地（`shiyun:progress:v1`、`shiyun:daily:v1`），没有服务器。星图页每天自动展示一次「今日之星」（所有人同一天看到同一颗），读过的诗人会永久点亮，连续活跃天数会画成星轨并解锁新的星云配色，底部居中的星坞放着今日之星、我的星图、真诗还是云诗三个入口（前 3 次启动有名称和脉冲引导，带提示小点）。细节见 docs/contracts.md 的 10.4、10.5 和第 11 节。
 
 ## 已知限制
 

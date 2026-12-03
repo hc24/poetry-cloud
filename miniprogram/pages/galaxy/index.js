@@ -141,6 +141,7 @@ Page({
   },
 
   onShow() {
+    this.refreshDots();
     const store = getOfflineStore();
     this.offMask = store.on('dynastymask', () => this.engine && this.engine.setDynastyHighlight(this.highlightMask()));
     if (this.engine) {
