@@ -1,6 +1,6 @@
 {
   "name": "poetry-cloud",
-  "description": "诗云宇宙：中国古诗词三维星图微信小程序",
+  "description": "诗云宇宙：点亮三千年的诗人星空（中国古诗词三维星图微信小程序）",
   "private": true,
   "engines": {
     "node": ">=22"

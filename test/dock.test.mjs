@@ -177,3 +177,22 @@ test('dock markup: three distinct icons, clear touch targets, dots, nothing cros
   assert.match(galaxy, /<star-dock\b[^>]*away="\{\{[^}]*poetIndex !== -1[^}]*journeyOpen[^}]*posterOpen/s, 'tucked away only while a sheet or panel is open');
   assert.ok(!galaxy.includes('game-star'), 'the old cross-shaped game star is gone');
 });
+
+test('slogan: shown only with the first-launch captions, faint, clear of the dock and the daily card', () => {
+  const read = (p) => readFileSync(MP + p, 'utf8');
+  const wxml = read('components/star-dock/index.wxml');
+  assert.match(wxml, /<view class="slogan" wx:if="\{\{intro\}\}"><text>点亮三千年的诗人星空<\/text><\/view>/);
+  const css = read('components/star-dock/index.wxss');
+  const rule = css.match(/\.slogan \{([^}]*)\}/)[1];
+  assert.match(rule, /pointer-events: none/);
+  assert.match(rule, /opacity: 0;/);
+  assert.ok(Number(rule.match(/top: (\d+)%/)[1]) <= 35, 'upper part of the sky, above the daily card');
+  assert.match(rule, /animation: slogan 9s[^;]*both/, 'fades in and out, ends invisible');
+  const intro = Number(read('components/star-dock/index.js').match(/CAPTION_END_S = (\d+)/)[1]);
+  assert.ok(0.6 + 9 <= intro + 1, 'finishes within the intro window');
+  const share = require('../miniprogram/shared/share.js');
+  assert.equal(share.appMessage(null, 'app').title, '点亮三千年的诗人星空');
+  assert.equal(share.timeline(null, 'app').title, '每一位诗人都是一颗星，点亮你的诗云宇宙');
+  assert.match(share.appMessage({ name: '李白', poemCount: 9, poetId: 'a1' }, 'app').title, /李白/);
+  assert.match(readFileSync(new URL('../README.md', import.meta.url), 'utf8'), /点亮三千年的诗人星空/);
+});

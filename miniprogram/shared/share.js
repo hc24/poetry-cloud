@@ -6,7 +6,7 @@ const GALAXY_PATH = '/pages/galaxy/index';
 const POET_PARAM = 'poet';
 
 const TITLES = {
-  app: '三千年诗人星空，找找你最爱的那颗星',
+  app: '点亮三千年的诗人星空',
   timeline: '每一位诗人都是一颗星，点亮你的诗云宇宙',
   offline: '把三千年的诗装进手机，离线也能读',
   search: '想找的诗人和诗，在诗云里一搜就到',

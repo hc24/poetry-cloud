@@ -135,7 +135,7 @@ test('top bar sits left of the capsule and level with it', () => {
 
 test('share cards: friends, Moments, and poet deep links', () => {
   const share = require('../miniprogram/shared/share.js');
-  assert.equal(share.appMessage(null, 'app').title, '三千年诗人星空，找找你最爱的那颗星');
+  assert.equal(share.appMessage(null, 'app').title, '点亮三千年的诗人星空');
   assert.equal(share.timeline(null, 'app').title, '每一位诗人都是一颗星，点亮你的诗云宇宙');
   const poet = { name: '李白', poemCount: 1005, poetId: 'a1b2c3' };
   const msg = share.appMessage(poet, 'app');

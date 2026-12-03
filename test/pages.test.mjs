@@ -113,7 +113,7 @@ test('galaxy page: share cards and deep link', { skip }, () => {
   page.onReady();
   const app = page.onShareAppMessage();
   assert.equal(app.path, '/pages/galaxy/index');
-  assert.equal(app.title, '三千年诗人星空，找找你最爱的那颗星');
+  assert.equal(app.title, '点亮三千年的诗人星空');
   assert.equal(page.onShareTimeline().title, '每一位诗人都是一颗星，点亮你的诗云宇宙');
 
   page.setData({ poetIndex: li });

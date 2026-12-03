@@ -1,3 +1,5 @@
+<view class="slogan" wx:if="{{intro}}"><text>点亮三千年的诗人星空</text></view>
+
 <view class="hint {{!away && hintOn ? 'on' : ''}}"><text>轻触下方的星，开始今天的诗云</text></view>
 
 <view class="dock {{away ? 'away' : ''}}">
