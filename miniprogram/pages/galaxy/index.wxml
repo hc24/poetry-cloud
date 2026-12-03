@@ -24,7 +24,12 @@
   <view class="topbar" style="top: {{bar.top}}px; left: {{bar.left}}px; right: {{bar.right}}px; height: {{bar.height}}px;">
     <view class="brand">
       <text class="title" style="line-height: {{bar.height}}px;">诗云宇宙</text>
-      <text class="subtitle" wx:if="{{status === 'ready'}}">{{poetCount}} 位诗人 · {{poemCount}} 首</text>
+      <view class="subtitle" wx:if="{{status === 'ready'}}">
+        <count-up value="{{poetCount}}" duration="{{1500}}" />
+        <text> 位诗人 · </text>
+        <count-up value="{{poemCount}}" duration="{{1800}}" />
+        <text> 首</text>
+      </view>
     </view>
     <view class="actions" style="height: {{bar.height}}px;">
       <view class="icon-btn" style="width: {{bar.height}}px; height: {{bar.height}}px;" hover-class="pressed" bindtap="goSearch" aria-role="button" aria-label="搜索">

@@ -305,6 +305,7 @@ flowchart LR
 - **诗人卡片拖拽**：抓手（`handle-row`）由 `components/poet-sheet/drag.wxs` 驱动，跟手位移在渲染线程完成，不走 `setData`。下拽超过 96px（或卡片高度的 30%）或速度 ≥ 0.55px/ms 时收起并回调 `onDragClosed`，否则弹回。`open` 变化时 WXS 会清掉内联样式，交还给样式表。
 - **搜索页滑动切换**：`swiper` 两页（诗人 / 诗作），各自一份结果和分页状态（`poets`、`poems`）；`pages/search/tabs.wxs` 根据 `bindtransition` 的偏移量移动下划线并渐变标签颜色，点击标签通过 `current` 触发同样的动画。不在屏幕上的那一页在被显示时才重新搜索（`dirty`）。
 - **分享**：`shared/share.js` 生成分享卡片。星图页同时支持发给朋友（`onShareAppMessage`）和朋友圈（`onShareTimeline`）；搜索页、离线页只支持发给朋友，落地页都是星图页。卡片打开了诗人卡片时，分享内容带 `?poet=<poetId>`（朋友圈用 `query: 'poet=<poetId>'`），星图页 `onLoad(options.poet)` 用 `stars.indexOfPoetId` 找到诗人，引擎就绪后飞过去并打开卡片；`poetId` 跨数据版本稳定，非法 id 直接忽略。封面是主包里的 `assets/share-cover.jpg`（5:4）。
+- **统计数字滚动**：`components/count-up` 把数字从 0 滚动到 `value`（`shared/countup.js`：ease-out cubic、整数、千分位）。`ready` 为真时才开始；`value` 不变不重跑；不可见（`ready` 为假）时直接落在终值，下次出现不同的值再从 0 开始。单个定时器（约 30 次/秒），进度按时钟计算，卡顿时跳数而不是拖长；`setData` 只发生在组件自身，不会触发页面和 WebGL 画布重渲染。固定宽度靠一份隐藏的终值文本占位，加 `font-variant-numeric: tabular-nums`。星图页顶部的诗人数、诗作数（1.5s、1.8s）和诗人卡片的作品数（1.2s）使用它；`animated="{{false}}"` 直接显示终值。
 
 ## 12. 修改契约
 

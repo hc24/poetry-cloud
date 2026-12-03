@@ -2,6 +2,7 @@
   "navigationStyle": "custom",
   "disableScroll": true,
   "usingComponents": {
-    "poet-sheet": "/components/poet-sheet/index"
+    "poet-sheet": "/components/poet-sheet/index",
+    "count-up": "/components/count-up/index"
   }
 }

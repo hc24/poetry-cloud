@@ -62,6 +62,8 @@
   white-space: nowrap;
 }
 .subtitle {
+  display: flex;
+  align-items: baseline;
   font-size: 22rpx;
   color: #9a96ad;
   white-space: nowrap;

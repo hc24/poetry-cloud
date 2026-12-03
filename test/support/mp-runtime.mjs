@@ -49,6 +49,19 @@ export function installRuntime(wx) {
       this.data[name] = value;
       const obs = opts.observers || {};
       if (obs[name]) obs[name].call(this, value);
+      // Multi-field observers such as 'value, ready'.
+      for (const [key, fn] of Object.entries(obs)) {
+        const fields = key.split(',').map((f) => f.trim());
+        if (fields.length > 1 && fields.includes(name)) fn.apply(this, fields.map((f) => this.data[f]));
+      }
+    };
+    inst.attach = function () {
+      const l = opts.lifetimes || {};
+      if (l.attached) l.attached.call(this);
+    };
+    inst.detach = function () {
+      const l = opts.lifetimes || {};
+      if (l.detached) l.detached.call(this);
     };
     Object.assign(inst, extra);
     for (const k of Object.keys(inst)) if (typeof inst[k] === 'function') inst[k] = inst[k].bind(inst);

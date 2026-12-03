@@ -24,7 +24,11 @@
       </view>
       <view class="meta">
         <view class="dot" style="background: {{dynastyColor}};"></view>
-        <text>{{dynastyName}} · {{poemCount}} 首</text>
+        <view class="meta-text">
+          <text>{{dynastyName}} · </text>
+          <count-up value="{{poemCount}}" ready="{{open}}" duration="{{1200}}" />
+          <text> 首</text>
+        </view>
       </view>
     </view>
 

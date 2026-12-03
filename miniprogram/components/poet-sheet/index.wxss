@@ -88,6 +88,10 @@
   border-radius: 8rpx;
   padding: 2rpx 10rpx;
 }
+.meta-text {
+  display: flex;
+  align-items: baseline;
+}
 .meta {
   margin-top: 8rpx;
   display: flex;
