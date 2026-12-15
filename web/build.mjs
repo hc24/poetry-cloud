@@ -101,8 +101,10 @@ await cp(join(root, 'LICENSE'), join(out, 'LICENSE.txt'));
 await cp(join(root, 'NOTICE'), join(out, 'NOTICE.txt'));
 // 桌面访客扫码去小程序：头部「小程序码」弹层用这张图。
 await cp(join(root, 'brand', 'miniprogram-qrcode.png'), join(out, 'miniprogram-qrcode.png'));
-// 站点图标沿用小程序头像；512 版给 og:image 用。
-await cp(join(root, 'brand', 'avatar-144.png'), join(out, 'favicon.png'));
+// 站点图标：圆形、放大「诗」字，比整张星云方图在标签页里清楚。
+await cp(join(root, 'brand', 'favicon-128.png'), join(out, 'favicon.png'));
+await cp(join(root, 'brand', 'apple-touch-icon.png'), join(out, 'apple-touch-icon.png'));
+// 512 方图继续给 og:image 用。
 await cp(join(root, 'brand', 'avatar-512.png'), join(out, 'avatar-512.png'));
 // GitHub Pages 默认跑 Jekyll；.nojekyll 让它原样发布（也避免下划线开头的文件被忽略）。
 await writeFile(join(out, '.nojekyll'), '');
@@ -116,3 +118,4 @@ const { bytes, files } = await dirSize(out);
 const version = JSON.parse(await readFile(join(root, 'manifests', `v${C.DATA_VERSION}.json`), 'utf8').catch(() => '{}'));
 console.log(`完成：${files} 个文件，${(bytes / 1024 / 1024).toFixed(1)}MB${withData ? '' : '（未含数据）'}`);
 if (version.totals) console.log(`数据版本 v${C.DATA_VERSION}：${version.totals.poets} 位诗人 · ${version.totals.poems} 首`);
+
