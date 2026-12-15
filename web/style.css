@@ -23,15 +23,15 @@ canvas#galaxy:active { cursor: grabbing; }
 
 /* ---------- top bar ---------- */
 .bar {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; gap: 20px;
-  align-items: flex-start; justify-content: space-between; padding: 14px 22px 10px; pointer-events: none;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; gap: 28px;
+  align-items: center; justify-content: flex-start; padding: 14px 22px 10px; pointer-events: none;
 }
-.brand { pointer-events: auto; }
+.brand { pointer-events: auto; flex: 0 0 auto; }
 .brand h1 { margin: 0; font-size: 21px; font-weight: 500; letter-spacing: 0.34em; text-shadow: 0 0 18px rgba(243, 213, 138, 0.18); }
 .brand p { margin: 5px 0 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
-.tools { display: flex; align-items: flex-start; gap: 10px; pointer-events: auto; }
-.search { position: relative; width: min(380px, 46vw); }
+.tools { display: flex; align-items: center; gap: 10px; margin-left: auto; pointer-events: auto; }
+.search { position: relative; width: min(420px, 38vw); pointer-events: auto; }
 .search input {
   width: 100%; padding: 10px 15px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--panel); color: var(--fg); font-size: 14px; font-family: inherit; outline: none;
@@ -65,7 +65,23 @@ canvas#galaxy:active { cursor: grabbing; }
 }
 .tool svg { flex: 0 0 auto; opacity: 0.92; }
 .tool:hover { border-color: var(--accent-dim); }
-.tool[aria-pressed='true'] { color: #12131f; background: var(--accent); border-color: var(--accent); box-shadow: 0 0 24px rgba(243, 213, 138, 0.35); }
+
+/* 诗云模式：开关样式，和「小程序码」「GitHub」这类动作按钮区分开 */
+.switch { gap: 9px; padding: 8px 14px 8px 10px; letter-spacing: 0.08em; }
+.switch .track {
+  position: relative; width: 34px; height: 18px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line);
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.switch .knob {
+  position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+  background: #b9b4cb; transition: transform 0.2s ease, background 0.2s;
+}
+.switch .switch-label { transition: color 0.2s; }
+.switch[aria-checked='true'] { color: #fff3d0; border-color: var(--accent-dim); background: rgba(243, 213, 138, 0.08); }
+.switch[aria-checked='true'] .track { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 16px rgba(243, 213, 138, 0.45); }
+.switch[aria-checked='true'] .knob { transform: translateX(16px); background: #12131f; }
+.switch[aria-checked='true'] .switch-label { color: var(--accent); }
 
 /* GitHub star pill, top-right */
 .gh {
@@ -227,8 +243,8 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
   .bar { flex-direction: column; align-items: stretch; padding: 12px 14px 0; gap: 8px; }
   .brand h1 { font-size: 18px; letter-spacing: 0.26em; }
   .brand p { font-size: 11px; }
-  .tools { width: 100%; flex-wrap: wrap; }
-  .search { width: 100%; flex: 1 1 100%; }
+  .tools { width: 100%; flex-wrap: wrap; margin-left: 0; }
+  .search { width: 100%; }
   .tool { padding: 9px 14px; }
   .strip { top: calc(var(--bar-h) + 34px); padding: 2px 14px 8px; }
   .sheet { left: 10px; right: 10px; width: auto; top: auto; height: min(66vh, 560px); bottom: 10px; padding: 0 18px 14px; }

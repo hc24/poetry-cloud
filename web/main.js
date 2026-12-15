@@ -525,7 +525,7 @@ function setCloud(on) {
   if (app.cloud === on) return;
   app.cloud = on;
   app.engine.setCloudMode(on);
-  $('cloud').setAttribute('aria-pressed', String(on));
+  $('cloud').setAttribute('aria-checked', String(on));
   document.body.classList.toggle('cloud', on);
   $('hint').innerHTML = on ? HINT_CLOUD : HINT_MAP;
   if (!on) hideFish();
