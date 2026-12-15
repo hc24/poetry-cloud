@@ -1,0 +1,118 @@
+// Snap tiers for the poet sheet, on the render thread (WXS): the sheet follows the finger and settles on one
+// of three heights. snaps = [offset of 收起, offset of 半屏, 0 for 全屏, offset when closed] in px (translateY).
+// Dragging down from the lowest tier closes it. ES5 only.
+
+var CLOSE_DRAG = 56; // px down from the lowest tier to close
+var SLOP = 8; // px a touch must move before it is a drag
+var s = { snaps: [0, 0, 0, 0], tier: 1, open: false, active: false, dragging: false, tier0: 1, x0: 0, y0: 0, t0: 0, base: 0, off: 0, v: 0, y: 0, t: 0 };
+
+function sheetOf(owner) {
+  return owner.selectComponent('.sheet');
+}
+
+function go(owner, offset, seconds) {
+  var sheet = sheetOf(owner);
+  if (!sheet) return;
+  sheet.setStyle({ transition: seconds ? 'transform ' + seconds + 's cubic-bezier(0.2, 0.9, 0.3, 1)' : 'none', transform: 'translateY(' + offset + 'px)' });
+}
+
+function restingOffset() {
+  return s.open ? s.snaps[s.tier] : s.snaps[3];
+}
+
+function onSnaps(v, old, owner) {
+  s.snaps = v;
+  if (!s.active) go(owner, restingOffset(), 0.3);
+}
+
+function onTier(v, old, owner) {
+  s.tier = v;
+  if (s.open && !s.active) go(owner, s.snaps[v], 0.38);
+}
+
+function onOpen(v, old, owner) {
+  s.open = v;
+  s.active = false;
+  go(owner, restingOffset(), v ? 0.42 : 0.26);
+}
+
+// A touch only becomes a drag after it has moved SLOP px, mostly vertically. Until then nothing is touched and nothing
+// is cancelled (no `return false`), so a tap on a 诗友 chip or the share button still arrives as a tap, and a horizontal
+// swipe on the chip row is left to its own scroll-view.
+function touchStart(event) {
+  var t = event.touches[0];
+  s.active = true;
+  s.dragging = false;
+  s.tier0 = s.tier;
+  s.x0 = t.clientX;
+  s.y0 = s.y = t.clientY;
+  s.t0 = s.t = event.timeStamp || 0;
+  s.base = s.off = s.snaps[s.tier];
+  s.v = 0;
+}
+
+function touchMove(event, owner) {
+  if (!s.active) return;
+  var p = event.touches[0];
+  var y = p.clientY;
+  var now = event.timeStamp || 0;
+  if (!s.dragging) {
+    var dy0 = y - s.y0;
+    if (Math.abs(dy0) < SLOP && Math.abs(p.clientX - s.x0) < SLOP) return;
+    if (Math.abs(p.clientX - s.x0) > Math.abs(dy0)) {
+      s.active = false; // a horizontal gesture: not ours
+      return;
+    }
+    s.dragging = true;
+    s.y0 = s.y = y; // the sheet starts moving from where the drag was recognised, without a jump
+    s.t = now;
+    go(owner, s.base, 0);
+  }
+  if (now > s.t) s.v = s.v * 0.4 + ((y - s.y) / (now - s.t)) * 0.6;
+  s.y = y;
+  s.t = now;
+  var off = s.base + (y - s.y0);
+  if (off < 0) off = off * 0.15; // above the top tier: heavy resistance
+  if (off > s.snaps[3]) off = s.snaps[3];
+  s.off = off;
+  go(owner, off, 0);
+  return false;
+}
+
+/** Tier nearest to where the finger would have carried the sheet; -1 = close. Never closes except from the lowest tier. */
+function target(off, v, tier0, base) {
+  var moved = off - base;
+  if (tier0 === 0 && (moved > CLOSE_DRAG || (v > 0.55 && moved > 16))) return -1;
+  var projected = off + v * 160;
+  var best = 0;
+  for (var i = 1; i < 3; i++) {
+    if (Math.abs(s.snaps[i] - projected) < Math.abs(s.snaps[best] - projected)) best = i;
+  }
+  return best;
+}
+
+function touchEnd(event, owner) {
+  var wasDrag = s.active && s.dragging;
+  s.active = false;
+  s.dragging = false;
+  if (!wasDrag) return; // a tap: leave it alone
+  var pick = target(s.off, s.v, s.tier0, s.base);
+  if (pick < 0) {
+    go(owner, s.snaps[3], 0.26);
+    owner.callMethod('onDragClosed', {});
+  } else {
+    go(owner, s.snaps[pick], 0.38);
+    owner.callMethod('onSnap', { tier: pick });
+  }
+}
+
+module.exports = {
+  onSnaps: onSnaps,
+  onTier: onTier,
+  onOpen: onOpen,
+  touchStart: touchStart,
+  touchMove: touchMove,
+  touchEnd: touchEnd,
+  target: target,
+  state: s,
+};

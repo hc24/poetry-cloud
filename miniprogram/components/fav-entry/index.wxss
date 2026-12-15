@@ -1,0 +1,64 @@
+.entry {
+  position: fixed;
+  right: 12px;
+  margin-top: 104rpx;
+  width: 88rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.8s ease-out, visibility 0s linear 0.8s;
+}
+.entry.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.8s ease-out;
+}
+.pressed {
+  opacity: 0.6;
+}
+.icon-wrap {
+  position: relative;
+  width: 64rpx;
+  height: 64rpx;
+}
+.icon {
+  width: 64rpx;
+  height: 64rpx;
+}
+.badge {
+  position: absolute;
+  right: -12rpx;
+  top: -8rpx;
+  min-width: 30rpx;
+  height: 30rpx;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+  border-radius: 15rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3d58a;
+  color: #14152b;
+  font-size: 19rpx;
+  line-height: 30rpx;
+  font-weight: 500;
+  box-shadow: 0 0 16rpx rgba(243, 213, 138, 0.55);
+  opacity: 0.45;
+  transition: opacity 0.6s ease-out;
+}
+.badge.has {
+  opacity: 1;
+}
+.cap {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  letter-spacing: 6rpx;
+  text-indent: 6rpx;
+  font-weight: 300;
+  color: rgba(246, 236, 208, 0.9);
+  text-shadow: 0 0 14rpx rgba(0, 0, 0, 0.9);
+}

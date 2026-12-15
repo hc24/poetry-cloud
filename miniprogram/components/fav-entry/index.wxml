@@ -1,0 +1,7 @@
+<view class="entry {{show && !away ? 'on' : ''}}" style="top: {{top}}px;" hover-class="pressed" bindtap="tap" aria-role="button" aria-label="我的收藏，{{count}} 条">
+  <view class="icon-wrap">
+    <image class="icon" src="/assets/icon-fav.png" mode="aspectFit" />
+    <view class="badge {{count ? 'has' : ''}}"><text>{{count > 99 ? '99+' : count}}</text></view>
+  </view>
+  <text class="cap">收藏</text>
+</view>

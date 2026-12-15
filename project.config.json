@@ -1,0 +1,27 @@
+{
+  "description": "诗云宇宙：点亮三千年的诗人星空",
+  "miniprogramRoot": "miniprogram/",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "poetry-cloud",
+  "libVersion": "3.6.0",
+  "packOptions": {
+    "ignore": [
+      { "type": "suffix", "value": ".d.ts" },
+      { "type": "suffix", "value": ".md" }
+    ],
+    "include": []
+  },
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": true,
+    "ignoreUploadUnusedFiles": true
+  },
+  "editorSetting": {
+    "tabIndent": "insertSpaces",
+    "tabSize": 2
+  }
+}

@@ -1,0 +1,41 @@
+诗云宇宙 (poetry-cloud)
+
+Project code
+------------
+The original code in this repository is licensed under the PolyForm
+Noncommercial License 1.0.0 (see LICENSE). This license applies only to the
+original code; it does not change the terms of the upstream data, derived build
+outputs, or third-party dependencies described below. The repository owner may
+grant commercial licenses separately.
+
+Poetry data
+-----------
+All poems, poet names and biographies are built at build time from
+chinese-poetry (https://github.com/chinese-poetry/chinese-poetry),
+pinned to the commit in pipeline/source.lock.json.
+
+  The MIT License (MIT)
+  Copyright (c) 2016 JackeyGao
+
+The data itself is not stored in this repository. Build outputs derived from it
+(the files under miniprogram/data/ and dist/) are distributed under the same
+MIT terms, with this notice.
+
+Traditional-to-simplified conversion uses OpenCC (Apache License 2.0).
+Decompression uses fzstd (MIT).
+
+Poet relations
+--------------
+The relation lines between poets (miniprogram/pkg-data/relations.js, built by
+pipeline/src/relations/) combine four sources, none of them restricted to
+non-commercial use:
+
+  1. Titles of the poems above ("寄X", "和X", "次韵X", ...), mined at build time (MIT, see above).
+  2. pipeline/data/poet-relations.curated.json: relations between well-known
+     poets written for this project from public general knowledge.
+  3. literati-circle-graph (https://github.com/dora-ljh/literati-circle-graph),
+     poet pairs and relation counts only, MIT License,
+     Copyright (c) 2026 dora-ljh. The license text is kept in
+     pipeline/data/LICENSE.literati-circle-graph.
+  4. Wikidata (https://www.wikidata.org), CC0 1.0: teacher, kin and
+     significant-person statements between poets.

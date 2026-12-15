@@ -1,0 +1,54 @@
+<scroll-view class="page" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+  <view class="usage">
+    <view class="usage-row">
+      <text class="usage-title">本机已用</text>
+      <text class="usage-num">{{usedText}} / 200MB</text>
+    </view>
+    <view class="bar"><view class="bar-fill" style="width: {{usedPercent}}%;"></view></view>
+  </view>
+
+  <view class="section">
+    <text class="section-title">浏览方式</text>
+    <view class="modes">
+      <view class="mode {{mode === 'poets' ? 'on' : ''}}" data-mode="poets" bindtap="setMode">
+        <text class="mode-title">只看诗人</text>
+        <text class="mode-desc">不联网，只读已下载和内置的诗作</text>
+      </view>
+      <view class="mode {{mode === 'poems' ? 'on' : ''}}" data-mode="poems" bindtap="setMode">
+        <text class="mode-title">诗作都要看</text>
+        <text class="mode-desc">点开诗人时按需取回诗作并缓存</text>
+      </view>
+    </view>
+    <view class="switch-row">
+      <text>用移动网络下载前提醒我</text>
+      <switch checked="{{confirmCellular}}" color="#f3d58a" bindchange="toggleCellular" />
+    </view>
+  </view>
+
+  <view class="server-note" wx:if="{{!hasServer}}">
+    <text>还没有配置诗库服务器（config.js 的 POETRY_BASE_URL），现在只能使用内置的名家精选。部署方法见 README。</text>
+  </view>
+  <view class="server-note warn" wx:elif="{{serverError}}">
+    <text>{{serverError}}。已下载的离线包仍可使用。</text>
+  </view>
+
+  <view class="loading" wx:if="{{loading}}"><view class="spinner"></view></view>
+
+  <block wx:else>
+    <view class="section">
+      <text class="section-title">推荐</text>
+      <offline-card wx:for="{{recommended}}" wx:key="id" card="{{item}}" can-download="{{hasServer}}" bind:action="onAction" />
+    </view>
+
+    <view class="section" wx:if="{{dynasties.length}}">
+      <view class="section-head">
+        <text class="section-title">按朝代</text>
+        <text class="all" wx:if="{{anyDownloadable}}" bindtap="downloadAll">全部下载 {{remainingText}}</text>
+      </view>
+      <offline-card wx:for="{{dynasties}}" wx:key="id" card="{{item}}" can-download="{{hasServer}}" bind:action="onAction" />
+    </view>
+  </block>
+
+  <view class="foot">诗作数据来自 chinese-poetry 开源项目</view>
+  <view class="safe"></view>
+</scroll-view>

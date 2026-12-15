@@ -1,0 +1,24 @@
+<view class="slogan" wx:if="{{intro}}"><text>点亮三千年的诗人星空</text></view>
+
+<view class="hint {{!away && hintOn ? 'on' : ''}}"><text>轻触下方的星，开始今天的诗云</text></view>
+
+<view class="dock {{away ? 'away' : ''}}">
+  <view
+    wx:for="{{items}}"
+    wx:key="key"
+    class="item {{intro ? 'intro' : ''}}"
+    data-key="{{item.key}}"
+    hover-class="pressed"
+    bindtap="tap"
+    aria-role="button"
+    aria-label="{{item.label}}"
+  >
+    <view class="stage">
+      <view class="glow" style="animation-delay: {{index * 1.1}}s;"></view>
+      <view class="pulse" style="animation-delay: {{item.delay - 0.3}}s;"></view>
+      <image class="icon" src="{{item.icon}}" mode="aspectFit" />
+      <view class="dot {{(item.key === 'daily' && dailyDot) || (item.key === 'progress' && progressDot) || (item.key === 'game' && gameDot) ? 'on' : ''}}"></view>
+    </view>
+    <text class="caption" wx:if="{{intro}}" style="animation-delay: {{item.delay}}s; animation-duration: {{item.life}}s;">{{item.label}}</text>
+  </view>
+</view>

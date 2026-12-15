@@ -1,0 +1,6 @@
+<view class="toggle {{away ? 'away' : ''}} {{on ? 'on' : ''}}" style="top: {{top}}px;" hover-class="pressed" bindtap="tap" aria-role="button" aria-label="{{on ? '退出诗云模式' : '进入诗云模式'}}">
+  <view class="glow"></view>
+  <view class="pulse {{intro ? 'play' : ''}}"></view>
+  <image class="icon" src="/assets/icon-cloud.png" mode="aspectFit" />
+  <text class="caption" wx:if="{{intro}}">诗云</text>
+</view>

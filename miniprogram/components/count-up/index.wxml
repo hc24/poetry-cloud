@@ -1,0 +1,4 @@
+<view class="count" aria-role="text" aria-label="{{final}}">
+  <text class="ghost" aria-hidden="{{true}}">{{final}}</text>
+  <text class="live" aria-hidden="{{true}}">{{display}}</text>
+</view>

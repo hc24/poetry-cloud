@@ -1,0 +1,18 @@
+<view class="veil {{open ? 'open' : ''}}" catchtouchmove="noop">
+  <view class="close" style="top: {{top}}px;" hover-class="dim" bindtap="close" aria-role="button" aria-label="关闭"><view class="close-x"></view></view>
+  <scroll-view class="scroll" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view class="fit" style="padding-top: {{top + 56}}px;">
+      <text class="kicker">我 的 收 藏</text>
+      <view wx:if="{{!items.length}}" class="empty"><text>还没有收藏。</text><text>在诗云里轻点一个字，捞一句诗吧。</text></view>
+      <view wx:for="{{items}}" wx:key="id" class="item">
+        <view class="item-main" data-id="{{item.id}}" hover-class="dim" bindtap="go">
+          <view class="line" wx:for="{{item.lines}}" wx:for-item="line" wx:key="index"><text>{{line}}</text></view>
+          <view class="meta"><text>{{item.poet}} · {{item.dynasty}} 《{{item.title}}》</text></view>
+        </view>
+        <view class="remove" data-id="{{item.id}}" hover-class="dim" bindtap="remove"><text>取 消 收 藏</text></view>
+      </view>
+      <view class="haptic" hover-class="dim" bindtap="toggleHaptic"><text>捞到时轻震一下 · {{haptic ? '开' : '关'}}</text></view>
+      <view class="safe"></view>
+    </view>
+  </scroll-view>
+</view>

@@ -1,0 +1,2102 @@
+{
+  "generatedAt": "2026-12-04T03:17:30.709Z",
+  "source": {
+    "repo": "Werneror/Poetry",
+    "commit": "4cfe49c06858e00d15f84d192fe5294295f79689",
+    "license": "MIT",
+    "licenseHolder": "Copyright (c) 2018 Werner"
+  },
+  "buckets": {
+    "汉": "hanwei",
+    "魏晋": "hanwei",
+    "南北朝": "hanwei",
+    "隋": "hanwei",
+    "隋末唐初": "hanwei",
+    "辽": "song",
+    "金": "song",
+    "金末元初": "song",
+    "元": "yuan",
+    "宋末元初": "yuan",
+    "明_1": "ming",
+    "明_2": "ming",
+    "明_3": "ming",
+    "明_4": "ming",
+    "元末明初": "ming",
+    "清_1": "qing",
+    "清_2": "qing",
+    "明末清初": "qing"
+  },
+  "excludedBuckets": [
+    "先秦",
+    "秦",
+    "宋_1",
+    "宋_2",
+    "宋_3",
+    "宋_4",
+    "唐",
+    "唐末宋初",
+    "宋末金初",
+    "魏晋末南北朝初",
+    "清末民国初",
+    "清末近现代初",
+    "近现代",
+    "近现代末当代初",
+    "民国末当代初",
+    "当代"
+  ],
+  "totals": {
+    "rows": 425308,
+    "poems": 408600,
+    "poets": 15379,
+    "newPoets": 15181,
+    "incrementPoems": 14808,
+    "anonymousPoems": 84,
+    "genre": {
+      "shi": 398550,
+      "ci": 9728,
+      "qu": 322
+    },
+    "dropped": {
+      "empty": 0,
+      "dirty-name": 178,
+      "garbled": 7691,
+      "too-short": 224,
+      "duplicate-existing": 8038,
+      "attribution-conflict": 182,
+      "duplicate-in-source": 25,
+      "increment-skipped": 370
+    }
+  },
+  "byDynasty": {
+    "hanwei": {
+      "poems": 8510
+    },
+    "song": {
+      "poems": 5613
+    },
+    "yuan": {
+      "poems": 40273
+    },
+    "ming": {
+      "poems": 248114
+    },
+    "qing": {
+      "poems": 106090
+    }
+  },
+  "byBucket": {
+    "汉": {
+      "rows": 363,
+      "accepted": 300,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 34,
+        "too-short": 16,
+        "duplicate-existing": 8,
+        "attribution-conflict": 3,
+        "duplicate-in-source": 0,
+        "increment-skipped": 2
+      }
+    },
+    "魏晋": {
+      "rows": 3020,
+      "accepted": 2764,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 72,
+        "too-short": 136,
+        "duplicate-existing": 7,
+        "attribution-conflict": 4,
+        "duplicate-in-source": 1,
+        "increment-skipped": 36
+      }
+    },
+    "南北朝": {
+      "rows": 4586,
+      "accepted": 4345,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 6,
+        "garbled": 97,
+        "too-short": 13,
+        "duplicate-existing": 3,
+        "attribution-conflict": 5,
+        "duplicate-in-source": 0,
+        "increment-skipped": 117
+      }
+    },
+    "隋": {
+      "rows": 1170,
+      "accepted": 1099,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 18,
+        "too-short": 41,
+        "duplicate-existing": 0,
+        "attribution-conflict": 4,
+        "duplicate-in-source": 3,
+        "increment-skipped": 5
+      }
+    },
+    "隋末唐初": {
+      "rows": 472,
+      "accepted": 2,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 8,
+        "too-short": 1,
+        "duplicate-existing": 215,
+        "attribution-conflict": 65,
+        "duplicate-in-source": 0,
+        "increment-skipped": 181
+      }
+    },
+    "辽": {
+      "rows": 22,
+      "accepted": 22,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 0,
+        "too-short": 0,
+        "duplicate-existing": 0,
+        "attribution-conflict": 0,
+        "duplicate-in-source": 0,
+        "increment-skipped": 0
+      }
+    },
+    "金": {
+      "rows": 2741,
+      "accepted": 2692,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 1,
+        "garbled": 35,
+        "too-short": 1,
+        "duplicate-existing": 6,
+        "attribution-conflict": 6,
+        "duplicate-in-source": 0,
+        "increment-skipped": 0
+      }
+    },
+    "金末元初": {
+      "rows": 3019,
+      "accepted": 2899,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 119,
+        "too-short": 0,
+        "duplicate-existing": 0,
+        "attribution-conflict": 1,
+        "duplicate-in-source": 0,
+        "increment-skipped": 0
+      }
+    },
+    "元": {
+      "rows": 37375,
+      "accepted": 36059,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 3,
+        "garbled": 945,
+        "too-short": 9,
+        "duplicate-existing": 315,
+        "attribution-conflict": 42,
+        "duplicate-in-source": 2,
+        "increment-skipped": 0
+      }
+    },
+    "宋末元初": {
+      "rows": 12058,
+      "accepted": 4214,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 463,
+        "too-short": 4,
+        "duplicate-existing": 7366,
+        "attribution-conflict": 10,
+        "duplicate-in-source": 1,
+        "increment-skipped": 0
+      }
+    },
+    "明_1": {
+      "rows": 59478,
+      "accepted": 58576,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 10,
+        "garbled": 866,
+        "too-short": 0,
+        "duplicate-existing": 0,
+        "attribution-conflict": 26,
+        "duplicate-in-source": 0,
+        "increment-skipped": 0
+      }
+    },
+    "明_2": {
+      "rows": 59000,
+      "accepted": 57635,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 1361,
+        "too-short": 2,
+        "duplicate-existing": 1,
+        "attribution-conflict": 0,
+        "duplicate-in-source": 1,
+        "increment-skipped": 0
+      }
+    },
+    "明_3": {
+      "rows": 59479,
+      "accepted": 58699,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 18,
+        "garbled": 760,
+        "too-short": 1,
+        "duplicate-existing": 0,
+        "attribution-conflict": 1,
+        "duplicate-in-source": 0,
+        "increment-skipped": 0
+      }
+    },
+    "明_4": {
+      "rows": 59000,
+      "accepted": 57813,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 47,
+        "garbled": 1130,
+        "too-short": 0,
+        "duplicate-existing": 0,
+        "attribution-conflict": 5,
+        "duplicate-in-source": 5,
+        "increment-skipped": 0
+      }
+    },
+    "元末明初": {
+      "rows": 15736,
+      "accepted": 15391,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 340,
+        "too-short": 0,
+        "duplicate-existing": 2,
+        "attribution-conflict": 3,
+        "duplicate-in-source": 0,
+        "increment-skipped": 0
+      }
+    },
+    "清_1": {
+      "rows": 45091,
+      "accepted": 44258,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 76,
+        "garbled": 616,
+        "too-short": 0,
+        "duplicate-existing": 115,
+        "attribution-conflict": 3,
+        "duplicate-in-source": 0,
+        "increment-skipped": 23
+      }
+    },
+    "清_2": {
+      "rows": 44998,
+      "accepted": 44365,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 17,
+        "garbled": 595,
+        "too-short": 0,
+        "duplicate-existing": 0,
+        "attribution-conflict": 3,
+        "duplicate-in-source": 12,
+        "increment-skipped": 6
+      }
+    },
+    "明末清初": {
+      "rows": 17700,
+      "accepted": 17467,
+      "dropped": {
+        "empty": 0,
+        "dirty-name": 0,
+        "garbled": 232,
+        "too-short": 0,
+        "duplicate-existing": 0,
+        "attribution-conflict": 1,
+        "duplicate-in-source": 0,
+        "increment-skipped": 0
+      }
+    }
+  },
+  "aliases": [
+    {
+      "from": "熊鉌",
+      "to": "熊禾",
+      "matched": 67,
+      "total": 120
+    },
+    {
+      "from": "元之",
+      "to": "黄公度",
+      "matched": 5,
+      "total": 10
+    },
+    {
+      "from": "汉伦",
+      "to": "司马光",
+      "matched": 4,
+      "total": 6
+    },
+    {
+      "from": "元干",
+      "to": "葛胜仲",
+      "matched": 4,
+      "total": 6
+    },
+    {
+      "from": "元佐",
+      "to": "方回",
+      "matched": 3,
+      "total": 4
+    },
+    {
+      "from": "元茂",
+      "to": "陈师道",
+      "matched": 2,
+      "total": 3
+    },
+    {
+      "from": "元恺",
+      "to": "方回",
+      "matched": 2,
+      "total": 2
+    }
+  ],
+  "dirtyNames": [
+    {
+      "name": "李?媖",
+      "rows": 44
+    },
+    {
+      "name": "田汝?",
+      "rows": 41
+    },
+    {
+      "name": "释今■",
+      "rows": 18
+    },
+    {
+      "name": "陈?",
+      "rows": 10
+    },
+    {
+      "name": "愈?",
+      "rows": 10
+    },
+    {
+      "name": "陆?",
+      "rows": 7
+    },
+    {
+      "name": "际?",
+      "rows": 6
+    },
+    {
+      "name": "车?",
+      "rows": 4
+    },
+    {
+      "name": "葛□渭",
+      "rows": 4
+    },
+    {
+      "name": "孙?",
+      "rows": 3
+    },
+    {
+      "name": "范允{钅芮}",
+      "rows": 3
+    },
+    {
+      "name": "李{音皆}韺",
+      "rows": 3
+    },
+    {
+      "name": "陈文?",
+      "rows": 3
+    },
+    {
+      "name": "李?",
+      "rows": 3
+    },
+    {
+      "name": "徐?",
+      "rows": 2
+    },
+    {
+      "name": "朱多?",
+      "rows": 2
+    },
+    {
+      "name": "陶?",
+      "rows": 2
+    },
+    {
+      "name": "张?英",
+      "rows": 2
+    },
+    {
+      "name": "顾?",
+      "rows": 1
+    },
+    {
+      "name": "刘?",
+      "rows": 1
+    },
+    {
+      "name": "梁?",
+      "rows": 1
+    },
+    {
+      "name": "张□",
+      "rows": 1
+    },
+    {
+      "name": "阿?主",
+      "rows": 1
+    },
+    {
+      "name": "桂?",
+      "rows": 1
+    },
+    {
+      "name": "韩□",
+      "rows": 1
+    },
+    {
+      "name": "朱志?",
+      "rows": 1
+    },
+    {
+      "name": "永?",
+      "rows": 1
+    },
+    {
+      "name": "余国?",
+      "rows": 1
+    },
+    {
+      "name": "阮辉?",
+      "rows": 1
+    }
+  ],
+  "repairedNames": [
+    {
+      "from": "王佐（汝学",
+      "to": "王佐",
+      "rows": 408
+    },
+    {
+      "from": "李贤（原德",
+      "to": "李贤",
+      "rows": 358
+    },
+    {
+      "from": "张羽（凤举",
+      "to": "张羽",
+      "rows": 261
+    },
+    {
+      "from": "李坚（贞夫",
+      "to": "李坚",
+      "rows": 84
+    },
+    {
+      "from": "李进（孟昭",
+      "to": "李进",
+      "rows": 26
+    },
+    {
+      "from": "陈书（伯初",
+      "to": "陈书",
+      "rows": 22
+    },
+    {
+      "from": "释今■（艹黾",
+      "to": "释今■",
+      "rows": 18
+    },
+    {
+      "from": "伯颜（子中",
+      "to": "伯颜",
+      "rows": 15
+    },
+    {
+      "from": "邓氏（文太青继室",
+      "to": "邓氏",
+      "rows": 13
+    },
+    {
+      "from": "董如兰（畹仙",
+      "to": "董如兰",
+      "rows": 12
+    },
+    {
+      "from": "潘氏（裘致中妻",
+      "to": "潘氏",
+      "rows": 11
+    },
+    {
+      "from": "陈书（桃源人",
+      "to": "陈书",
+      "rows": 10
+    },
+    {
+      "from": "陈璘（兰修",
+      "to": "陈璘",
+      "rows": 10
+    },
+    {
+      "from": "武氏（文太青妻",
+      "to": "武氏",
+      "rows": 8
+    },
+    {
+      "from": "马氏女（虎关",
+      "to": "马氏女",
+      "rows": 7
+    },
+    {
+      "from": "张晋（康侯",
+      "to": "张晋",
+      "rows": 6
+    },
+    {
+      "from": "丁瑜（静娴",
+      "to": "丁瑜",
+      "rows": 6
+    },
+    {
+      "from": "蒋英（蕊仙",
+      "to": "蒋英",
+      "rows": 6
+    },
+    {
+      "from": "陈氏（平生室",
+      "to": "陈氏",
+      "rows": 4
+    },
+    {
+      "from": "成氏（朝鲜人",
+      "to": "成氏",
+      "rows": 4
+    },
+    {
+      "from": "王朗（仲英",
+      "to": "王朗",
+      "rows": 4
+    },
+    {
+      "from": "王琛（洛珍",
+      "to": "王琛",
+      "rows": 4
+    },
+    {
+      "from": "吴瑗（文青",
+      "to": "吴瑗",
+      "rows": 4
+    },
+    {
+      "from": "吴湘（婉罗",
+      "to": "吴湘",
+      "rows": 4
+    },
+    {
+      "from": "刘氏（王淑英妻",
+      "to": "刘氏",
+      "rows": 3
+    },
+    {
+      "from": "姚氏（青蛾居士",
+      "to": "姚氏",
+      "rows": 3
+    },
+    {
+      "from": "陈敬（端宁",
+      "to": "陈敬",
+      "rows": 3
+    },
+    {
+      "from": "盛氏（盛进士女",
+      "to": "盛氏",
+      "rows": 3
+    },
+    {
+      "from": "王璋（季璞",
+      "to": "王璋",
+      "rows": 3
+    },
+    {
+      "from": "秦云（佩芬",
+      "to": "秦云",
+      "rows": 3
+    },
+    {
+      "from": "王氏（卫敬瑜妻",
+      "to": "王氏",
+      "rows": 2
+    },
+    {
+      "from": "钱氏（唐世济室",
+      "to": "钱氏",
+      "rows": 2
+    },
+    {
+      "from": "储氏（成学室",
+      "to": "储氏",
+      "rows": 2
+    },
+    {
+      "from": "郑经（守庭",
+      "to": "郑经",
+      "rows": 2
+    },
+    {
+      "from": "王芬（蕙田",
+      "to": "王芬",
+      "rows": 2
+    },
+    {
+      "from": "秦某（张日駜室",
+      "to": "秦某",
+      "rows": 2
+    },
+    {
+      "from": "李素（冰心",
+      "to": "李素",
+      "rows": 2
+    },
+    {
+      "from": "王睿（智长",
+      "to": "王睿",
+      "rows": 2
+    },
+    {
+      "from": "王氏（刘和妻",
+      "to": "王氏",
+      "rows": 1
+    },
+    {
+      "from": "冯氏（文明太后",
+      "to": "冯氏",
+      "rows": 1
+    },
+    {
+      "from": "石抹世绩（一首",
+      "to": "石抹世绩",
+      "rows": 1
+    },
+    {
+      "from": "黄印（进士",
+      "to": "黄印",
+      "rows": 1
+    },
+    {
+      "from": "王复（中行",
+      "to": "王复",
+      "rows": 1
+    },
+    {
+      "from": "甘渊（伯清",
+      "to": "甘渊",
+      "rows": 1
+    },
+    {
+      "from": "彭卓（文博",
+      "to": "彭卓",
+      "rows": 1
+    },
+    {
+      "from": "周友德（桃川",
+      "to": "周友德",
+      "rows": 1
+    },
+    {
+      "from": "徐氏（莆阳",
+      "to": "徐氏",
+      "rows": 1
+    },
+    {
+      "from": "邓氏女（闽县",
+      "to": "邓氏女",
+      "rows": 1
+    },
+    {
+      "from": "徐氏（金陵妓",
+      "to": "徐氏",
+      "rows": 1
+    },
+    {
+      "from": "李秀才（朝鲜",
+      "to": "李秀才",
+      "rows": 1
+    },
+    {
+      "from": "蓝秀才（朝鲜",
+      "to": "蓝秀才",
+      "rows": 1
+    },
+    {
+      "from": "婷（朝鲜女子",
+      "to": "婷",
+      "rows": 1
+    },
+    {
+      "from": "张氏（田绪宗室",
+      "to": "张氏",
+      "rows": 1
+    },
+    {
+      "from": "明德（在堂",
+      "to": "明德",
+      "rows": 1
+    },
+    {
+      "from": "林拱辰（瑞龙",
+      "to": "林拱辰",
+      "rows": 1
+    },
+    {
+      "from": "赵氏（廷标女",
+      "to": "赵氏",
+      "rows": 1
+    },
+    {
+      "from": "王炜（辰若",
+      "to": "王炜",
+      "rows": 1
+    },
+    {
+      "from": "吴湘（若耶",
+      "to": "吴湘",
+      "rows": 1
+    },
+    {
+      "from": "吴氏（邹延玠室",
+      "to": "吴氏",
+      "rows": 1
+    },
+    {
+      "from": "陈书（仲玉",
+      "to": "陈书",
+      "rows": 1
+    },
+    {
+      "from": "李华（澹卿",
+      "to": "李华",
+      "rows": 1
+    },
+    {
+      "from": "蒋氏（元葵女",
+      "to": "蒋氏",
+      "rows": 1
+    },
+    {
+      "from": "钱之青（凤文",
+      "to": "钱之青",
+      "rows": 1
+    },
+    {
+      "from": "王揆（江阴",
+      "to": "王揆",
+      "rows": 1
+    }
+  ],
+  "attributionConflicts": [
+    {
+      "author": "汉孺",
+      "title": "简傅十八官",
+      "bucket": "汉",
+      "existingAuthor": "陆游",
+      "head": "朋旧凋零尽，新交得隽人。"
+    },
+    {
+      "author": "汉老",
+      "title": "李参政请赞",
+      "bucket": "汉",
+      "existingAuthor": "释宗杲",
+      "head": "这汉没量罪过，不合引惹措大。"
+    },
+    {
+      "author": "汉臣",
+      "title": "吴府君",
+      "bucket": "汉",
+      "existingAuthor": "魏了翁",
+      "head": "人夸骂贼与尊君，我看闲家与事兄。"
+    },
+    {
+      "author": "黄野人",
+      "title": "罗浮吟",
+      "bucket": "魏晋",
+      "existingAuthor": "罗浮狂客",
+      "head": "云意不知沧海，春光欲上翠微。"
+    },
+    {
+      "author": "无名氏",
+      "title": "子夜变歌三首 其一",
+      "bucket": "魏晋",
+      "existingAuthor": "陆龟蒙",
+      "head": "人传欢负情，我自未尝见。"
+    },
+    {
+      "author": "无名氏",
+      "title": "子夜变歌三首 其二",
+      "bucket": "魏晋",
+      "existingAuthor": "陆龟蒙",
+      "head": "岁月如流迈，春尽秋已至。"
+    },
+    {
+      "author": "无名氏",
+      "title": "子夜变歌三首 其三",
+      "bucket": "魏晋",
+      "existingAuthor": "陆龟蒙",
+      "head": "岁月如流迈，行已及素秋。"
+    },
+    {
+      "author": "颜延之",
+      "title": "五君咏五首 其一 阮步兵",
+      "bucket": "南北朝",
+      "existingAuthor": "钱选",
+      "head": "阮公虽沦迹，识密鉴亦洞。"
+    },
+    {
+      "author": "慧侃",
+      "title": "听独杵捣衣",
+      "bucket": "南北朝",
+      "existingAuthor": "慧偘",
+      "head": "非是无人助，意欲自鸣砧。"
+    },
+    {
+      "author": "刘缓",
+      "title": "新月",
+      "bucket": "南北朝",
+      "existingAuthor": "卢仝",
+      "head": "仙宫云箔卷，露出玉帘钩。"
+    },
+    {
+      "author": "江总",
+      "title": "侍宴赋得起坐弹鸣琴诗",
+      "bucket": "南北朝",
+      "existingAuthor": "杨师道",
+      "head": "丝传园客意，曲奏楚妃情。"
+    },
+    {
+      "author": "吴均",
+      "title": "胡无人行",
+      "bucket": "南北朝",
+      "existingAuthor": "吴筠",
+      "head": "剑头利如芒，恒持照眼光。"
+    },
+    {
+      "author": "苏玄朗",
+      "title": "引谚",
+      "bucket": "隋",
+      "existingAuthor": "周无所住",
+      "head": "天地之先，无根灵草。"
+    },
+    {
+      "author": "无名氏",
+      "title": "杨衒之引京师语",
+      "bucket": "隋",
+      "existingAuthor": "佚名",
+      "head": "洛鲤伊鲂。"
+    },
+    {
+      "author": "无名氏",
+      "title": "杨衒之引京师语",
+      "bucket": "隋",
+      "existingAuthor": "佚名",
+      "head": "白马甜榴。"
+    },
+    {
+      "author": "无名氏",
+      "title": "时人为贺氏兄弟语",
+      "bucket": "隋",
+      "existingAuthor": "不详",
+      "head": "学行可师贺德基，文质彬彬贺德仁。"
+    },
+    {
+      "author": "李世民",
+      "title": "辽东山夜临秋",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "烟生遥岸隐，月落半崖阴。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏小山",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "近谷交萦橤，遥峰对出莲。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏烛二首 其一",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "燄听风来动，花开不待春。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏烛二首 其二",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "九龙蟠燄动，四照逐花生。"
+    },
+    {
+      "author": "李世民",
+      "title": "探得李",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "盘根直盈渚，交干横倚天。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋得临池竹",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "贞条障曲砌，翠叶贯寒霜。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋得弱柳鸣秋蝉",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "散影玉阶柳，含翠隐鸣蝉。"
+    },
+    {
+      "author": "李世民",
+      "title": "赐房玄龄",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "太液仙舟迥，西园隐上才。"
+    },
+    {
+      "author": "李世民",
+      "title": "赐萧瑀",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "疾风知劲草，板荡识诚臣。"
+    },
+    {
+      "author": "李世民",
+      "title": "三层阁上置音声",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "绮筵移暮景，紫阁引宵烟。"
+    },
+    {
+      "author": "李世民",
+      "title": "月晦",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "晦魄移中律，凝暄起丽城。"
+    },
+    {
+      "author": "李世民",
+      "title": "仪鸾殿早秋",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "寒惊蓟门叶，秋发小山枝。"
+    },
+    {
+      "author": "李世民",
+      "title": "冬日临昆明池",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "石鲸分玉溜，劫烬隐平沙。"
+    },
+    {
+      "author": "李世民",
+      "title": "过旧宅二首 其一",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "新丰停翠辇，谯邑驻鸣笳。"
+    },
+    {
+      "author": "李世民",
+      "title": "芳兰",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "春晖开紫苑，淑景媚兰场。"
+    },
+    {
+      "author": "李世民",
+      "title": "远山澄碧雾",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "残云收翠岭，夕雾结长空。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏乌代陈师道",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "凌晨丽城去，薄暮上林栖。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏风",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "萧条起关塞，摇飏下蓬瀛。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏兴国寺佛殿前幡",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "拂霞疑电落，腾虚状写虹。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏饮马",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "骏骨饮长泾，奔流洒络缨。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏雨",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "罩云飘远岫，喷雨泛长河。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏雨",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "和气吹绿野，梅雨洒芳田。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏桃",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "禁苑春晖丽，花蹊绮树妆。"
+    },
+    {
+      "author": "李世民",
+      "title": "咏雪",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "洁野凝晨曜，装墀带夕晖。"
+    },
+    {
+      "author": "李世民",
+      "title": "饯中书侍郎来济",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "暧暧去尘昏灞岸，飞飞轻盖指河梁。"
+    },
+    {
+      "author": "李世民",
+      "title": "临洛水",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "春蒐驰骏骨，总辔俯长河。"
+    },
+    {
+      "author": "李世民",
+      "title": "帝京篇十首 其二",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "岩廊罢机务，崇文聊驻辇。"
+    },
+    {
+      "author": "李世民",
+      "title": "帝京篇十首 其三",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "移步出词林，停舆欣武宴。"
+    },
+    {
+      "author": "李世民",
+      "title": "帝京篇十首 其四",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "鸣笳临乐馆，眺听欢芳节。"
+    },
+    {
+      "author": "李世民",
+      "title": "帝京篇十首 其五",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "芳辰追逸趣，禁苑信多奇。"
+    },
+    {
+      "author": "李世民",
+      "title": "帝京篇十首 其六",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "飞盖去芳园，兰桡游翠渚。"
+    },
+    {
+      "author": "李世民",
+      "title": "帝京篇十首 其七",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "落日双阙昏，回舆九重暮。"
+    },
+    {
+      "author": "李世民",
+      "title": "帝京篇十首 其八",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "欢乐难再逢，芳辰良可惜。"
+    },
+    {
+      "author": "李世民",
+      "title": "帝京篇十首 其十",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "以兹游观极，悠然独长想。"
+    },
+    {
+      "author": "李世民",
+      "title": "秋日二首 其二",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "爽气澄兰沼，秋风动桂林。"
+    },
+    {
+      "author": "李世民",
+      "title": "秋暮言志",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "朝光浮烧野，霜华净碧空。"
+    },
+    {
+      "author": "李世民",
+      "title": "望终南山",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "重峦俯渭水，碧嶂插遥天。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋帘",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "参差垂玉阙，舒卷映兰宫。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋得含峰云",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "翠楼含晓雾，莲峰带晚云。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋得残菊",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "阶兰凝曙霜，岸菊照晨光。"
+    },
+    {
+      "author": "李世民",
+      "title": "冬狩",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "烈烈寒风起，惨惨飞云浮。"
+    },
+    {
+      "author": "李世民",
+      "title": "出猎",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "楚王云梦泽，汉帝长杨宫。"
+    },
+    {
+      "author": "李世民",
+      "title": "秋日敩庾信体",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "岭衔宵月桂，珠穿晓露丛。"
+    },
+    {
+      "author": "李世民",
+      "title": "宴中山",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "驱马出辽阳，万里转旗常。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋秋日悬清光赐房玄龄",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "秋露凝高掌，朝光上翠微。"
+    },
+    {
+      "author": "李世民",
+      "title": "入潼关",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "崤函称地险，襟带壮两京。"
+    },
+    {
+      "author": "李世民",
+      "title": "辽城望月",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "玄兔月初明，澄辉照辽碣。"
+    },
+    {
+      "author": "李世民",
+      "title": "两仪殿赋柏梁体",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "绝域降附天下平，八表无事悦圣情。"
+    },
+    {
+      "author": "李世民",
+      "title": "初晴落景",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "晚霞聊自怡，初晴弥可喜。"
+    },
+    {
+      "author": "李世民",
+      "title": "经破薛举战地",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "昔年怀壮气，提戈初仗节。"
+    },
+    {
+      "author": "李世民",
+      "title": "度秋",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "夏律昨留灰，秋箭今移晷。"
+    },
+    {
+      "author": "李世民",
+      "title": "望送魏徵葬",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "阊阖总金鞍，上林移玉辇。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋得白日半西山",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "红轮不暂驻，乌飞岂复停。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋得早雁出云鸣",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "初秋玉露清，早雁出空鸣。"
+    },
+    {
+      "author": "李世民",
+      "title": "赋得浮桥",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "岸曲非千里，桥斜异七星。"
+    },
+    {
+      "author": "李世民",
+      "title": "赐魏徵诗",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "醽醁胜兰生，翠涛过玉䪥。"
+    },
+    {
+      "author": "李世民",
+      "title": "句",
+      "bucket": "隋末唐初",
+      "existingAuthor": "太宗皇帝",
+      "head": "雪耻酬百王，除凶报千古。"
+    },
+    {
+      "author": "王圭",
+      "title": "咏淮阴侯",
+      "bucket": "隋末唐初",
+      "existingAuthor": "王珪",
+      "head": "秦王日凶慝，豪杰争共亡。"
+    },
+    {
+      "author": "欧阳询",
+      "title": "与长孙无忌互嘲 其二",
+      "bucket": "隋末唐初",
+      "existingAuthor": "长孙无忌",
+      "head": "索头连背暖，漫裆畏肚寒。"
+    },
+    {
+      "author": "褚亮",
+      "title": "祈谷乐章 肃和",
+      "bucket": "隋末唐初",
+      "existingAuthor": "不详",
+      "head": "履艮斯绳，居中体正。"
+    },
+    {
+      "author": "褚亮",
+      "title": "祈谷乐章 雍和",
+      "bucket": "隋末唐初",
+      "existingAuthor": "不详",
+      "head": "殷荐乘春，太坛临曙。"
+    },
+    {
+      "author": "魏徵",
+      "title": "郊庙歌辞 享太庙乐章 舒和",
+      "bucket": "隋末唐初",
+      "existingAuthor": "魏徵、褚亮",
+      "head": "圣敬通神光七庙，灵心荐祚和万方。"
+    },
+    {
+      "author": "魏徵",
+      "title": "郊庙歌辞 享太庙乐章 寿和",
+      "bucket": "隋末唐初",
+      "existingAuthor": "褚亮",
+      "head": "八音斯奏，三献毕陈。"
+    },
+    {
+      "author": "魏徵",
+      "title": "郊庙歌辞 享太庙乐章 肃和",
+      "bucket": "隋末唐初",
+      "existingAuthor": "魏徵、褚亮",
+      "head": "大哉至德，允兹明圣。"
+    },
+    {
+      "author": "魏徵",
+      "title": "郊庙歌辞 享太庙乐章 雍和",
+      "bucket": "隋末唐初",
+      "existingAuthor": "魏徵、褚亮",
+      "head": "崇兹享祀，诚敬兼至。"
+    },
+    {
+      "author": "马定国",
+      "title": "杨休烈村居",
+      "bucket": "金",
+      "existingAuthor": "马定远",
+      "head": "篱落牵牛放晚花，西风吹叶满人家。"
+    },
+    {
+      "author": "马定国",
+      "title": "郢州城西",
+      "bucket": "金",
+      "existingAuthor": "马定远",
+      "head": "秋江白水浪花粗，墟落人归鸟自呼。"
+    },
+    {
+      "author": "杨云翼",
+      "title": "闲闲公为上清宫道士写经并以所养鹅群付之诸公有诗某亦同作",
+      "bucket": "金",
+      "existingAuthor": "王洋",
+      "head": "会稽笔法老无尘，今代闲闲是后身。"
+    },
+    {
+      "author": "张本",
+      "title": "九日月中对菊同禧伯郎中赋六首 其六",
+      "bucket": "金",
+      "existingAuthor": "宋祁",
+      "head": "龙山戏马赏秋光，多少新诗入锦囊。"
+    },
+    {
+      "author": "赵可",
+      "title": "江路闻松风",
+      "bucket": "金",
+      "existingAuthor": "赵文",
+      "head": "雪里云山玉作屏，松风入耳细泠泠。"
+    },
+    {
+      "author": "完颜从郁",
+      "title": "西江月 题邯郸王化吕仙翁祠堂",
+      "bucket": "金",
+      "existingAuthor": "储泳",
+      "head": "壁断何人旧字，炉寒隔岁残香。"
+    },
+    {
+      "author": "王涧",
+      "title": "谢竹堂先生见过",
+      "bucket": "金末元初",
+      "existingAuthor": "王隠",
+      "head": "学稼古寺侧，结庐高柳阴。"
+    },
+    {
+      "author": "虞集",
+      "title": "春游",
+      "bucket": "元",
+      "existingAuthor": "殷尧藩",
+      "head": "明日城东看杏花，叮咛童子蚤将车。"
+    },
+    {
+      "author": "萨都剌",
+      "title": "登凤凰台二首 其一",
+      "bucket": "元",
+      "existingAuthor": "殷尧藩",
+      "head": "凤凰台上望长安，五色宫袍照水寒。"
+    },
+    {
+      "author": "元振",
+      "title": "三君咏 其二 郭代公",
+      "bucket": "元",
+      "existingAuthor": "高适",
+      "head": "代公实英迈，津涯浩难识。"
+    },
+    {
+      "author": "于立",
+      "title": "次韵鉴中八咏 其二 三山",
+      "bucket": "元",
+      "existingAuthor": "于石",
+      "head": "蓬莱失左股，负以垂天翼。"
+    },
+    {
+      "author": "于立",
+      "title": "次韵鉴中八咏 其六 古城",
+      "bucket": "元",
+      "existingAuthor": "于石",
+      "head": "驱车晓行迈，行行出郊郭。"
+    },
+    {
+      "author": "于立",
+      "title": "次韵鉴中八咏 其三 崇山",
+      "bucket": "元",
+      "existingAuthor": "于石",
+      "head": "会稽山水国，崇山幽事多。"
+    },
+    {
+      "author": "于立",
+      "title": "次韵鉴中八咏 其一 种山",
+      "bucket": "元",
+      "existingAuthor": "于石",
+      "head": "青山削芙蓉，上有浮云生。"
+    },
+    {
+      "author": "于立",
+      "title": "次韵鉴中八咏 其五 鉴湖",
+      "bucket": "元",
+      "existingAuthor": "于石",
+      "head": "我爱鉴湖水，明如照胆铜。"
+    },
+    {
+      "author": "元方",
+      "title": "次韵谢吕君",
+      "bucket": "元",
+      "existingAuthor": "方回",
+      "head": "弱冠清修更老成，诗来重慰故人情。"
+    },
+    {
+      "author": "元吉",
+      "title": "送封州方法曹",
+      "bucket": "元",
+      "existingAuthor": "刘克庄",
+      "head": "地远无迎吏，州城若个边。"
+    },
+    {
+      "author": "元量",
+      "title": "哭裘",
+      "bucket": "元",
+      "existingAuthor": "刘克庄",
+      "head": "筑室西山下，孤标未易亲。"
+    },
+    {
+      "author": "元龙",
+      "title": "挽董帅干",
+      "bucket": "元",
+      "existingAuthor": "陈著",
+      "head": "向来相与处，欲说泪先滂。"
+    },
+    {
+      "author": "元龙",
+      "title": "挽董帅干",
+      "bucket": "元",
+      "existingAuthor": "陈著",
+      "head": "裔自杏林仙，清闲福最全。"
+    },
+    {
+      "author": "元公",
+      "title": "同倪",
+      "bucket": "元",
+      "existingAuthor": "陈鉴之",
+      "head": "沿阶草软翠流长，境静蒲荷觉更香。"
+    },
+    {
+      "author": "元仲",
+      "title": "谢林守",
+      "bucket": "元",
+      "existingAuthor": "林亦之",
+      "head": "双阙已嗟秋草边，两楹谁作麦堆前。"
+    },
+    {
+      "author": "陈天锡",
+      "title": "送包释可入幕",
+      "bucket": "元",
+      "existingAuthor": "翁卷",
+      "head": "州带福星明，君今指去程。"
+    },
+    {
+      "author": "乃贤",
+      "title": "读汪水云诗集二首 其二",
+      "bucket": "元",
+      "existingAuthor": "聂守真",
+      "head": "一曲丝桐奏未休，萧萧笳鼓禁宫秋。"
+    },
+    {
+      "author": "元昭",
+      "title": "吴提刑请赞",
+      "bucket": "元",
+      "existingAuthor": "释宗杲",
+      "head": "这个村和尚，少人能近傍。"
+    },
+    {
+      "author": "黄公度",
+      "title": "高端叔挽词",
+      "bucket": "元",
+      "existingAuthor": "楼钥",
+      "head": "百氏极旁搜，潜心老不休。"
+    },
+    {
+      "author": "黄公度",
+      "title": "高端叔挽词",
+      "bucket": "元",
+      "existingAuthor": "楼钥",
+      "head": "满卷变离骚，欧公一素袍。"
+    },
+    {
+      "author": "无名氏",
+      "title": "忆江南",
+      "bucket": "元",
+      "existingAuthor": "陶埴",
+      "head": "还丹术，"
+    },
+    {
+      "author": "无名氏",
+      "title": "忆江南",
+      "bucket": "元",
+      "existingAuthor": "清源真君",
+      "head": "才举意，"
+    },
+    {
+      "author": "无名氏",
+      "title": "西江月",
+      "bucket": "元",
+      "existingAuthor": "吕岩",
+      "head": "听说金公两字，"
+    },
+    {
+      "author": "无名氏",
+      "title": "添声杨柳枝",
+      "bucket": "元",
+      "existingAuthor": "玉真",
+      "head": "已谢芳华更不留。"
+    },
+    {
+      "author": "无名氏",
+      "title": "南乡子",
+      "bucket": "元",
+      "existingAuthor": "萧廷之",
+      "head": "生甲更生庚。"
+    },
+    {
+      "author": "吴存",
+      "title": "点绛唇 春梦",
+      "bucket": "元",
+      "existingAuthor": "徐瑞",
+      "head": "多事春风，年年绿遍江南草。"
+    },
+    {
+      "author": "洪希文",
+      "title": "幽居二首 其二",
+      "bucket": "元",
+      "existingAuthor": "詹体仁",
+      "head": "投老安闲世味疏，深深水竹葺幽居。"
+    },
+    {
+      "author": "谭处端",
+      "title": "卜算子",
+      "bucket": "元",
+      "existingAuthor": "刘克庄",
+      "head": "四大因缘做，"
+    },
+    {
+      "author": "谭处端",
+      "title": "忆王孙",
+      "bucket": "元",
+      "existingAuthor": "汪元量",
+      "head": "无无无有有无无。"
+    },
+    {
+      "author": "谭处端",
+      "title": "忆王孙",
+      "bucket": "元",
+      "existingAuthor": "汪元量",
+      "head": "从初得得便风流。"
+    },
+    {
+      "author": "谭处端",
+      "title": "忆王孙",
+      "bucket": "元",
+      "existingAuthor": "汪元量",
+      "head": "神舟稳驾出沉流。"
+    },
+    {
+      "author": "谭处端",
+      "title": "菩萨蛮",
+      "bucket": "元",
+      "existingAuthor": "赵希蓬",
+      "head": "慧刀挥处人头落。"
+    },
+    {
+      "author": "耶律季天",
+      "title": "句",
+      "bucket": "元",
+      "existingAuthor": "苏籍",
+      "head": "梦蝶岂知真是蝶，骑牛何必更寻牛。"
+    },
+    {
+      "author": "元老",
+      "title": "杨时可苏在廷",
+      "bucket": "元",
+      "existingAuthor": "赵鼎臣",
+      "head": "文章华翰九天开，二妙同时在一台。"
+    },
+    {
+      "author": "元龟",
+      "title": "送王司业",
+      "bucket": "元",
+      "existingAuthor": "王十朋",
+      "head": "中兴天子初龙翔，临轩策士当维扬。"
+    },
+    {
+      "author": "赵棠",
+      "title": "吊琼花",
+      "bucket": "元",
+      "existingAuthor": "赵炎",
+      "head": "名擅无双气色雄，忍将一死报东风。"
+    },
+    {
+      "author": "陈帝臣",
+      "title": "春日田园杂兴",
+      "bucket": "元",
+      "existingAuthor": "陈公举",
+      "head": "清晓蛙声引啼鴂，夕阳牛背立归鸦。"
+    },
+    {
+      "author": "罗太岊",
+      "title": "句",
+      "bucket": "元",
+      "existingAuthor": "罗太𡉷",
+      "head": "素丝不改衣冠旧，黄道从教日月新。"
+    },
+    {
+      "author": "子温",
+      "title": "题画葡萄卷后",
+      "bucket": "元",
+      "existingAuthor": "释子温",
+      "head": "明月清风宗炳社，夕阳秋色庾公楼。"
+    },
+    {
+      "author": "德丰",
+      "title": "重阳",
+      "bucket": "元",
+      "existingAuthor": "释德丰",
+      "head": "战尽今秋见太平，西风多作北风声。"
+    },
+    {
+      "author": "盘隐末子",
+      "title": "春日田园杂兴",
+      "bucket": "元",
+      "existingAuthor": "盘隠末子",
+      "head": "桃林我忆放牛日，葵圃谁思逸马时。"
+    },
+    {
+      "author": "无名子",
+      "title": "天目山诗",
+      "bucket": "元",
+      "existingAuthor": "杭地士人",
+      "head": "天目山前水啮矶，天心地脉露危机。"
+    },
+    {
+      "author": "戴表元",
+      "title": "游阳明一洞天呈王理得诸君",
+      "bucket": "宋末元初",
+      "existingAuthor": "唐彦谦",
+      "head": "禹穴苍茫不可探，人传灵笈锁烟岚。"
+    },
+    {
+      "author": "张圭",
+      "title": "玉蝶泉",
+      "bucket": "宋末元初",
+      "existingAuthor": "张珪",
+      "head": "仙人修炼地，玉井著神功。"
+    },
+    {
+      "author": "黄公绍",
+      "title": "青玉案",
+      "bucket": "宋末元初",
+      "existingAuthor": "无名氏",
+      "head": "年年社日停针线。"
+    },
+    {
+      "author": "黄元实",
+      "title": "武夷山二首 其二",
+      "bucket": "宋末元初",
+      "existingAuthor": "黄庭美",
+      "head": "九重云外步虚声，十二时中太古情。"
+    },
+    {
+      "author": "黄元实",
+      "title": "武夷山二首 其一",
+      "bucket": "宋末元初",
+      "existingAuthor": "黄庭美",
+      "head": "宾云奏彻控青鸾，彩幔香销生翠寒。"
+    },
+    {
+      "author": "戴表元",
+      "title": "六月十三日寿陈子徽太博十首以无官一身轻有子万事足为韵 其三",
+      "bucket": "宋末元初",
+      "existingAuthor": "唐彦谦",
+      "head": "穷居无公忧，私此长夏日。"
+    },
+    {
+      "author": "戴表元",
+      "title": "寄雪窦同长老",
+      "bucket": "宋末元初",
+      "existingAuthor": "唐彦谦",
+      "head": "高高山顶寺，更有最高人。"
+    },
+    {
+      "author": "戴表元",
+      "title": "夜坐示友",
+      "bucket": "宋末元初",
+      "existingAuthor": "唐彦谦",
+      "head": "夜久烛花落，凄声生远林。"
+    },
+    {
+      "author": "戴表元",
+      "title": "闻应德茂先离棠溪有作",
+      "bucket": "宋末元初",
+      "existingAuthor": "唐彦谦",
+      "head": "落日芦花雨，行人谷树村。"
+    },
+    {
+      "author": "戴表元",
+      "title": "过应浩然先生墓",
+      "bucket": "宋末元初",
+      "existingAuthor": "唐彦谦",
+      "head": "人间万卷庞眉老，眼见堂堂入草莱。"
+    },
+    {
+      "author": "明甫",
+      "title": "奉赠射洪李四丈",
+      "bucket": "明_1",
+      "existingAuthor": "杜甫",
+      "head": "丈人屋上乌，人好乌亦好。"
+    },
+    {
+      "author": "史谨",
+      "title": "忆家二首 其一",
+      "bucket": "明_1",
+      "existingAuthor": "殷尧藩",
+      "head": "新霁飏林初，苹花贴岸舒。"
+    },
+    {
+      "author": "史谨",
+      "title": "同州端午",
+      "bucket": "明_1",
+      "existingAuthor": "殷尧藩",
+      "head": "鹤发垂肩尺许长，离家三十五端阳。"
+    },
+    {
+      "author": "史谨",
+      "title": "韩信庙",
+      "bucket": "明_1",
+      "existingAuthor": "殷尧藩",
+      "head": "长空鸟尽将军死，无复中原入马蹄。"
+    },
+    {
+      "author": "刘崧",
+      "title": "再别同夫三首 其二",
+      "bucket": "明_1",
+      "existingAuthor": "戴叔伦",
+      "head": "朝阳斋前桃李树，手栽清荫接比邻。"
+    },
+    {
+      "author": "张以宁",
+      "title": "送僧南归",
+      "bucket": "明_1",
+      "existingAuthor": "戴叔伦",
+      "head": "兵尘犹澒洞，僧舍亦征求。"
+    },
+    {
+      "author": "刘崧",
+      "title": "寄万德躬",
+      "bucket": "明_1",
+      "existingAuthor": "戴叔伦",
+      "head": "日暮山风吹女萝，故人舟楫定如何。"
+    },
+    {
+      "author": "刘崧",
+      "title": "寄旷伯逵二首 其一",
+      "bucket": "明_1",
+      "existingAuthor": "戴叔伦",
+      "head": "谢相园西石径斜，知君习隐暂为家。"
+    },
+    {
+      "author": "明之",
+      "title": "题李长啸漕元赁居",
+      "bucket": "明_1",
+      "existingAuthor": "宋伯仁",
+      "head": "可种梅花便可居，此身安处即吾庐。"
+    },
+    {
+      "author": "陈献章",
+      "title": "次韵荅伯饶见拉出钓",
+      "bucket": "明_1",
+      "existingAuthor": "陈著",
+      "head": "好共溪山结晚缘，竹枝深夜响渔椽。"
+    },
+    {
+      "author": "陈献章",
+      "title": "寄容一之",
+      "bucket": "明_1",
+      "existingAuthor": "陈著",
+      "head": "直以佣为业，何妨睡作魔。"
+    },
+    {
+      "author": "陈献章",
+      "title": "至陈冕家",
+      "bucket": "明_1",
+      "existingAuthor": "陈著",
+      "head": "远树晴堪数，孤云暝欲遮。"
+    },
+    {
+      "author": "陈献章",
+      "title": "闻林缉熙初归自平湖寄之",
+      "bucket": "明_1",
+      "existingAuthor": "陈著",
+      "head": "短世渊明醉，长愁子美歌。"
+    },
+    {
+      "author": "陈献章",
+      "title": "新年 其三",
+      "bucket": "明_1",
+      "existingAuthor": "陈著",
+      "head": "朝雨黄鹂静，春风暗蕊低。"
+    },
+    {
+      "author": "陈献章",
+      "title": "吴明府送菊次韵答之",
+      "bucket": "明_1",
+      "existingAuthor": "陈著",
+      "head": "黄菊有名花，渊明无酒官。"
+    },
+    {
+      "author": "何景明",
+      "title": "赠贾司教先生 其一",
+      "bucket": "明_1",
+      "existingAuthor": "柯岳",
+      "head": "春风桃李绛帐，朝日苜蓿空盘。"
+    },
+    {
+      "author": "于谦",
+      "title": "秋日经太行 其一",
+      "bucket": "明_1",
+      "existingAuthor": "徐范",
+      "head": "茫茫远树隔烟霏，猎猎西风振客衣。"
+    },
+    {
+      "author": "明声",
+      "title": "淡青",
+      "bucket": "明_1",
+      "existingAuthor": "贾似道",
+      "head": "淡青生来牙要红，头麻项阔翅玲珑。"
+    },
+    {
+      "author": "明象",
+      "title": "乌青",
+      "bucket": "明_1",
+      "existingAuthor": "贾似道",
+      "head": "乌青生来似定墨，腿脚班狸肉带黑。"
+    },
+    {
+      "author": "明白",
+      "title": "虾青",
+      "bucket": "明_1",
+      "existingAuthor": "贾似道",
+      "head": "麻头青项翅如金，肉腿生来白似银。"
+    },
+    {
+      "author": "明乐",
+      "title": "淡白",
+      "bucket": "明_1",
+      "existingAuthor": "贾似道",
+      "head": "白头白项翅铺银，入手观来却似冰。"
+    },
+    {
+      "author": "明净",
+      "title": "淡紫",
+      "bucket": "明_1",
+      "existingAuthor": "贾似道",
+      "head": "名为淡紫遍身明，项如青靛齿紫红。"
+    },
+    {
+      "author": "明安",
+      "title": "紫青",
+      "bucket": "明_1",
+      "existingAuthor": "贾似道",
+      "head": "琥珀头尖项紫青，翅如苏叶肉还青。"
+    },
+    {
+      "author": "明印",
+      "title": "黑青",
+      "bucket": "明_1",
+      "existingAuthor": "贾似道",
+      "head": "黑者须当黑似漆，仔细看来无别色。"
+    },
+    {
+      "author": "戈镐",
+      "title": "寄刘彦炳",
+      "bucket": "明_1",
+      "existingAuthor": "鲁交",
+      "head": "征旆遥分苑路西，马蹄春去弋阳溪。"
+    },
+    {
+      "author": "于谦",
+      "title": "秋日经太行 其二",
+      "bucket": "明_1",
+      "existingAuthor": "徐范",
+      "head": "路绕羊肠蹑屐跻，万山金碧总堪题。"
+    },
+    {
+      "author": "汪广洋",
+      "title": "苏溪亭",
+      "bucket": "明_3",
+      "existingAuthor": "戴叔伦",
+      "head": "苏溪亭上草漫漫，谁倚东风十二阑。"
+    },
+    {
+      "author": "普慈",
+      "title": "颂古诗 其五",
+      "bucket": "明_4",
+      "existingAuthor": "崔道融",
+      "head": "雨霁长空荡涤清，远山初出未知名。"
+    },
+    {
+      "author": "普慈",
+      "title": "颂古诗 其六",
+      "bucket": "明_4",
+      "existingAuthor": "赵嘏",
+      "head": "掘沟引水浇蔬圃，插竹为篱护药苗。"
+    },
+    {
+      "author": "薛瑄",
+      "title": "明德宫",
+      "bucket": "明_4",
+      "existingAuthor": "张继",
+      "head": "碧瓦朱楹白昼闲，金衣宝扇晓风寒。"
+    },
+    {
+      "author": "薛瑄",
+      "title": "读峄山碑",
+      "bucket": "明_4",
+      "existingAuthor": "张继",
+      "head": "六国平来四海家，相君当代擅才华。"
+    },
+    {
+      "author": "刘麟",
+      "title": "渡湖",
+      "bucket": "明_4",
+      "existingAuthor": "杜牧",
+      "head": "广文遗韵留樗散，鸡犬图书共一船。"
+    },
+    {
+      "author": "丁鹤年",
+      "title": "画蝉",
+      "bucket": "元末明初",
+      "existingAuthor": "戴叔伦",
+      "head": "饮露身何洁，吟风韵更长。"
+    },
+    {
+      "author": "丁鹤年",
+      "title": "题天柱山图",
+      "bucket": "元末明初",
+      "existingAuthor": "戴叔伦",
+      "head": "拔翠五云中，擎天不计功。"
+    },
+    {
+      "author": "王冕",
+      "title": "大醉歌",
+      "bucket": "元末明初",
+      "existingAuthor": "郭祥正",
+      "head": "明月珠，不可襦。"
+    },
+    {
+      "author": "清之",
+      "title": "上安晚先生郑左相",
+      "bucket": "清_1",
+      "existingAuthor": "宋伯仁",
+      "head": "直上昭文便乞闲，貂蝉鬓底未全斑。"
+    },
+    {
+      "author": "清花",
+      "title": "纯白",
+      "bucket": "清_1",
+      "existingAuthor": "贾似道",
+      "head": "白头白项白丝攒，翅似铺银肉似霜。"
+    },
+    {
+      "author": "清明",
+      "title": "乙亥岁毗陵道中",
+      "bucket": "清_1",
+      "existingAuthor": "戴表元",
+      "head": "百年只有百清明，狼狈今年又避兵。"
+    },
+    {
+      "author": "张丽人",
+      "title": "减字木兰花",
+      "bucket": "清_2",
+      "existingAuthor": "辛弃疾",
+      "head": "盈盈泪眼。"
+    },
+    {
+      "author": "无名氏",
+      "title": "题壁二首 其二",
+      "bucket": "清_2",
+      "existingAuthor": "秦观",
+      "head": "渺渺孤城白水环，舳舻人语夕霏间。"
+    },
+    {
+      "author": "王于臣",
+      "title": "菩萨蛮 侄寿伯",
+      "bucket": "清_2",
+      "existingAuthor": "王绍",
+      "head": "天正朔旦开新历。"
+    },
+    {
+      "author": "龚鼎孳",
+      "title": "菩萨蛮  上巳前一日西郊冯氏园看海棠",
+      "bucket": "明末清初",
+      "existingAuthor": "纳兰性德",
+      "head": "春花春月年年客。"
+    }
+  ],
+  "intermediate": "pipeline/.cache/werneror/poems.jsonl"
+}

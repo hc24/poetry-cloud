@@ -1,0 +1,77 @@
+<view class="veil {{open ? 'open' : ''}}" catchtouchmove="noop">
+  <view class="close" style="top: {{top}}px;" hover-class="dim" bindtap="close" aria-role="button" aria-label="关闭"><view class="close-x"></view></view>
+
+  <scroll-view class="scroll" scroll-y="{{m.scroll}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view class="fit" style="padding-top: {{top + 56}}px; min-height: 100%;">
+      <block wx:if="{{open}}">
+        <view class="section">
+          <text class="kicker">已 点 亮</text>
+          <view class="rings" style="width: {{m.ring}}rpx; height: {{m.ring}}rpx; margin-top: {{m.gap}}rpx;">
+            <view wx:for="{{rings}}" wx:key="name" class="ring" style="{{item.style}}"></view>
+            <view class="center">
+              <count-up class="big" style="font-size: {{m.bigFont}}rpx;" value="{{litCount}}" ready="{{open}}" duration="{{1600}}" />
+              <text class="of">/ {{totalText}} 位诗人</text>
+            </view>
+          </view>
+
+          <view class="legend" style="margin-top: {{m.gap}}rpx;">
+            <view wx:for="{{rings}}" wx:key="name" class="chip {{chipOff[index] ? 'off' : ''}}" style="animation-delay: {{index * 0.07 + 0.5}}s;" hover-class="dim" data-code="{{index}}" bindtap="pickDynasty" aria-role="button" aria-label="{{item.name}}，轻点切换到这个朝代的星图">
+              <view class="chip-top">
+                <view class="legend-dot" style="{{item.dotStyle}}"></view>
+                <text class="legend-name">{{item.name}}</text>
+              </view>
+              <view class="chip-num">
+                <count-up value="{{item.lit}}" ready="{{open}}" duration="{{1300}}" />
+                <text class="legend-total">/{{item.totalText}}</text>
+              </view>
+            </view>
+          </view>
+
+          <view class="milestones" style="margin-top: {{m.gap}}rpx;">
+            <view wx:for="{{milestones}}" wx:key="n" class="milestone {{item.reached ? 'reached' : ''}}">
+              <view class="m-dot"></view>
+              <text class="m-n">{{item.n}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="section" style="margin-top: {{m.gap}}rpx;">
+          <text class="kicker">星 轨</text>
+          <view class="orbit-wrap" style="width: {{m.orbit}}rpx; height: {{m.orbit}}rpx; margin-top: {{m.gap}}rpx;">
+            <orbit-ring days="{{streak.current}}" size="{{m.orbit}}" />
+            <view class="orbit-center">
+              <view class="streak-line">
+                <count-up class="big" style="font-size: {{m.bigFont}}rpx;" value="{{streak.current}}" ready="{{open}}" duration="{{1200}}" />
+                <text class="streak-unit"> 天</text>
+              </view>
+              <text class="of">最长 {{streak.best}} 天</text>
+            </view>
+          </view>
+          <text class="next" style="margin-top: {{m.gap}}rpx;">{{nextText}}</text>
+        </view>
+
+        <view class="section" style="margin-top: {{m.gap}}rpx;">
+          <text class="kicker">星 云</text>
+          <view class="skins" style="margin-top: {{m.gap / 2}}rpx;">
+            <view wx:for="{{skins}}" wx:key="id" class="skin {{item.selected ? 'selected' : ''}} {{item.locked ? 'locked' : ''}}" data-id="{{item.id}}" bindtap="pickSkin">
+              <view class="swatch-box" style="width: {{m.swatch + 36}}rpx; height: {{m.swatch + 36}}rpx;">
+                <view class="swatch" style="width: {{m.swatch}}rpx; height: {{m.swatch}}rpx; {{item.swatch}}"></view>
+              </view>
+              <text class="skin-name">{{item.name}}</text>
+              <text class="skin-need">{{item.locked ? item.need + ' 天' : (item.selected ? '使用中' : '')}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="fav-row" style="margin-top: {{m.gap}}rpx;" hover-class="dim" bindtap="openFavorites" aria-role="button" aria-label="我的收藏，{{favCount}} 条">
+          <image class="fav-icon" src="/assets/icon-fav.png" mode="aspectFit" />
+          <text class="fav-label">我的收藏</text>
+          <text class="fav-count">{{favCount}}</text>
+          <text class="fav-chev">›</text>
+        </view>
+        <view class="safe"></view>
+      </block>
+    </view>
+  </scroll-view>
+
+  <view class="hint {{hint ? 'show' : ''}}"><text>{{hint}}</text></view>
+</view>

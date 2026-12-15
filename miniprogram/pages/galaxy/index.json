@@ -1,0 +1,18 @@
+{
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "usingComponents": {
+    "poet-sheet": "/components/poet-sheet/index",
+    "count-up": "/components/count-up/index",
+    "orbit-ring": "/components/orbit-ring/index",
+    "daily-card": "/components/daily-card/index",
+    "journey-panel": "/components/journey-panel/index",
+    "poster-card": "/components/poster-card/index",
+    "star-dock": "/components/star-dock/index",
+    "cloud-toggle": "/components/cloud-toggle/index",
+    "fish-card": "/components/fish-card/index",
+    "fav-entry": "/components/fav-entry/index",
+    "favorites-panel": "/components/favorites-panel/index",
+    "dynasty-filter": "/components/dynasty-filter/index"
+  }
+}

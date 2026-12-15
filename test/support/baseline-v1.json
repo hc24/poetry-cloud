@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "dataVersion": 1,
+  "source": {
+    "repo": "chinese-poetry/chinese-poetry",
+    "commit": "b8594f81a89752241442f2ce267d6f66f96704ee"
+  },
+  "totals": {
+    "poets": 13441,
+    "poems": 344991
+  },
+  "dynasties": {
+    "xianqin": {
+      "poets": 11,
+      "poems": 632
+    },
+    "hanwei": {
+      "poets": 1,
+      "poems": 26
+    },
+    "tang": {
+      "poets": 3551,
+      "poems": 56946
+    },
+    "wudai": {
+      "poets": 3,
+      "poems": 68
+    },
+    "song": {
+      "poets": 9641,
+      "poems": 273682
+    },
+    "yuan": {
+      "poets": 233,
+      "poems": 13379
+    },
+    "qing": {
+      "poets": 1,
+      "poems": 258
+    }
+  },
+  "fingerprints": {
+    "poets": "949648ee708f6dc035e0183cda14a3bbdcdef00f7d53416ec71cb18eb20f772a",
+    "poems": "694d238d4636c8064b330b402cbe4bbc44e6076bd352df8b301685cf4ee9e710"
+  },
+  "samples": {
+    "poets": [
+      {
+        "poetId": "0r0cjkn",
+        "name": "陆游",
+        "dynasty": 4,
+        "poems": 9416
+      },
+      {
+        "poetId": "1js61tt",
+        "name": "吕徽之",
+        "dynasty": 4,
+        "poems": 12
+      },
+      {
+        "poetId": "0qsot2h",
+        "name": "章夏",
+        "dynasty": 4,
+        "poems": 4
+      },
+      {
+        "poetId": "060p4tt",
+        "name": "郑虔",
+        "dynasty": 2,
+        "poems": 2
+      },
+      {
+        "poetId": "1v6ftt7",
+        "name": "卢士政",
+        "dynasty": 2,
+        "poems": 1
+      },
+      {
+        "poetId": "1yytnod",
+        "name": "云峰德师",
+        "dynasty": 4,
+        "poems": 1
+      },
+      {
+        "poetId": "0mwyive",
+        "name": "朱宫人",
+        "dynasty": 4,
+        "poems": 1
+      },
+      {
+        "poetId": "14rn4ea",
+        "name": "衡泌",
+        "dynasty": 4,
+        "poems": 1
+      }
+    ],
+    "poems": [
+      {
+        "poetId": "08gy7uo",
+        "poemIndex": 0,
+        "title": "冬出敦煌郡入退浑国朝发马圈之作"
+      },
+      {
+        "poetId": "0i6zsry",
+        "poemIndex": 21,
+        "title": "余姚祗役奉简鲍参军"
+      },
+      {
+        "poetId": "0xxcd6y",
+        "poemIndex": 179,
+        "title": "所感"
+      },
+      {
+        "poetId": "0w1qe1j",
+        "poemIndex": 481,
+        "title": "次韵赵菊泉"
+      },
+      {
+        "poetId": "12pv6ej",
+        "poemIndex": 734,
+        "title": "恋绣衾·长夜偏冷添被儿"
+      },
+      {
+        "poetId": "0ion116",
+        "poemIndex": 47,
+        "title": "忆黄天倪"
+      },
+      {
+        "poetId": "06ko02p",
+        "poemIndex": 52,
+        "title": "偈颂一百六十九首  其五二"
+      },
+      {
+        "poetId": "05uc2vr",
+        "poemIndex": 19,
+        "title": "薛景石瓜庐"
+      }
+    ]
+  }
+}

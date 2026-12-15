@@ -1,0 +1,93 @@
+<view class="page">
+  <view class="sky">
+    <view class="nebula n1"></view>
+    <view class="nebula n2"></view>
+    <view class="nebula n3"></view>
+    <view class="dust d1"></view>
+    <view class="dust d2"></view>
+  </view>
+
+  <view class="stage {{stageIn ? 'in' : ''}}">
+    <view class="center" wx:if="{{phase === 'loading'}}">
+      <text class="whisper">云正在聚拢…</text>
+    </view>
+
+    <view class="center" wx:if="{{phase === 'error'}}">
+      <text class="whisper">{{errorText}}</text>
+      <view class="link" hover-class="touch" bindtap="retry" aria-role="button">再试一次</view>
+    </view>
+
+    <view class="center" wx:if="{{phase === 'intro'}}">
+      <text class="eyebrow">{{dateText}} · 今日诗云</text>
+      <text class="title">真诗还是云诗</text>
+      <view class="blurb">
+        <text>两句诗，一句出自人手</text>
+        <text>一句由云织成</text>
+        <text>找出那句真诗</text>
+      </view>
+      <text class="played" wx:if="{{playedToday}}">{{playedToday}}，再走一遍不再计入</text>
+      <view class="enter" hover-class="touch" bindtap="start" aria-role="button" aria-label="开始今日题目">
+        <view class="enter-star"></view>
+        <text class="enter-text">走进诗云</text>
+      </view>
+    </view>
+
+    <view class="board" wx:if="{{phase === 'asking' || phase === 'revealed'}}">
+      <view class="pips">
+        <view wx:for="{{pips}}" wx:key="index" class="pip {{item}}"></view>
+      </view>
+      <view class="prompts">
+        <text class="prompt ask {{phase === 'asking' ? 'on' : ''}}">哪一句，是人写下的？</text>
+        <text class="prompt verdict {{phase === 'revealed' ? 'on' : ''}} {{correct ? 'good' : 'miss'}}">{{correct ? '你找到了这颗星' : '云骗过了你'}}</text>
+      </view>
+
+      <view class="lines {{phase}}">
+        <view
+          wx:for="{{lines}}"
+          wx:key="side"
+          class="line {{item.kind}} {{picked === item.side ? 'picked' : ''}}"
+          hover-class="{{phase === 'asking' ? 'touch' : 'none'}}"
+          hover-stay-time="160"
+          data-side="{{item.side}}"
+          bindtap="choose"
+          aria-role="button"
+        >
+          <view class="glow"></view>
+          <view class="chars">
+            <view
+              wx:for="{{item.chars}}"
+              wx:for-item="c"
+              wx:key="index"
+              class="ch"
+              style="--dx: {{c.dx}}rpx; --dy: {{c.dy}}rpx; --r: {{c.rot}}deg; --d: {{c.delay}}ms;"
+            >{{c.ch}}</view>
+          </view>
+          <text class="note">{{item.kind === 'real' ? note : '云织成的句子，散作星尘'}}</text>
+        </view>
+      </view>
+
+      <view class="next {{phase === 'revealed' ? 'on' : ''}}" hover-class="touch" bindtap="next" aria-role="button">
+        <text>{{last ? '看看这一夜' : '继续'}}</text>
+      </view>
+    </view>
+
+    <view class="center result" wx:if="{{phase === 'result'}}">
+      <text class="eyebrow">{{dateText}} · 这一夜</text>
+      <view class="score">
+        <text class="score-num">{{score}}</text>
+        <text class="score-of">/ {{total}}</text>
+      </view>
+      <text class="tier">{{tierName}}</text>
+      <text class="tier-line">{{tierLine}}</text>
+      <view class="pips big">
+        <view wx:for="{{pips}}" wx:key="index" class="pip {{item}}"></view>
+      </view>
+      <text class="history">{{history.text}}</text>
+      <view class="actions">
+        <button class="link share" open-type="share" hover-class="touch">分享这一夜</button>
+        <view class="link" hover-class="touch" bindtap="start" aria-role="button">再走一遍</view>
+        <view class="link dim" hover-class="touch" bindtap="goGalaxy" aria-role="button">回到星空</view>
+      </view>
+    </view>
+  </view>
+</view>

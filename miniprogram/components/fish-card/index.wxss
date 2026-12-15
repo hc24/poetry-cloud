@@ -1,0 +1,247 @@
+.wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* Above the star dock (36rpx + 132rpx tall) so the dock stays visible and tappable. */
+  bottom: calc(176rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.9s ease-out, visibility 0s linear 0.9s;
+}
+.wrap.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.9s ease-out;
+}
+/* A soft dark pool behind the lines, feathered on every side, so the text reads against the bright galaxy. */
+.scrim {
+  position: absolute;
+  left: -16%;
+  right: -16%;
+  top: -190rpx;
+  bottom: -110rpx;
+  pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 52%, rgba(3, 4, 12, 0.72) 0%, rgba(3, 4, 12, 0.52) 40%, rgba(3, 4, 12, 0.2) 70%, rgba(3, 4, 12, 0) 100%);
+}
+.stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  margin-bottom: 26rpx;
+}
+.old {
+  font-size: 23rpx;
+  letter-spacing: 6rpx;
+  font-weight: 300;
+  color: rgba(236, 232, 244, 0.95);
+  white-space: nowrap;
+  text-shadow: 0 0 16rpx rgba(0, 0, 0, 0.95);
+}
+.who {
+  margin-left: 14rpx;
+  font-size: 19rpx;
+  letter-spacing: 4rpx;
+  color: rgba(190, 186, 214, 0.95);
+}
+.stack-share {
+  margin-top: 6rpx;
+  padding: 6rpx 12rpx;
+  font-size: 21rpx;
+  letter-spacing: 6rpx;
+  font-weight: 300;
+  color: rgba(243, 213, 138, 0.85);
+  text-shadow: 0 0 14rpx rgba(0, 0, 0, 0.95);
+}
+.body {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 40rpx;
+  box-sizing: border-box;
+  text-align: center;
+  animation: card-in 1.4s ease-out both;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16rpx);
+  }
+}
+/* One fixed-size window: the featured couplet in the middle, the neighbours peeking in at the edges. */
+.pager {
+  width: 100%;
+  height: 380rpx;
+}
+.slide {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.26;
+  transform: scale(0.8);
+  transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+}
+.slide.on {
+  opacity: 1;
+  transform: scale(1);
+}
+.poem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+}
+.line {
+  font-size: 44rpx;
+  letter-spacing: 8rpx;
+  font-weight: 300;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  color: #fbf6ea;
+  white-space: nowrap;
+  text-shadow: 0 0 26rpx rgba(0, 0, 0, 0.95), 0 2rpx 10rpx rgba(0, 0, 0, 0.85), 0 0 46rpx rgba(255, 244, 214, 0.18);
+}
+.line .hi {
+  color: #f6d68a;
+  text-shadow: 0 0 24rpx rgba(0, 0, 0, 0.9), 0 0 30rpx rgba(243, 213, 138, 0.75);
+}
+.meta {
+  margin-top: 22rpx;
+  font-size: 25rpx;
+  letter-spacing: 6rpx;
+  font-weight: 400;
+  color: rgba(244, 240, 252, 0.94);
+  white-space: nowrap;
+  text-shadow: 0 0 18rpx rgba(0, 0, 0, 0.95), 0 2rpx 8rpx rgba(0, 0, 0, 0.8);
+}
+.indicator {
+  position: relative;
+  height: 34rpx;
+  margin-top: 4rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.count,
+.swipe {
+  position: absolute;
+  font-size: 21rpx;
+  letter-spacing: 6rpx;
+  font-weight: 300;
+  white-space: nowrap;
+  text-shadow: 0 0 14rpx rgba(0, 0, 0, 0.95);
+}
+.count {
+  color: rgba(214, 210, 232, 0.8);
+}
+.swipe {
+  color: rgba(246, 236, 208, 0.95);
+  opacity: 0;
+}
+.indicator.hinting .count {
+  animation: hint-out 4.6s ease-in-out both;
+}
+.indicator.hinting .swipe {
+  animation: hint-in 4.6s ease-in-out both;
+}
+@keyframes hint-in {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+}
+@keyframes hint-out {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  15%,
+  80% {
+    opacity: 0;
+  }
+}
+.actions {
+  margin-top: 14rpx;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+.act {
+  flex: 1;
+  margin: 0;
+  padding: 10rpx 0;
+  min-height: 0;
+  height: 64rpx;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  box-sizing: border-box;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: visible;
+}
+.act::after {
+  border: none;
+}
+.act-icon {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
+  opacity: 0.95;
+}
+.act-text {
+  font-size: 26rpx;
+  letter-spacing: 6rpx;
+  font-weight: 300;
+  color: #f6d68a;
+  white-space: nowrap;
+  text-shadow: 0 0 14rpx rgba(0, 0, 0, 0.95);
+}
+.act.on .act-text {
+  text-shadow: 0 0 14rpx rgba(0, 0, 0, 0.95), 0 0 20rpx rgba(243, 213, 138, 0.6);
+}
+.tip {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  letter-spacing: 4rpx;
+  font-weight: 300;
+  color: rgba(246, 236, 208, 0.92);
+  text-shadow: 0 0 16rpx rgba(0, 0, 0, 0.95);
+  animation: tip 4.2s ease-out both;
+}
+@keyframes tip {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.dim {
+  opacity: 0.5;
+}

@@ -1,0 +1,28 @@
+{
+  "name": "poetry-cloud",
+  "description": "诗云宇宙：点亮三千年的诗人星空（中国古诗词三维星图微信小程序）",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "build:data": "npm --prefix pipeline run build",
+    "verify": "npm --prefix pipeline run verify",
+    "snapshot": "npm --prefix pipeline run snapshot",
+    "werneror": "npm --prefix pipeline run werneror",
+    "build:cloud-chars": "npm --prefix pipeline run cloud-chars",
+    "preview": "node preview/server.mjs",
+    "build:relations": "npm --prefix pipeline run relations",
+    "relations:wikidata": "npm --prefix pipeline run relations:wikidata",
+    "build:collections": "npm --prefix pipeline run collections",
+    "doctor": "node pipeline/src/doctor.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

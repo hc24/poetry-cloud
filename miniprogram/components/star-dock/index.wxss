@@ -1,0 +1,194 @@
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(36rpx + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  gap: 36rpx;
+  opacity: 1;
+  transition: opacity 0.6s ease-out;
+}
+.dock.away {
+  opacity: 0;
+  pointer-events: none;
+}
+.item {
+  position: relative;
+  width: 168rpx;
+  height: 132rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pressed {
+  opacity: 0.6;
+}
+.stage {
+  position: relative;
+  width: 104rpx;
+  height: 104rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(150, 140, 230, 0.34), rgba(150, 140, 230, 0.1) 60%, rgba(150, 140, 230, 0));
+  animation: breathe 5.5s ease-in-out infinite;
+}
+.icon {
+  position: relative;
+  width: 64rpx;
+  height: 64rpx;
+}
+.pulse {
+  position: absolute;
+  left: 8rpx;
+  top: 8rpx;
+  right: 8rpx;
+  bottom: 8rpx;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgba(243, 213, 138, 0), rgba(243, 213, 138, 0) 70%, rgba(243, 213, 138, 0.55) 92%, rgba(243, 213, 138, 0));
+}
+.item.intro .pulse {
+  animation: pulse 1.8s ease-out 1 forwards;
+}
+.dot {
+  position: absolute;
+  right: 12rpx;
+  top: 10rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: #f3d58a;
+  box-shadow: 0 0 14rpx 3rpx rgba(243, 213, 138, 0.7);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+}
+.dot.on {
+  opacity: 1;
+  transform: scale(1);
+  animation: dot-breathe 3s ease-in-out infinite;
+}
+.caption {
+  margin-top: 2rpx;
+  font-size: 21rpx;
+  letter-spacing: 6rpx;
+  text-indent: 6rpx;
+  font-weight: 300;
+  white-space: nowrap;
+  color: rgba(246, 236, 208, 0.9);
+  text-shadow: 0 0 16rpx rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  animation: caption 8s ease-out both;
+}
+.hint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(190rpx + env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 24rpx;
+  letter-spacing: 8rpx;
+  text-indent: 8rpx;
+  font-weight: 300;
+  color: rgba(246, 236, 208, 0.88);
+  text-shadow: 0 0 22rpx rgba(243, 213, 138, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s ease-out;
+}
+.hint.on {
+  opacity: 1;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes dot-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.7;
+  }
+}
+@keyframes caption {
+  0% {
+    opacity: 0;
+    transform: translateY(8rpx);
+  }
+  10% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.slogan {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* Upper middle of the sky: clear of the top bar, the daily card (lower half) and the dock. */
+  top: 30%;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 200;
+  letter-spacing: 18rpx;
+  text-indent: 18rpx;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  color: rgba(246, 236, 208, 0.8);
+  text-shadow: 0 0 36rpx rgba(243, 213, 138, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  animation: slogan 9s ease-in-out 0.6s both;
+}
+@keyframes slogan {
+  0% {
+    opacity: 0;
+    letter-spacing: 26rpx;
+  }
+  22% {
+    opacity: 0.85;
+    letter-spacing: 18rpx;
+  }
+  74% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    letter-spacing: 18rpx;
+  }
+}

@@ -1,0 +1,504 @@
+{
+  "generatedFrom": "pipeline/data/collections/*.json + corpus",
+  "selects": {
+    "primary": {
+      "id": "primary",
+      "name": "小学必背",
+      "source": {
+        "edition": "部编版（统编版）小学语文教材（2016 年起使用）及教育部《义务教育语文课程标准（2011 年版）》附录“优秀诗文背诵推荐篇目”（小学 75 首）",
+        "provenance": "无离线来源可抓取，凭课标附录与教材篇目手工整理，只收有把握的篇目，可能少于官方清单；以上游 小学古诗 标签做抽查（见 collections 报告）",
+        "license": "篇目名单本身无版权，诗作为公有领域"
+      },
+      "items": 79,
+      "matched": 74,
+      "matchRate": 0.9367,
+      "byMethod": {
+        "first": 71,
+        "title": 1,
+        "similar": 8,
+        "prefix": 1
+      },
+      "fuzzy": [
+        "title: 咏鹅 / 骆宾王 -> 咏鹅 / 骆宾王",
+        "similar: 静夜思 / 李白 -> 静夜思 / 李白",
+        "prefix: 江南春 / 杜牧 -> 江南春绝句 / 杜牧",
+        "similar: 宿新市徐公店 / 杨万里 -> 宿新市徐公店二首  其一 / 杨万里",
+        "similar: 游园不值 / 叶绍翁 -> 游园不值 / 叶绍翁",
+        "similar: 夏日绝句 / 李清照 -> 夏日绝句 / 李清照",
+        "similar: 墨梅 / 王冕 -> 墨梅 / 王冕",
+        "similar: 石灰吟 / 于谦 -> 咏石灰 / 于谦",
+        "similar: 芙蓉楼送辛渐 / 王昌龄 -> 芙蓉楼送辛渐二首 一 / 王昌龄",
+        "similar: 小儿垂钓 / 胡令能 -> 小儿垂钓 / 胡令能"
+      ],
+      "unmatched": [
+        "江南 / 佚名",
+        "长歌行 / 佚名",
+        "夜宿山寺 / 李白",
+        "清明 / 杜牧",
+        "所见 / 袁枚"
+      ],
+      "poets": 40,
+      "poems": 81
+    },
+    "junior": {
+      "id": "junior",
+      "name": "初中必背",
+      "source": {
+        "edition": "部编版（统编版）初中语文教材（2017 年起使用）及教育部《义务教育语文课程标准（2011 年版）》附录“优秀诗文背诵推荐篇目”（初中 61 篇的诗词曲部分）",
+        "provenance": "无离线来源可抓取，凭课标附录与教材篇目手工整理，只收有把握的篇目；以上游 初中古诗 标签做抽查",
+        "license": "篇目名单本身无版权，诗作为公有领域"
+      },
+      "items": 53,
+      "matched": 50,
+      "matchRate": 0.9434,
+      "byMethod": {
+        "first": 46,
+        "similar": 3,
+        "prefix": 2
+      },
+      "fuzzy": [
+        "similar: 江南逢李龟年 / 杜甫 -> 江南逢李龟年 / 杜甫",
+        "similar: 夜上受降城闻笛 / 李益 -> 夜上受降城闻笛 / 李益",
+        "prefix: 黄鹤楼 / 崔颢 -> 黄鹤楼 / 崔颢",
+        "similar: 野望 / 王绩 -> 野望 / 王绩",
+        "prefix: 石壕吏 / 杜甫 -> 石壕吏 / 杜甫"
+      ],
+      "unmatched": [
+        "饮酒 / 陶渊明",
+        "归园田居 / 陶渊明",
+        "式微 / 佚名"
+      ],
+      "poets": 26,
+      "poems": 51
+    },
+    "senior": {
+      "id": "senior",
+      "name": "高中必背",
+      "source": {
+        "edition": "部编版（统编版）高中语文必修上下册、选择性必修（2019 年起使用）及《普通高中语文课程标准（2017 年版 2020 年修订）》附录“古诗文背诵推荐篇目”（72 篇）的诗词曲部分",
+        "provenance": "无离线来源可抓取，凭课标附录与教材篇目手工整理，只收有把握的篇目；上游 高中古诗 标签只有 12 首，仅作抽查",
+        "license": "篇目名单本身无版权，诗作为公有领域"
+      },
+      "items": 30,
+      "matched": 29,
+      "matchRate": 0.9667,
+      "byMethod": {
+        "first": 31,
+        "prefix": 1
+      },
+      "fuzzy": [
+        "prefix: 登高 / 杜甫 -> 登高 / 杜甫"
+      ],
+      "unmatched": [
+        "归园田居 / 陶渊明"
+      ],
+      "poets": 18,
+      "poems": 32
+    },
+    "tang300": {
+      "id": "tang300",
+      "name": "唐诗三百首",
+      "source": {
+        "repo": "chinese-poetry/chinese-poetry",
+        "commit": "b8594f81a89752241442f2ce267d6f66f96704ee",
+        "license": "MIT",
+        "file": "蒙学/tangshisanbaishou.json",
+        "note": "蘅塘退士编；上游收 320 首（含补遗）"
+      },
+      "items": 320,
+      "matched": 317,
+      "matchRate": 0.9906,
+      "byMethod": {
+        "first": 316,
+        "similar": 21,
+        "prefix": 6,
+        "title": 1
+      },
+      "fuzzy": [
+        "similar: 问刘十九 / 白居易 -> 问刘十九 / 白居易",
+        "similar: 静夜思 / 李白 -> 静夜思 / 李白",
+        "similar: 听弹琴 / 刘长卿 -> 听弹琴 / 刘长卿",
+        "similar: 芙蓉楼送辛渐 / 王昌龄 -> 芙蓉楼送辛渐二首 一 / 王昌龄",
+        "prefix: 闺怨 / 王昌龄 -> 闺怨 / 王昌龄",
+        "similar: 夜上受降城闻笛 / 李益 -> 夜上受降城闻笛 / 李益",
+        "similar: 江南逢李龟年 / 杜甫 -> 江南逢李龟年 / 杜甫",
+        "similar: 赠别·其一 / 杜牧 -> 赠别二首 一 / 杜牧",
+        "similar: 秋夕 / 杜牧 -> 秋夕 / 杜牧",
+        "similar: 春词 / 刘禹锡 -> 和乐天春词 / 刘禹锡",
+        "similar: 除夜有怀 / 崔涂 -> 巴山道中除夜书怀 / 崔涂",
+        "similar: 孤雁 / 崔涂 -> 孤鴈 二 / 崔涂",
+        "prefix: 遣悲怀三首·其二 / 元稹 -> 遣悲怀三首 二 / 元稹",
+        "similar: 望月有感 / 白居易 -> 自河南经乱关内阻饥兄弟离散各在一处因望月有感聊书所怀寄上浮梁大兄於潜七兄乌江十五兄兼示符离及下邽弟妹 / 白居易",
+        "similar: 无题·重帏深下莫愁堂 / 李商隐 -> 无题二首 二 / 李商隐",
+        "similar: 闻官军收河南河北 / 杜甫 -> 闻官军收河南河北 / 杜甫",
+        "prefix: 登高 / 杜甫 -> 登高 / 杜甫",
+        "prefix: 野望 / 杜甫 -> 野望 / 杜甫",
+        "prefix: 登黄鹤楼 / 崔颢 -> 黄鹤楼 / 崔颢",
+        "similar: 行经华阴 / 崔颢 -> 行经华阴 / 崔颢",
+        "similar: 西塞山怀古 / 刘禹锡 -> 西塞山怀古 / 刘禹锡",
+        "similar: 同题仙游观 / 韩翃 -> 同题仙游观 / 韩翃",
+        "similar: 感遇·幽人归独卧 / 张九龄 -> 感遇十二首 二 / 张九龄",
+        "prefix: 宣州谢脁楼饯别校书叔云 / 李白 -> 宣州谢朓楼饯别校书叔云 / 李白",
+        "title: 将进酒 / 李白 -> 将进酒 / 李白",
+        "similar: 长相思·其二 / 李白 -> 杂曲歌辞 长相思三首 二 / 李白",
+        "similar: 长相思·其二 / 李白 -> 长相思 一 / 李白",
+        "similar: 塞下曲·月黑雁飞高 / 卢纶 -> 和张仆射塞下曲 三 / 卢纶"
+      ],
+      "unmatched": [
+        "经邹鲁祭孔子而叹之 / 李隆基",
+        "阙题 / 刘昚虚",
+        "秋夜曲 / 王维"
+      ],
+      "poets": 74,
+      "poems": 344
+    },
+    "song300": {
+      "id": "song300",
+      "name": "宋词三百首",
+      "source": {
+        "repo": "chinese-poetry/chinese-poetry",
+        "commit": "b8594f81a89752241442f2ce267d6f66f96704ee",
+        "license": "MIT",
+        "file": "宋词/宋词三百首.json",
+        "note": "朱祖谋编；上游收 280 首"
+      },
+      "items": 280,
+      "matched": 275,
+      "matchRate": 0.9821,
+      "byMethod": {
+        "first": 276,
+        "prefix": 2
+      },
+      "fuzzy": [
+        "prefix: 贺新郎 / 辛弃疾 -> 贺新郎 / 辛弃疾",
+        "prefix: 关河令・清商怨 / 周邦彦 -> 关河令・清商怨 / 周邦彦"
+      ],
+      "unmatched": [
+        "蝶恋花 / 赵令",
+        "青玉案 / 无名氏",
+        "瑶花慢 / 周密",
+        "满庭芳 / 张",
+        "青玉案 / 无名氏"
+      ],
+      "poets": 81,
+      "poems": 278
+    },
+    "gushi19": {
+      "id": "gushi19",
+      "name": "古诗十九首",
+      "source": {
+        "edition": "萧统《文选》卷二十九“古诗十九首”（梁，6 世纪）",
+        "provenance": "十九首的首句即篇名，手工整理；作者按《文选》为佚名",
+        "license": "公有领域"
+      },
+      "items": 19,
+      "matched": 19,
+      "matchRate": 1,
+      "byMethod": {
+        "first": 20
+      },
+      "fuzzy": [],
+      "unmatched": [],
+      "poets": 1,
+      "poems": 20
+    },
+    "qianjiashi": {
+      "id": "qianjiashi",
+      "name": "千家诗",
+      "source": {
+        "repo": "chinese-poetry/chinese-poetry",
+        "commit": "b8594f81a89752241442f2ce267d6f66f96704ee",
+        "license": "MIT",
+        "file": "蒙学/qianjiashi.json",
+        "note": "谢枋得、王相编"
+      },
+      "items": 219,
+      "matched": 180,
+      "matchRate": 0.8219,
+      "byMethod": {
+        "first": 146,
+        "similar": 23,
+        "prefix": 12,
+        "title": 10
+      },
+      "fuzzy": [
+        "similar: 送郭司仓 / 王昌龄 -> 送郭司仓 / 王昌龄",
+        "similar: 长干行 / 崔颢 -> 杂曲歌辞 长干曲四首 一 / 崔颢",
+        "similar: 秋日 / 耿𣲗 -> 秋日 / 耿𣲗",
+        "similar: 静夜思 / 李白 -> 静夜思 / 李白",
+        "similar: 赠乔侍郎 / 陈子昂 -> 题祀山烽树赠乔十二侍御 / 陈子昂",
+        "similar: 答五陵太守 / 王昌龄 -> 答武陵田太守 / 王昌龄",
+        "prefix: 题义公禅房 / 孟浩然 -> 题大禹寺义公禅房 / 孟浩然",
+        "similar: 醉后赠张九旭 / 高适 -> 醉后赠张九旭 / 高适",
+        "similar: 野望 / 王绩 -> 野望 / 王绩",
+        "similar: 渡扬子江 / 丁仙芝 -> 渡扬子江 / 丁仙芝",
+        "similar: 春夜 / 王安石 -> 夜直 / 王安石",
+        "similar: 上元侍宴 / 苏轼 -> 上元侍饮楼上三首呈同列  其一 / 苏轼",
+        "title: 宫词 / 林洪 -> 宫词 / 林洪",
+        "similar: 题邸间壁 / 郑会 -> 题邸间壁 / 郑会",
+        "prefix: 江南春 / 杜牧 -> 江南春绝句 / 杜牧",
+        "prefix: 湖上 / 徐元杰 -> 湖上 / 徐元杰",
+        "prefix: 春晴 / 王驾 -> 雨晴 / 王驾",
+        "prefix: 春暮游小园 / 王淇 -> 暮春游小园 / 王淇",
+        "prefix: 莺梭 / 刘克庄 -> 鶑梭 / 刘克庄",
+        "similar: 晚春 / 韩愈 -> 游城南十六首 晚春 / 韩愈",
+        "prefix: 伤春 / 杨万里 -> 晓登万花川谷看海棠二首  其二 / 杨万里",
+        "similar: 初夏睡起 / 杨万里 -> 闲居初夏午睡起二绝句  其一 / 杨万里",
+        "similar: 村晚 / 雷震 -> 村晚 / 雷震",
+        "similar: 立秋 / 刘翰 -> 立秋日 / 刘翰",
+        "similar: 秋夕 / 杜牧 -> 秋夕 / 杜牧",
+        "similar: 真玉堂作 / 洪咨夔 -> 六月十六日宣锁 / 洪咨夔",
+        "prefix: 直中书省 / 白居易 -> 紫薇花 / 白居易",
+        "similar: 早朝大明宫 / 贾至 -> 早朝大明宫呈两省僚友 / 贾至",
+        "prefix: 和贾舍人早朝 / 王维 -> 和贾舍人早朝大明宫之作 / 王维",
+        "prefix: 插花吟 / 邵雍 -> 插花吟 / 邵雍",
+        "title: 曲江对酒 / 杜甫 -> 曲江对酒 / 杜甫",
+        "prefix: 黄鹤楼 / 崔颢 -> 黄鹤楼 / 崔颢",
+        "similar: 游月陂 / 程颢 -> 游月陂 / 程颢",
+        "title: 秋兴八首 / 杜甫 -> 秋兴八首 一 / 杜甫",
+        "title: 秋兴八首 / 杜甫 -> 秋兴八首 二 / 杜甫",
+        "title: 秋兴八首 / 杜甫 -> 秋兴八首 三 / 杜甫",
+        "title: 秋兴八首 / 杜甫 -> 秋兴八首 四 / 杜甫",
+        "title: 秋兴八首 / 杜甫 -> 秋兴八首 五 / 杜甫",
+        "title: 秋兴八首 / 杜甫 -> 秋兴八首 六 / 杜甫",
+        "title: 秋兴八首 / 杜甫 -> 秋兴八首 七 / 杜甫",
+        "title: 秋兴八首 / 杜甫 -> 秋兴八首 八 / 杜甫",
+        "prefix: 长安秋望 / 赵嘏 -> 长安晚秋 / 赵嘏",
+        "similar: 中秋 / 李朴 -> 中秋 / 李朴",
+        "similar: 冬景 / 刘克庄 -> 初冬 / 刘克庄",
+        "similar: 山中寡妇 / 杜荀鹤 -> 山中寡妇 / 杜荀鹤"
+      ],
+      "unmatched": [
+        "送朱大入秦 / 王维",
+        "宫中题 / 李昂",
+        "幸蜀回至剑门 / 李隆基",
+        "玉台观 / 高适",
+        "题松汀驿 / 张佑",
+        "圣果寺 / 释处默",
+        "携妓纳凉晚际遇雨 / 杜甫",
+        "打球图 / 晁无咎",
+        "咏华清宫 / 王建",
+        "清明 / 杜牧",
+        "绝句 / 僧志安",
+        "花影 / 苏轼",
+        "落花 / 朱淑贞",
+        "有约 / 司马光",
+        "即景 / 朱淑贞",
+        "夏日 / 戴敏",
+        "晚楼闲坐 / 王安石",
+        "题榴花 / 朱熹",
+        "茅檐 / 王安石",
+        "秋月 / 程颢",
+        "中秋月 / 杜牧",
+        "西湖 / 苏轼",
+        "竹楼 / 李嘉佑",
+        "寒夜 / 杜小山",
+        "雪梅 / 卢梅坡",
+        "题壁 / 无名氏",
+        "上元应制 / 蔡襄",
+        "上元应制 / 王淇",
+        "寓意 / 晏殊",
+        "寒食书事 / 赵鼎",
+        "清明 / 高菊卿",
+        "秋千 / 僧惠洪",
+        "夏日 / 张文潜",
+        "月夜舟中 / 戴复古",
+        "新秋 / 杜甫",
+        "闻笛 / 赵嘏",
+        "干戈 / 王中",
+        "送天师 / 朱权",
+        "送毛伯温 / 明世宗"
+      ],
+      "poets": 100,
+      "poems": 191
+    },
+    "shijing": {
+      "id": "shijing",
+      "name": "诗经",
+      "source": "corpus collection 诗经 (every poem)",
+      "items": 305,
+      "matched": 305,
+      "matchRate": 1,
+      "unmatched": [],
+      "poets": 1,
+      "poems": 305
+    },
+    "chuci": {
+      "id": "chuci",
+      "name": "楚辞",
+      "source": "corpus collection 楚辞 (every poem)",
+      "items": 65,
+      "matched": 65,
+      "matchRate": 1,
+      "unmatched": [],
+      "poets": 10,
+      "poems": 65
+    }
+  },
+  "themes": {
+    "farewell": {
+      "name": "送别",
+      "poems": 46690,
+      "poets": 4406,
+      "byTitleRule": 46690,
+      "byBodyRule": 0
+    },
+    "homesick": {
+      "name": "思乡",
+      "poems": 1609,
+      "poets": 690,
+      "byTitleRule": 1609,
+      "byBodyRule": 0
+    },
+    "frontier": {
+      "name": "边塞",
+      "poems": 3796,
+      "poets": 995,
+      "byTitleRule": 3406,
+      "byBodyRule": 390
+    },
+    "landscape": {
+      "name": "山水田园",
+      "poems": 7852,
+      "poets": 2333,
+      "byTitleRule": 7852,
+      "byBodyRule": 0
+    },
+    "history": {
+      "name": "咏史怀古",
+      "poems": 5993,
+      "poets": 1772,
+      "byTitleRule": 5993,
+      "byBodyRule": 0
+    },
+    "object": {
+      "name": "咏物",
+      "poems": 4232,
+      "poets": 1589,
+      "byTitleRule": 4232,
+      "byBodyRule": 0
+    },
+    "love": {
+      "name": "爱情",
+      "poems": 3574,
+      "poets": 923,
+      "byTitleRule": 3574,
+      "byBodyRule": 0
+    },
+    "spring-festival": {
+      "name": "春节",
+      "poems": 3956,
+      "poets": 1097,
+      "byTitleRule": 3956,
+      "byBodyRule": 0
+    },
+    "mid-autumn": {
+      "name": "中秋",
+      "poems": 2271,
+      "poets": 943,
+      "byTitleRule": 2271,
+      "byBodyRule": 0
+    },
+    "double-ninth": {
+      "name": "重阳",
+      "poems": 2991,
+      "poets": 1135,
+      "byTitleRule": 2991,
+      "byBodyRule": 0
+    },
+    "qingming": {
+      "name": "清明",
+      "poems": 2487,
+      "poets": 989,
+      "byTitleRule": 2487,
+      "byBodyRule": 0
+    },
+    "lantern": {
+      "name": "元宵",
+      "poems": 1867,
+      "poets": 662,
+      "byTitleRule": 1867,
+      "byBodyRule": 0
+    },
+    "dragon-boat": {
+      "name": "端午",
+      "poems": 1142,
+      "poets": 355,
+      "byTitleRule": 1142,
+      "byBodyRule": 0
+    },
+    "qixi": {
+      "name": "七夕",
+      "poems": 1602,
+      "poets": 731,
+      "byTitleRule": 1602,
+      "byBodyRule": 0
+    },
+    "festival": {
+      "name": "节令",
+      "poems": 16236,
+      "poets": 2956,
+      "byTitleRule": 16236,
+      "byBodyRule": 0
+    }
+  },
+  "upstreamTagCheck": {
+    "farewell": {
+      "tagged": 337,
+      "recalled": 210,
+      "ours": 221,
+      "oursTagged": 210,
+      "recall": 0.623,
+      "agreement": 0.95
+    },
+    "homesick": {
+      "tagged": 184,
+      "recalled": 7,
+      "ours": 8,
+      "oursTagged": 7,
+      "recall": 0.038,
+      "agreement": 0.875
+    },
+    "frontier": {
+      "tagged": 129,
+      "recalled": 72,
+      "ours": 82,
+      "oursTagged": 72,
+      "recall": 0.558,
+      "agreement": 0.878
+    },
+    "landscape": {
+      "tagged": 113,
+      "recalled": 20,
+      "ours": 25,
+      "oursTagged": 20,
+      "recall": 0.177,
+      "agreement": 0.8
+    },
+    "history": {
+      "tagged": 134,
+      "recalled": 32,
+      "ours": 34,
+      "oursTagged": 32,
+      "recall": 0.239,
+      "agreement": 0.941
+    },
+    "object": {
+      "tagged": 194,
+      "recalled": 39,
+      "ours": 42,
+      "oursTagged": 39,
+      "recall": 0.201,
+      "agreement": 0.929
+    },
+    "love": {
+      "tagged": 169,
+      "recalled": 12,
+      "ours": 17,
+      "oursTagged": 12,
+      "recall": 0.071,
+      "agreement": 0.706
+    }
+  },
+  "themePoemsScanned": 753591
+}

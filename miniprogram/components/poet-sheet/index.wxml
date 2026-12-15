@@ -1,0 +1,213 @@
+<wxs module="drag" src="./drag.wxs" />
+<view
+  class="sheet"
+  style="height: {{fullH}}px;"
+  catchtouchmove="noop"
+  change:snaps="{{drag.onSnaps}}"
+  snaps="{{snaps}}"
+  change:tier="{{drag.onTier}}"
+  tier="{{tier}}"
+  change:open="{{drag.onOpen}}"
+  open="{{open}}"
+>
+  <!-- The drag zone: grabber, name, count and 诗友 row. The scroll area below scrolls on its own. -->
+  <view
+    class="top"
+    bindtouchstart="{{drag.touchStart}}"
+    catchtouchmove="{{drag.touchMove}}"
+    bindtouchend="{{drag.touchEnd}}"
+    bindtouchcancel="{{drag.touchEnd}}"
+  >
+    <view class="handle-row">
+      <view
+        class="resize-btn"
+        hover-class="resize-btn-pressed"
+        bindtap="toggleExpand"
+        aria-role="button"
+        aria-label="{{tier === 2 ? '缩小面板' : '放大面板'}}"
+      >
+        <view class="resize-icon {{tier === 2 ? 'shrink' : 'expand'}}">
+          <view class="resize-corner tr"></view>
+          <view class="resize-corner bl"></view>
+        </view>
+      </view>
+      <view class="handle"></view>
+    </view>
+    <view class="head">
+      <view class="name-row">
+        <text class="name">{{name}}</text>
+        <text class="badge" wx:if="{{famous}}">名家</text>
+        <button class="share-btn" open-type="share" hover-class="share-btn-pressed">分享</button>
+      </view>
+      <view class="meta">
+        <view class="dot" style="background: {{dynastyColor}};"></view>
+        <view class="meta-text">
+          <text>{{dynastyName}} · </text>
+          <count-up value="{{poemCount}}" ready="{{open}}" duration="{{1200}}" />
+          <text> 首</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- One row that scrolls sideways; a tap on a chip is a tap (the drag only starts after the finger has moved). -->
+    <scroll-view class="friends" wx:if="{{friends.length}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+      <view class="friends-row">
+        <text class="friends-label">诗友</text>
+        <view class="friend" wx:for="{{friends}}" wx:key="index" data-i="{{item.index}}" hover-class="friend-pressed" hover-stay-time="120" bindtap="openFriend" aria-role="button" aria-label="{{item.name}}，{{item.rel}}">
+          <view class="friend-dot" style="background: {{item.color}};"></view>
+          <text class="friend-name">{{item.name}}</text>
+          <text class="friend-rel">{{item.rel}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="friends-note" wx:elif="{{friendsNote}}">{{friendsNote}}</view>
+  </view>
+
+  <scroll-view class="body" scroll-y="{{tier !== 0}}" scroll-into-view="{{scrollInto}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view id="sheet-top"></view>
+
+    <view class="facts" wx:if="{{rankText || genre || chars.length || ident}}">
+      <text class="rank" wx:if="{{rankText}}">{{rankText}}</text>
+      <view class="genre" wx:if="{{genre}}">
+        <view class="genre-bar">
+          <view wx:for="{{genre.segs}}" wx:key="k" class="genre-seg" style="flex: {{item.n}} 1 0%;" data-k="{{item.k}}" bindtap="tapGenre" bindlongpress="tapGenre" aria-role="button" aria-label="{{item.full}} {{item.n}} 首">
+            <view class="genre-fill {{genreSel === item.k ? 'on' : ''}} {{genreSel >= 0 && genreSel !== item.k ? 'dim' : ''}}" style="background: linear-gradient(90deg, {{item.color}}aa, {{item.color}}); box-shadow: 0 0 14rpx {{item.color}}88;"></view>
+          </view>
+        </view>
+        <text class="genre-note">{{genreNote}}</text>
+      </view>
+      <view class="chars" wx:if="{{chars.length}}">
+        <text class="facts-label">常写</text>
+        <view
+          class="char {{charFilter === item ? 'on' : ''}} {{charFilter && charFilter !== item ? 'dim' : ''}}"
+          wx:for="{{chars}}"
+          wx:key="*this"
+          data-ch="{{item}}"
+          bindtap="tapChar"
+          hover-class="char-pressed"
+          aria-role="button"
+          aria-label="筛选含{{item}}字的诗"
+          style="color: {{dynastyColor}}; text-shadow: 0 0 16rpx {{dynastyColor}}66;"
+        >{{item}}</view>
+      </view>
+      <text class="ident" wx:if="{{ident}}">{{ident}}</text>
+    </view>
+    <view class="bio {{bioExpanded ? 'expanded' : ''}}" wx:if="{{bio}}">
+      <view class="bio-clip" style="max-height: {{bioMax}}px;">
+        <view class="bio-text {{bioClamp ? 'clamp' : ''}}"><text user-select="{{bioExpanded}}">{{bio}}</text></view>
+      </view>
+      <view class="bio-measure"><text>{{bio}}</text></view>
+      <view class="bio-more" wx:if="{{bioLong}}" hover-class="bio-more-pressed" bindtap="toggleBio" aria-role="button" aria-label="{{bioExpanded ? '收起小传' : '展开小传'}}">
+        <text>{{bioExpanded ? '收起' : '展开'}}</text>
+        <view class="bio-arrow {{bioExpanded ? 'up' : ''}}"></view>
+      </view>
+    </view>
+    <view class="bio-skeleton" wx:elif="{{bioLoading}}"></view>
+    <view class="bio bio-empty" wx:else>
+      <text class="bio-text">暂无小传</text>
+    </view>
+
+    <view class="section-title">
+      <text>诗作</text>
+      <text class="section-note" wx:if="{{state === 'ready' && source === 'single'}}">已缓存到本机</text>
+      <text class="section-note" wx:if="{{state === 'ready' && source === 'pack'}}">离线包</text>
+    </view>
+
+    <view class="col-bar" wx:if="{{colName}}">
+      <text>{{colName}}</text>
+      <text class="col-all" bindtap="toggleAll" aria-role="button">{{colAll ? '只看入选' : '查看全部'}}</text>
+    </view>
+
+    <view class="poem-filters" wx:if="{{state === 'ready' && loadedCount > 0}}">
+      <view class="search-box">
+        <input
+          class="search-input"
+          type="text"
+          value="{{searchQuery}}"
+          placeholder="搜诗题、诗句…"
+          placeholder-class="search-placeholder"
+          confirm-type="search"
+          bindinput="onSearchInput"
+        />
+        <view class="search-clear" wx:if="{{searchQuery}}" bindtap="clearSearch" aria-role="button" aria-label="清空搜索">×</view>
+      </view>
+
+      <scroll-view class="filter-scroll" wx:if="{{themeChips.length}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+        <view class="filter-row">
+          <text class="filter-label">主题</text>
+          <view class="filter-chip {{!themeFilter ? 'on' : ''}}" data-id="" bindtap="tapTheme" aria-role="button">全部</view>
+          <view
+            class="filter-chip {{themeFilter === item.id ? 'on' : ''}}"
+            wx:for="{{themeChips}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="tapTheme"
+            aria-role="button"
+          >{{item.name}}</view>
+        </view>
+      </scroll-view>
+
+      <scroll-view class="filter-scroll" wx:if="{{formChips.length > 1}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+        <view class="filter-row">
+          <text class="filter-label">格律</text>
+          <view class="filter-chip {{!formFilter ? 'on' : ''}}" data-id="" bindtap="tapForm" aria-role="button">全部</view>
+          <view
+            class="filter-chip {{formFilter === item.id ? 'on' : ''}}"
+            wx:for="{{formChips}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="tapForm"
+            aria-role="button"
+          >{{item.name}}</view>
+        </view>
+      </scroll-view>
+
+      <view class="filter-summary" wx:if="{{hasFilter}}">
+        <text>
+          <text wx:if="{{charFilter}}">含「{{charFilter}}」 · </text>找到 {{shown}} 首
+        </text>
+        <text class="filter-reset" bindtap="clearFilters" aria-role="button">重置筛选</text>
+      </view>
+    </view>
+
+    <view class="notice" wx:if="{{state === 'ready' && !complete}}">
+      <text>这里只有内置的 {{loadedCount}} 首名家精选，全部 {{poemCount}} 首在「{{packName}}」离线包里。</text>
+      <view class="link" bindtap="requestPack">去下载</view>
+    </view>
+
+    <view class="state" wx:if="{{state === 'loading'}}">
+      <view class="spinner"></view>
+      <text>正在取诗…</text>
+    </view>
+
+    <view class="state" wx:if="{{state === 'error'}}">
+      <block wx:if="{{errorCode === 'POETS_MODE'}}">
+        <text>当前是「只看诗人」模式，不会联网获取诗作。</text>
+        <view class="btn primary" bindtap="requestMode">切换到「诗作都要看」</view>
+        <view class="btn" bindtap="requestPack">下载{{packName}}离线包</view>
+      </block>
+      <block wx:else>
+        <text>{{errorText}}</text>
+        <view class="btn primary" wx:if="{{errorCode === 'NETWORK' || errorCode === 'HTTP'}}" bindtap="retry">重试</view>
+      </block>
+    </view>
+
+    <view class="poems" wx:if="{{state === 'ready'}}">
+      <view wx:for="{{poems}}" wx:key="i" id="poem-{{item.i}}" class="poem {{expanded[item.i] ? 'open' : ''}}" data-i="{{item.i}}" bindtap="togglePoem">
+        <view class="poem-head">
+          <text class="poem-title">{{item.t}}</text>
+          <text class="poem-tag">{{item.tang300 ? '唐诗三百首' : item.song300 ? '宋词三百首' : item.tag}}</text>
+        </view>
+        <text class="poem-first" wx:if="{{!expanded[item.i]}}">{{item.first}}</text>
+        <view class="poem-full" wx:else>
+          <text class="poem-pre" wx:if="{{item.pr}}" user-select="{{true}}">{{item.pr}}</text>
+          <text wx:for="{{item.p}}" wx:for-item="line" wx:for-index="k" wx:key="k" class="poem-line" user-select="{{true}}">{{line}}</text>
+        </view>
+      </view>
+      <view class="more-btn" wx:if="{{hasMore}}" bindtap="loadMore" hover-class="more-btn-pressed" aria-role="button">加载更多（还有 {{remaining}} 首）</view>
+      <view class="end" wx:else>— 共 {{shown}} 首 —</view>
+    </view>
+    <view class="safe" style="height: calc({{safePad}}px + 48rpx + env(safe-area-inset-bottom));"></view>
+  </scroll-view>
+</view>

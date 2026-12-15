@@ -1,0 +1,7 @@
+{
+  "component": true,
+  "usingComponents": {
+    "count-up": "/components/count-up/index",
+    "orbit-ring": "/components/orbit-ring/index"
+  }
+}

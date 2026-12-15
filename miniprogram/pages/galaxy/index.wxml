@@ -1,0 +1,187 @@
+<view class="page">
+  <canvas
+    type="webgl"
+    id="galaxy"
+    class="galaxy"
+    disable-scroll="{{true}}"
+    bindtouchstart="onTouchStart"
+    bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd"
+    bindtouchcancel="onTouchCancel"
+  ></canvas>
+
+  <view class="nebula" style="background: {{nebula}};"></view>
+
+  <view class="labels {{labelsVisible ? 'shown' : ''}}" wx:if="{{!cloudOn}}">
+    <view
+      wx:for="{{labels}}"
+      wx:key="i"
+      class="label {{item.selected ? 'selected' : ''}}"
+      style="left: {{item.x}}px; top: {{item.y}}px;"
+      data-index="{{item.i}}"
+      catchtap="onLabelTap"
+    >{{item.name}}</view>
+  </view>
+
+  <view class="topbar" style="top: {{bar.top}}px; left: {{bar.left}}px; right: {{bar.right}}px; height: {{bar.height}}px;">
+    <view class="brand">
+      <text class="title" style="line-height: {{bar.height}}px;">诗云宇宙</text>
+      <view class="subtitle" wx:if="{{status === 'ready'}}">
+        <count-up value="{{poetCount}}" duration="{{1500}}" />
+        <text> 位诗人 · </text>
+        <count-up value="{{poemCount}}" duration="{{1800}}" />
+        <text> 首</text>
+      </view>
+    </view>
+    <view class="actions" style="height: {{bar.height}}px;">
+      <view class="icon-btn" style="width: {{bar.height}}px; height: {{bar.height}}px;" hover-class="pressed" bindtap="goSearch" aria-role="button" aria-label="搜索">
+        <image class="icon" src="/assets/icon-search.png" mode="aspectFit" />
+      </view>
+      <view class="pill-btn" style="height: {{bar.height}}px;" hover-class="pressed" bindtap="goOffline" aria-role="button" aria-label="离线诗库">
+        <image class="icon" src="/assets/icon-download.png" mode="aspectFit" />
+        <text class="pill-text">离线</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="halo" wx:if="{{halo.show}}" style="left: {{halo.x}}px; top: {{halo.y}}px;">
+    <view class="halo-pulse"></view>
+    <view class="halo-pulse second"></view>
+    <orbit-ring class="halo-orbit" wx:if="{{halo.days}}" days="{{halo.days}}" size="{{320}}" />
+  </view>
+
+  <view class="bloom" wx:if="{{bloom}}"></view>
+  <view class="whisper" wx:if="{{whisper}}"><text>{{whisper}}</text></view>
+  <view class="build-info" wx:if="{{buildInfo}}"><text>{{buildInfo}}</text></view>
+
+  <view class="hint" wx:if="{{status === 'ready' && poetIndex < 0 && !dailyVisible && !journeyOpen && !dockHint && !fishVisible}}">{{cloudOn ? '轻点汉字，从云里捞一句诗' : '单指旋转 · 双指缩放 · 轻点星辰看诗人'}}</view>
+
+  <view class="overlay" wx:if="{{status === 'loading'}}">
+    <view class="spinner"></view>
+    <text>正在点亮星空…</text>
+  </view>
+  <view class="overlay" wx:if="{{status === 'error'}}" bindtap="retryInit">
+    <text class="error-title">星空没能亮起来</text>
+    <text class="error-text">{{errorMessage}}</text>
+  </view>
+
+  <cloud-toggle
+    on="{{cloudOn}}"
+    away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
+    guide="{{status === 'ready' && !showOnboarding && !dailyVisible}}"
+    captions="{{dockCaptions}}"
+    top="{{bar.cloudTop}}"
+    bind:toggle="toggleCloud"
+  />
+
+  <dynasty-filter
+    chips="{{filterChips}}"
+    active="{{filterActive}}"
+    summary="{{filterSummary}}"
+    away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen || cloudOn || favOpen}}"
+    top="{{bar.stripTop}}"
+    left="{{bar.stripLeft}}"
+    right="{{bar.stripRight}}"
+    pick="{{collectionId}}"
+    bind:quick="onQuick"
+    bind:toggle="onFilterToggle"
+    bind:all="onFilterAll"
+  />
+
+  <fav-entry
+    count="{{favCount}}"
+    show="{{cloudOn}}"
+    away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
+    top="{{bar.cloudTop}}"
+    bind:open="openFavorites"
+  />
+
+  <view class="cloud-counter {{cloudOn ? 'on' : ''}} {{fishVisible ? 'compact' : ''}}" wx:if="{{cloudShow}}" style="top: {{bar.bottom + 24}}px;">
+    <view class="cc-big">
+      <text>10 的 </text>
+      <count-up class="cc-num" value="{{cloudExp}}" ready="{{true}}" duration="{{1800}}" />
+      <text> 次方</text>
+    </view>
+    <text class="cc-small">种五言绝句</text>
+    <view class="cc-read">
+      <text>你已读过 </text>
+      <count-up class="cc-num" value="{{cloudRead}}" ready="{{true}}" duration="{{1400}}" />
+      <text> 首</text>
+    </view>
+    <text class="cc-line">{{cloudLine}}</text>
+  </view>
+
+  <star-dock
+    away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
+    guide="{{status === 'ready' && !showOnboarding && !dailyVisible}}"
+    captions="{{dockCaptions}}"
+    hint="{{dockHint}}"
+    daily-dot="{{dots.daily}}"
+    progress-dot="{{dots.progress}}"
+    game-dot="{{dots.game}}"
+    bind:daily="onDockDaily"
+    bind:progress="openJourney"
+    bind:game="goGame"
+    bind:hintshown="onDockHintShown"
+  />
+
+  <poet-sheet
+    poet-index="{{poetIndex}}"
+    focus-poem-index="{{focusPoemIndex}}"
+    collection="{{collectionId}}"
+    bind:close="onSheetClose"
+    bind:requestpack="onRequestPack"
+    bind:requestmode="onRequestMode"
+    bind:viewed="onSheetViewed"
+    bind:poemread="onPoemRead"
+    bind:tier="onSheetTier"
+    bind:openpoet="onSheetOpenPoet"
+  />
+
+  <daily-card
+    daily="{{daily}}"
+    visible="{{dailyVisible}}"
+    date-text="{{dailyDateText}}"
+    dynasty-name="{{dailyDynasty}}"
+    bind:open="onDailyOpen"
+    bind:poster="onDailyPoster"
+    bind:close="onDailyClose"
+  />
+
+  <journey-panel open="{{journeyOpen}}" filter-mask="{{filterMask}}" bind:dynasty="onFilterToggle" bind:close="closeJourney" bind:skinchange="onSkinChange" bind:favorites="onJourneyFavorites" />
+
+  <fish-card
+    items="{{fishItems}}"
+    current="{{fishFocus}}"
+    session="{{fishSession}}"
+    swipe-hint="{{fishSwipe}}"
+    stack="{{fishStack}}"
+    visible="{{fishVisible && cloudOn}}"
+    fav="{{fishFav}}"
+    tip="{{fishTip}}"
+    bind:focus="onFishFocus"
+    bind:favorite="onFishFavorite"
+    bind:gopoet="onFishGoPoet"
+    bind:sharestack="onFishShareStack"
+  />
+
+  <favorites-panel open="{{favOpen}}" haptic="{{fishHaptic}}" bind:close="closeFavorites" bind:gopoet="onFavGoPoet" bind:haptic="onFavHaptic" />
+
+  <poster-card open="{{posterOpen}}" spec="{{posterSpec}}" bind:ready="onPosterReady" bind:close="onPosterClose" />
+
+  <view class="modal-mask" wx:if="{{showOnboarding}}" catchtouchmove="noop">
+    <view class="modal">
+      <text class="modal-title">怎么逛这片星空？</text>
+      <text class="modal-text">每颗星是一位诗人，作品越多越亮。诗人小传已经在小程序里，诗作可以按朝代下载到手机，像地图的离线包。</text>
+      <view class="choice" hover-class="pressed" bindtap="choosePoets">
+        <text class="choice-title">只看诗人</text>
+        <text class="choice-desc">不联网、不下载，浏览星图、小传和内置的名家精选</text>
+      </view>
+      <view class="choice primary" hover-class="pressed" bindtap="choosePoems">
+        <text class="choice-title">诗作都要看</text>
+        <text class="choice-desc">点开诗人时按需获取诗作，也可以下载整个朝代离线阅读</text>
+      </view>
+      <text class="modal-foot">随时可以在「离线诗库」里切换</text>
+    </view>
+  </view>
+</view>

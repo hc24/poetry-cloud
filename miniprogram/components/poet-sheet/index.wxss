@@ -1,0 +1,489 @@
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(14, 15, 32, 0.97);
+  border-top-left-radius: 32rpx;
+  border-top-right-radius: 32rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.08);
+  /* Closed until the WXS module places it; every later position is an inline transform from drag.wxs. */
+  transform: translateY(110%);
+  will-change: transform;
+  display: flex;
+  flex-direction: column;
+}
+.top {
+  flex-shrink: 0;
+  padding: 0 40rpx 8rpx;
+}
+.handle-row {
+  position: relative;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.resize-btn {
+  position: absolute;
+  right: -14rpx;
+  top: 0;
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.resize-btn-pressed {
+  opacity: 0.55;
+}
+.resize-icon {
+  position: relative;
+  width: 30rpx;
+  height: 30rpx;
+}
+.resize-corner {
+  position: absolute;
+  width: 12rpx;
+  height: 12rpx;
+  border-color: rgba(236, 232, 244, 0.8);
+  border-style: solid;
+  border-width: 0;
+  box-sizing: border-box;
+}
+/* Expand: corners point outward toward top-right and bottom-left. */
+.resize-icon.expand .resize-corner.tr {
+  top: 2.5rpx;
+  right: 2.5rpx;
+  border-top-width: 4rpx;
+  border-right-width: 4rpx;
+}
+.resize-icon.expand .resize-corner.bl {
+  bottom: 2.5rpx;
+  left: 2.5rpx;
+  border-bottom-width: 4rpx;
+  border-left-width: 4rpx;
+}
+/* Shrink: corners point inward with compact, non-touching spacing. */
+.resize-icon.shrink .resize-corner.tr {
+  top: 1rpx;
+  right: 1rpx;
+  border-bottom-width: 4rpx;
+  border-left-width: 4rpx;
+}
+.resize-icon.shrink .resize-corner.bl {
+  bottom: 1rpx;
+  left: 1rpx;
+  border-top-width: 4rpx;
+  border-right-width: 4rpx;
+}
+.handle {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background: rgba(255, 255, 255, 0.2);
+}
+.body {
+  flex: 1;
+  height: 0;
+  padding: 0 40rpx;
+  box-sizing: border-box;
+}
+.head {
+  padding-top: 8rpx;
+}
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+.name {
+  font-size: 48rpx;
+  letter-spacing: 8rpx;
+  color: #ece8f4;
+}
+.share-btn {
+  margin: 0 0 0 auto;
+  padding: 0 24rpx;
+  height: 48rpx;
+  line-height: 46rpx;
+  font-size: 22rpx;
+  color: #f3d58a;
+  background: transparent;
+  border: 1rpx solid rgba(243, 213, 138, 0.5);
+  border-radius: 24rpx;
+}
+.share-btn::after {
+  border: none;
+}
+.share-btn-pressed {
+  opacity: 0.6;
+}
+.badge {
+  font-size: 20rpx;
+  color: #f3d58a;
+  border: 1rpx solid rgba(243, 213, 138, 0.5);
+  border-radius: 8rpx;
+  padding: 2rpx 10rpx;
+}
+.meta-text {
+  display: flex;
+  align-items: baseline;
+}
+.meta {
+  margin-top: 8rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  font-size: 24rpx;
+  color: #9a96ad;
+}
+.dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 7rpx;
+}
+.friends {
+  margin-top: 12rpx;
+  white-space: nowrap;
+  width: 100%;
+}
+.friends-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 16rpx;
+  padding-right: 40rpx;
+}
+/* Chips are real tap targets: 64rpx high, generous padding, a visible pressed state. */
+.friend {
+  flex-shrink: 0;
+  height: 64rpx;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 0 26rpx;
+  font-size: 26rpx;
+  color: #cfcade;
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  border-radius: 32rpx;
+  transition: background 0.2s ease-out;
+}
+.friend-pressed {
+  background: rgba(243, 213, 138, 0.16);
+  border-color: rgba(243, 213, 138, 0.5);
+}
+.friend-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 6rpx;
+}
+.friends-note {
+  margin-top: 20rpx;
+  font-size: 20rpx;
+  color: #6f6c80;
+}
+.friends-label,
+.friend-rel {
+  font-size: 20rpx;
+  color: #9a96ad;
+}
+.bio {
+  position: relative;
+  margin-top: 24rpx;
+  font-size: 26rpx;
+  line-height: 1.8;
+  color: #cfcade;
+}
+/* The clip animates its height (a CSS transition, nothing per frame); the clamp supplies the ellipsis when collapsed. */
+.bio-clip {
+  overflow: hidden;
+  transition: max-height 0.42s ease-out;
+}
+.bio-text.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+/* A hidden, unclamped copy used only to measure how tall the whole text is. */
+.bio-measure {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  height: auto;
+}
+.bio-more {
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12rpx;
+  font-size: 26rpx;
+  letter-spacing: 4rpx;
+  color: #f3d58a;
+}
+.bio-empty {
+  color: rgba(207, 202, 222, 0.5);
+  font-size: 24rpx;
+}
+.bio-more-pressed {
+  opacity: 0.55;
+}
+.bio-arrow {
+  width: 12rpx;
+  height: 12rpx;
+  border-right: 2rpx solid #f3d58a;
+  border-bottom: 2rpx solid #f3d58a;
+  transform: translateY(-3rpx) rotate(45deg);
+  transition: transform 0.42s ease-out;
+}
+.bio-arrow.up {
+  transform: translateY(3rpx) rotate(-135deg);
+}
+.bio-skeleton {
+  margin-top: 24rpx;
+  height: 120rpx;
+  border-radius: 12rpx;
+  background: rgba(255, 255, 255, 0.04);
+}
+.section-title {
+  margin-top: 36rpx;
+  padding-bottom: 12rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 28rpx;
+  color: #ece8f4;
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.08);
+}
+.section-note {
+  font-size: 22rpx;
+  color: #6d6a80;
+}
+.col-bar {
+  margin-top: 16rpx;
+  display: flex;
+  justify-content: space-between;
+  font-size: 24rpx;
+  color: #f3d58a;
+}
+.col-all {
+  padding: 4rpx 0 4rpx 24rpx;
+  color: #8fc8ff;
+}
+.notice {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: rgba(243, 213, 138, 0.08);
+  font-size: 24rpx;
+  color: #cfcade;
+  line-height: 1.6;
+}
+.link {
+  margin-top: 8rpx;
+  color: #f3d58a;
+}
+.state {
+  padding: 48rpx 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
+  font-size: 26rpx;
+  color: #9a96ad;
+  text-align: center;
+  line-height: 1.6;
+}
+.spinner {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  border: 4rpx solid rgba(255, 255, 255, 0.1);
+  border-top-color: #f3d58a;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.btn {
+  padding: 16rpx 40rpx;
+  border-radius: 40rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  color: #ece8f4;
+  font-size: 26rpx;
+}
+.btn.primary {
+  border-color: rgba(243, 213, 138, 0.6);
+  color: #f3d58a;
+}
+.poem {
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.06);
+}
+.poem-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16rpx;
+}
+.poem-title {
+  font-size: 30rpx;
+  color: #ece8f4;
+  flex: 1;
+}
+.poem.open .poem-title {
+  color: #f3d58a;
+}
+.poem-tag {
+  font-size: 20rpx;
+  color: #6d6a80;
+  white-space: nowrap;
+}
+.poem-first {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  color: #a9a4bb;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.poem-full {
+  margin-top: 16rpx;
+  display: flex;
+  flex-direction: column;
+}
+.poem-pre {
+  font-size: 24rpx;
+  color: #9a96ad;
+  line-height: 1.7;
+  margin-bottom: 12rpx;
+}
+.poem-line {
+  font-size: 32rpx;
+  line-height: 2;
+  color: #ece8f4;
+}
+.more-btn {
+  margin: 28rpx auto 12rpx;
+  padding: 18rpx 40rpx;
+  width: fit-content;
+  border-radius: 36rpx;
+  border: 1rpx solid rgba(243, 213, 138, 0.45);
+  background: rgba(243, 213, 138, 0.08);
+  text-align: center;
+  font-size: 24rpx;
+  color: #f3d58a;
+}
+.more-btn-pressed {
+  opacity: 0.6;
+}
+.end {
+  padding: 32rpx 0;
+  text-align: center;
+  font-size: 22rpx;
+  color: #6d6a80;
+}
+.safe {
+  height: calc(24rpx + env(safe-area-inset-bottom));
+}
+
+.facts{margin-top:8rpx;display:flex;flex-direction:column}
+.rank{font-size:22rpx;color:#9a96ad;letter-spacing:1rpx}
+.genre{margin-top:4rpx}
+.genre-bar{display:flex;height:36rpx}
+.genre-seg{min-width:14rpx;padding:0 2rpx;box-sizing:border-box;display:flex;align-items:center}
+.genre-fill{width:100%;height:8rpx;border-radius:4rpx;transition:opacity .2s ease-out,height .2s ease-out}
+.genre-fill.on{height:14rpx}
+.genre-fill.dim{opacity:.35}
+.genre-note{display:block;font-size:20rpx;color:#8f8ba3;min-height:28rpx;line-height:28rpx}
+.chars{margin-top:8rpx;display:flex;align-items:center;flex-wrap:wrap;gap:14rpx}
+.facts-label{font-size:20rpx;color:#9a96ad}
+.char{padding:4rpx 14rpx;border-radius:16rpx;border:1rpx solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-size:32rpx;line-height:44rpx;transition:opacity .2s ease-out,border-color .2s ease-out,background .2s ease-out}
+.char.on{border-color:rgba(243,213,138,.75);background:rgba(243,213,138,.16)}
+.char.dim{opacity:.42}
+.char-pressed{opacity:.65}
+.ident{margin-top:4rpx;font-size:22rpx;line-height:32rpx;color:#8f8ba3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.poem-filters {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  height: 64rpx;
+  padding: 0 22rpx;
+  border-radius: 32rpx;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1rpx solid rgba(255, 255, 255, 0.1);
+}
+.search-input {
+  flex: 1;
+  height: 64rpx;
+  font-size: 24rpx;
+  color: #ece8f4;
+}
+.search-placeholder {
+  color: #6d6a80;
+}
+.search-clear {
+  width: 44rpx;
+  height: 44rpx;
+  line-height: 44rpx;
+  text-align: center;
+  font-size: 32rpx;
+  color: #9a96ad;
+}
+.filter-scroll {
+  white-space: nowrap;
+  width: 100%;
+}
+.filter-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-right: 24rpx;
+}
+.filter-label {
+  font-size: 20rpx;
+  color: #8f8ba3;
+  flex-shrink: 0;
+}
+.filter-chip {
+  flex-shrink: 0;
+  height: 48rpx;
+  line-height: 46rpx;
+  padding: 0 20rpx;
+  border-radius: 24rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
+  font-size: 22rpx;
+  color: #b7b2c7;
+  box-sizing: border-box;
+}
+.filter-chip.on {
+  border-color: rgba(243, 213, 138, 0.65);
+  background: rgba(243, 213, 138, 0.14);
+  color: #f3d58a;
+}
+.filter-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 22rpx;
+  color: #9a96ad;
+}
+.filter-reset {
+  padding: 4rpx 0 4rpx 20rpx;
+  color: #8fc8ff;
+}

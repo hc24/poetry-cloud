@@ -1,0 +1,19 @@
+:host {
+  display: inline-block;
+}
+.count {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  white-space: nowrap;
+}
+/* The invisible final number reserves the full width, so nothing shifts while digits roll. */
+.ghost {
+  visibility: hidden;
+}
+.live {
+  position: absolute;
+  right: 0;
+  top: 0;
+}

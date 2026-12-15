@@ -1,0 +1,43 @@
+node_modules/
+preview/.out/
+
+# Poem data and build outputs never go into git (size and licensing).
+pipeline/.cache/
+dist/
+*.bin
+*.zst
+miniprogram/data/*
+!miniprogram/data/README.md
+!miniprogram/data/loader.js
+!miniprogram/data/index.js
+miniprogram/pkg-data/*
+!miniprogram/pkg-data/README.md
+!miniprogram/pkg-data/relations-lib.js
+!miniprogram/pkg-data/relations.js
+!miniprogram/pkg-data/poet-facts.js
+!miniprogram/pkg-data/poet-facts-lib.js
+!miniprogram/pkg-data/collections.js
+!miniprogram/pkg-data/collections-lib.js
+!miniprogram/pkg-data/view-layout.js
+!miniprogram/pkg-data/poster-draw.js
+!miniprogram/pkg-data/frame.js
+!miniprogram/pkg-data/fishing.js
+!miniprogram/pkg-data/placeholder/
+manifests/*
+!manifests/README.md
+!manifests/v*.json
+
+# WeChat devtools per-user settings and anything secret.
+# Your own data server address (template: miniprogram/config.local.example.js).
+miniprogram/config.local.js
+project.private.config.json
+*.pem
+*.key
+private.*.key
+.env
+.env.*
+
+# WorkBuddy workspace data (local only, never publish).
+.workbuddy/
+
+.DS_Store
