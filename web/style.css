@@ -171,6 +171,23 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
 .foot a { color: #8f8aa6; }
 .foot a:hover { color: var(--accent); }
 
+/* ---------- miniprogram qr ---------- */
+.qr {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45;
+  width: min(320px, calc(100vw - 40px)); padding: 26px 24px 22px; text-align: center;
+  border-radius: 20px; border: 1px solid var(--line); background: var(--panel-solid);
+  box-shadow: 0 0 0 100vmax rgba(5, 6, 15, 0.72), 0 30px 60px -20px rgba(0, 0, 0, 0.9);
+}
+.qr[hidden] { display: none; }
+.qr img { display: block; width: 200px; height: 200px; margin: 0 auto; padding: 8px; border-radius: 12px; background: #fff; }
+.qr h2 { margin: 16px 0 0; font-size: 16px; font-weight: 500; letter-spacing: 0.16em; }
+.qr p { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+.qr .close {
+  position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; border: 0; border-radius: 50%;
+  background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer;
+}
+.qr .close:hover { color: var(--fg); background: rgba(255, 255, 255, 0.06); }
+
 /* ---------- loading / error ---------- */
 .loading, .error {
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center;
@@ -200,4 +217,6 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
   body { display: flex; flex-direction: column; }
   .foot { position: fixed; left: 12px; right: 12px; bottom: 8px; align-items: center; text-align: center; }
   .fish { bottom: 46px; max-height: 50vh; width: calc(100vw - 20px); }
+  .qr { width: min(300px, calc(100vw - 32px)); padding: 22px 18px 18px; }
+  .qr img { width: 176px; height: 176px; }
 }

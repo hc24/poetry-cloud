@@ -2,6 +2,12 @@
 
 > 点亮三千年的诗人星空
 
+简体中文 | [English](README.en.md)
+
+[![GitHub](https://img.shields.io/badge/GitHub-hc24%2Fpoetry--cloud-181717?logo=github&logoColor=white)](https://github.com/hc24/poetry-cloud)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-f3d58a)](LICENSE)
+[![H5](https://img.shields.io/badge/online-hc24.github.io%2Fpoetry--cloud-4c8bf5)](https://hc24.github.io/poetry-cloud/)
+
 <div align="center">
 
 ### 微信扫码体验
@@ -136,6 +142,8 @@ manifests/     manifest 副本
 ## 声明
 
 本项目是个人学习与技术交流作品，**仅供学习、研究与非商业使用**，与微信官方无关，小程序名称与图标仅用于展示。
+
+作者：[hc24](https://github.com/hc24) · 仓库：[github.com/hc24/poetry-cloud](https://github.com/hc24/poetry-cloud) · 在线体验：[hc24.github.io/poetry-cloud](https://hc24.github.io/poetry-cloud/)
 
 诗词数据均来自第三方公开数据集，权利归各自权利人所有，许可与署名见 [`NOTICE`](NOTICE)。如认为内容、署名或许可标注有误，欢迎通过 Issue 反馈；我会尽力处理，但不承诺响应时效。涉及许可兼容、专利或商标等法律问题请咨询专业律师，本文档不构成法律意见。
 

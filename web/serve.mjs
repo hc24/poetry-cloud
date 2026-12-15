@@ -42,6 +42,7 @@ await build({
   plugins: [dataShim],
 });
 for (const name of ['index.html', 'style.css']) await copyFile(join(here, name), join(out, name));
+await copyFile(join(root, 'brand', 'miniprogram-qrcode.png'), join(out, 'miniprogram-qrcode.png'));
 // 每次启动换一个脚本地址，改完代码刷新页面就能拿到新包，不会命中浏览器缓存。
 const stamp = Date.now().toString(36);
 const devHtml = await readFile(join(out, 'index.html'), 'utf8');

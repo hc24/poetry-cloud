@@ -503,6 +503,15 @@ function closeSheet() {
   scheduleLabels(0);
 }
 
+function openQr() {
+  $('qr-panel').hidden = false;
+  $('qr-close').focus({ preventScroll: true });
+}
+
+function closeQr() {
+  $('qr-panel').hidden = true;
+}
+
 /* ---------- 诗云模式 & 从云里捞诗 ---------- */
 
 function setCloud(on) {
@@ -761,6 +770,11 @@ async function main() {
   $('poet-bio').addEventListener('click', () => $('poet-bio').classList.toggle('open'));
   $('cloud').addEventListener('click', () => setCloud(!app.cloud));
   $('fish-close').addEventListener('click', hideFish);
+  $('qr').addEventListener('click', openQr);
+  $('qr-close').addEventListener('click', closeQr);
+  $('qr-panel').addEventListener('click', (e) => {
+    if (e.target === $('qr-panel')) closeQr();
+  });
 
   $('labels').addEventListener('click', (e) => {
     const i = Number(e.target && e.target.dataset && e.target.dataset.i);
@@ -793,6 +807,7 @@ async function main() {
   document.addEventListener('keydown', (e) => {
     const typing = /^(input|textarea|select)$/i.test(e.target.tagName || '') || e.target.isContentEditable;
     if (e.key === 'Escape') {
+      if (!$('qr-panel').hidden) return closeQr();
       if (!$('fish').hidden) return hideFish();
       if (!$('sheet').hidden) return closeSheet();
       return hideResults();

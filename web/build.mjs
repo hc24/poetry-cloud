@@ -99,6 +99,8 @@ const html = await readFile(join(out, 'index.html'), 'utf8');
 await writeFile(join(out, 'index.html'), html.replace('./app.js', `./app.js?v=${hash}`));
 await cp(join(root, 'LICENSE'), join(out, 'LICENSE.txt'));
 await cp(join(root, 'NOTICE'), join(out, 'NOTICE.txt'));
+// 桌面访客扫码去小程序：头部「小程序码」弹层用这张图。
+await cp(join(root, 'brand', 'miniprogram-qrcode.png'), join(out, 'miniprogram-qrcode.png'));
 // GitHub Pages 默认跑 Jekyll；.nojekyll 让它原样发布（也避免下划线开头的文件被忽略）。
 await writeFile(join(out, '.nojekyll'), '');
 

@@ -26,6 +26,7 @@
           <ul id="results" hidden></ul>
         </div>
         <button id="cloud" class="tool" type="button" title="诗云模式（快捷键 C）" aria-pressed="false">诗云</button>
+        <button id="qr" class="tool" type="button" title="微信小程序码：扫码在手机上离线读诗" aria-haspopup="dialog">小程序码</button>
       </div>
     </header>
 
@@ -61,7 +62,15 @@
     <footer class="foot">
       <span>诗词数据来自 chinese-poetry（MIT）与 Werneror/Poetry（MIT）</span>
       <span>原创代码 <a href="./LICENSE.txt">PolyForm Noncommercial 1.0.0</a> · <a href="./NOTICE.txt">声明</a></span>
+      <span><a href="https://github.com/hc24/poetry-cloud" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/hc24" target="_blank" rel="noopener">@hc24</a></span>
     </footer>
+
+    <section class="qr" id="qr-panel" hidden aria-label="微信小程序码">
+      <button class="close" id="qr-close" type="button" aria-label="关闭">×</button>
+      <img src="./miniprogram-qrcode.png" alt="诗云宇宙微信小程序码" width="200" height="200" />
+      <h2>微信扫一扫</h2>
+      <p>在手机上打开「诗云宇宙」，把小包下载下来，离线读全部诗作。</p>
+    </section>
 
     <div class="loading" id="loading">
       <div class="spinner"></div>
