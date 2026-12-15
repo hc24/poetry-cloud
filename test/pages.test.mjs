@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { createStaticServer } from '../preview/static-server.mjs';
+import { createStaticServer } from '../web/static-server.mjs';
 import { createWxMock } from './support/wx-mock.mjs';
 import { installRuntime, wxmlHandlers, wxmlBalanced } from './support/mp-runtime.mjs';
 

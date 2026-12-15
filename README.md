@@ -8,6 +8,8 @@
 
 <img src="brand/miniprogram-qrcode.png" alt="诗云宇宙小程序二维码" width="200" />
 
+或者在电脑浏览器打开 **[hc24.github.io/poetry-cloud](https://hc24.github.io/poetry-cloud/)**
+
 </div>
 
 中国古诗词的三维星图，原生微信小程序。每位诗人是一颗星，作品越多越大越亮；轻点一颗星，看诗人小传和他的诗作。
@@ -59,15 +61,17 @@ cp miniprogram/config.local.example.js miniprogram/config.local.js
 #   http://<电脑局域网 IP>:4317/poetry   本机预览服务
 ```
 
-没有这个文件时 `POETRY_BASE_URL` 为空：小程序不连接远程数据服务，`npm test`、`npm run doctor` 和构建照常通过。本机联调可以让它指向 `npm run preview` 起的静态服务（`http://<电脑局域网 IP>:4317/poetry`，并在开发者工具「详情 → 本地设置」勾选「不校验合法域名」）。
+没有这个文件时 `POETRY_BASE_URL` 为空：小程序不连接远程数据服务，`npm test`、`npm run doctor` 和构建照常通过。本机联调可以让它指向 `npm run web` 起的静态服务（`http://<电脑局域网 IP>:4317/poetry`，并在开发者工具「详情 → 本地设置」勾选「不校验合法域名」）。
 
-### 浏览器预览
+### 浏览器访问（H5）
 
-```bash
-npm run preview       # http://127.0.0.1:4317/
-```
+小程序同一套渲染引擎、解码器、搜索与选本服务，也能在电脑浏览器里跑，站点源码在 `web/`，静态托管在 GitHub Pages：
 
-预览页直接运行小程序的渲染引擎、解码器和搜索服务，用来在电脑上看星图、点星读诗、试搜索。它不是产品的一部分。
+- 在线地址：<https://hc24.github.io/poetry-cloud/>（`main` 分支更新后由 `.github/workflows/deploy-pages.yml` 自动构建发布）
+- 本地起服务：`npm run web` → <http://127.0.0.1:4317/>
+- 打包出静态站点：`npm run build:web` → `web/dist`（会自动把 `dist/poetry/v2` 拷进去）
+
+站点只发布 v2 数据；所有资源用相对路径（`document.baseURI`），因此项目站点挂在 `/poetry-cloud/` 子路径下也能用。Pages 的仓库设置里 Source 需要选 **GitHub Actions**。数据不入库，流水线现场跑 `werneror` + `build:data` 再打包，单次产物约 190MB。
 
 ## 数据管线
 
@@ -111,7 +115,7 @@ miniprogram/   小程序（miniprogramRoot）
   shared/ engine/ data/ services/ pages/ components/ vendor/ assets/ types/
   pkg-data/              数据分包：构建产物（stars、bios、famous-selected）、入库的数据模块与它们的库
 pipeline/      数据构建与校验（Node），锁定上游提交；data/ 里是人工整理的关系与选本名单，reports/ 是构建报告
-preview/       浏览器预览与支持 Range 的静态服务器
+web/           H5 站点：页面、样式、主逻辑、打包脚本（build:web）与支持 Range 的本地静态服务（npm run web）
 docs/          接口契约（contracts.md）与示例
 test/          契约、服务、页面、数据漂移等测试
 brand/         小程序头像和二维码（不在 miniprogram/ 里，不占主包体积）
@@ -120,7 +124,7 @@ manifests/     manifest 副本
 
 ## 测试
 
-`npm test` 覆盖契约（编码、二进制布局、manifest Schema、「仓库里没有诗词数据」）、服务（本地 Range 服务器上的真实下载、续传、校验、搜索）、页面（用最小运行时加载每个页面和组件）、引擎与交互、数据基线（锁住每位诗人和每首诗的 id 与顺序）和入库数据的漂移（重新生成并逐字节比对）。CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑全部测试。
+`npm test` 覆盖契约（编码、二进制布局、manifest Schema、「仓库里没有诗词数据」）、服务（本地 Range 服务器上的真实下载、续传、校验、搜索）、页面（用最小运行时加载每个页面和组件）、引擎与交互、数据基线（锁住每位诗人和每首诗的 id 与顺序）和入库数据的漂移（重新生成并逐字节比对）。CI（`.github/workflows/ci.yml`）每次 push 都会构建数据、校验并跑全部测试；`.github/workflows/deploy-pages.yml` 在 `main` 上重建数据、打包 `web/` 并发布到 GitHub Pages。
 
 ## 已知限制
 

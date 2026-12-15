@@ -1,5 +1,6 @@
 node_modules/
-preview/.out/
+web/.out/
+web/dist/
 
 # Poem data and build outputs never go into git (size and licensing).
 pipeline/.cache/
