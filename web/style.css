@@ -58,12 +58,30 @@ canvas#galaxy:active { cursor: grabbing; }
 #results li.empty:hover { background: none; }
 
 .tool {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
   color: var(--fg); font-family: inherit; font-size: 13px; letter-spacing: 0.12em; cursor: pointer;
   backdrop-filter: blur(10px); transition: color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
+.tool svg { flex: 0 0 auto; opacity: 0.92; }
 .tool:hover { border-color: var(--accent-dim); }
 .tool[aria-pressed='true'] { color: #12131f; background: var(--accent); border-color: var(--accent); box-shadow: 0 0 24px rgba(243, 213, 138, 0.35); }
+
+/* GitHub star pill, top-right */
+.gh {
+  display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px 9px 12px;
+  color: #fff3d0; letter-spacing: 0.02em;
+  border-color: rgba(243, 213, 138, 0.5);
+  background: linear-gradient(180deg, rgba(243, 213, 138, 0.18), rgba(243, 213, 138, 0.06));
+  box-shadow: 0 0 18px rgba(243, 213, 138, 0.08);
+}
+.gh svg { opacity: 0.92; flex: 0 0 auto; }
+.gh .star { color: var(--accent); font-size: 12px; line-height: 1; }
+.gh:hover {
+  text-decoration: none; color: #fff; border-color: var(--accent);
+  background: linear-gradient(180deg, rgba(243, 213, 138, 0.3), rgba(243, 213, 138, 0.12));
+  box-shadow: 0 0 24px rgba(243, 213, 138, 0.28);
+}
 
 /* ---------- dynasty / anthology strip ---------- */
 .strip {
@@ -209,8 +227,8 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
   .bar { flex-direction: column; align-items: stretch; padding: 12px 14px 0; gap: 8px; }
   .brand h1 { font-size: 18px; letter-spacing: 0.26em; }
   .brand p { font-size: 11px; }
-  .tools { width: 100%; }
-  .search { width: 100%; flex: 1; }
+  .tools { width: 100%; flex-wrap: wrap; }
+  .search { width: 100%; flex: 1 1 100%; }
   .tool { padding: 9px 14px; }
   .strip { top: calc(var(--bar-h) + 34px); padding: 2px 14px 8px; }
   .sheet { left: 10px; right: 10px; width: auto; top: auto; height: min(66vh, 560px); bottom: 10px; padding: 0 18px 14px; }
@@ -223,4 +241,9 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
   .fish { bottom: 46px; max-height: 50vh; width: calc(100vw - 20px); }
   .qr { width: min(300px, calc(100vw - 32px)); padding: 22px 18px 18px; }
   .qr img { width: 176px; height: 176px; }
+}
+
+@media (max-width: 560px) {
+  .gh { padding: 9px 12px; }
+  .gh .label { display: none; }
 }

@@ -503,8 +503,15 @@ function closeSheet() {
   scheduleLabels(0);
 }
 
-function openQr() {
-  $('qr-panel').hidden = false;
+// 顶栏会随断点换行改变高度；胶囊条和诗人面板都按 --bar-h 定位。
+function syncBarHeight() {
+  const bar = document.querySelector('.bar');
+  if (!bar) return;
+  const h = Math.round(bar.offsetHeight);
+  if (h > 0) document.documentElement.style.setProperty('--bar-h', `${h}px`);
+}
+
+function openQr() {  $('qr-panel').hidden = false;
   $('qr-close').focus({ preventScroll: true });
 }
 
@@ -831,6 +838,9 @@ async function main() {
   app.engine.on('fps', (e) => ($('fps').textContent = `${e.fps} fps · ${e.quality} · ${formatInt(e.drawnCount)} 颗`));
 
   window.addEventListener('hashchange', applyHash);
+  syncBarHeight();
+  window.addEventListener('resize', syncBarHeight);
+  if ('ResizeObserver' in window) new ResizeObserver(syncBarHeight).observe(document.querySelector('.bar'));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) app.engine.stop();
     else app.engine.start();
