@@ -163,10 +163,14 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
   font-family: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 10.5px;
   color: #cfcade; background: rgba(255, 255, 255, 0.04);
 }
-.fps { position: fixed; right: 22px; bottom: 44px; z-index: 12; color: #6c6880; font-size: 10.5px; font-variant-numeric: tabular-nums; pointer-events: none; }
-.foot {
+.bottom-right {
   position: fixed; right: 22px; bottom: 16px; z-index: 12; display: flex; flex-direction: column;
-  align-items: flex-end; gap: 2px; color: #6c6880; font-size: 10.5px; pointer-events: auto;
+  align-items: flex-end; gap: 4px;
+}
+.fps { color: #6c6880; font-size: 10.5px; font-variant-numeric: tabular-nums; pointer-events: none; min-height: 13px; }
+.foot {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  color: #6c6880; font-size: 10.5px; pointer-events: auto;
 }
 .foot a { color: #8f8aa6; }
 .foot a:hover { color: var(--accent); }
@@ -213,9 +217,9 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
   .bio { -webkit-line-clamp: 3; line-clamp: 3; }
   .hint { display: none; }
   .fps { display: none; }
-  .foot { position: static; font-size: 10px; }
+  .bottom-right { left: 12px; right: 12px; bottom: 8px; align-items: center; }
+  .foot { font-size: 10px; align-items: center; text-align: center; }
   body { display: flex; flex-direction: column; }
-  .foot { position: fixed; left: 12px; right: 12px; bottom: 8px; align-items: center; text-align: center; }
   .fish { bottom: 46px; max-height: 50vh; width: calc(100vw - 20px); }
   .qr { width: min(300px, calc(100vw - 32px)); padding: 22px 18px 18px; }
   .qr img { width: 176px; height: 176px; }
