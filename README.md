@@ -6,7 +6,7 @@
 
 [![GitHub](https://img.shields.io/badge/GitHub-hc24%2Fpoetry--cloud-181717?logo=github&logoColor=white)](https://github.com/hc24/poetry-cloud)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-f3d58a)](LICENSE)
-[![H5](https://img.shields.io/badge/online-hc24.github.io%2Fpoetry--cloud-4c8bf5)](https://hc24.github.io/poetry-cloud/)
+[![H5](https://img.shields.io/badge/online-shi.zergen.cc-4c8bf5)](https://shi.zergen.cc/)
 
 <div align="center">
 
@@ -14,7 +14,7 @@
 
 <img src="brand/miniprogram-qrcode.png" alt="诗云宇宙小程序二维码" width="200" />
 
-或者在电脑浏览器打开 **[hc24.github.io/poetry-cloud](https://hc24.github.io/poetry-cloud/)**
+或者在电脑浏览器打开 **[shi.zergen.cc](https://shi.zergen.cc/)**（GitHub Pages，绑定了自定义域名；`hc24.github.io/poetry-cloud` 会跳过来）
 
 </div>
 
@@ -73,7 +73,7 @@ cp miniprogram/config.local.example.js miniprogram/config.local.js
 
 小程序同一套渲染引擎、解码器、搜索与选本服务，也能在电脑浏览器里跑，站点源码在 `web/`，静态托管在 GitHub Pages：
 
-- 在线地址：<https://hc24.github.io/poetry-cloud/>（`main` 分支更新后由 `.github/workflows/deploy-pages.yml` 自动构建发布）
+- 在线地址：<https://shi.zergen.cc/>（`main` 分支更新后由 `.github/workflows/deploy-pages.yml` 自动构建发布；GitHub Pages 默认域名 `hc24.github.io/poetry-cloud` 会 301 到自定义域名）
 - 本地起服务：`npm run web` → <http://127.0.0.1:4317/>
 - 打包出静态站点：`npm run build:web` → `web/dist`（会自动把 `dist/poetry/v2` 拷进去）
 
@@ -143,7 +143,7 @@ manifests/     manifest 副本
 
 本项目是个人学习与技术交流作品，**仅供学习、研究与非商业使用**，与微信官方无关，小程序名称与图标仅用于展示。
 
-作者：[hc24](https://github.com/hc24) · 仓库：[github.com/hc24/poetry-cloud](https://github.com/hc24/poetry-cloud) · 在线体验：[hc24.github.io/poetry-cloud](https://hc24.github.io/poetry-cloud/)
+作者：[hc24](https://github.com/hc24) · 仓库：[github.com/hc24/poetry-cloud](https://github.com/hc24/poetry-cloud) · 在线体验：[shi.zergen.cc](https://shi.zergen.cc/)
 
 诗词数据均来自第三方公开数据集，权利归各自权利人所有，许可与署名见 [`NOTICE`](NOTICE)。如认为内容、署名或许可标注有误，欢迎通过 Issue 反馈；我会尽力处理，但不承诺响应时效。涉及许可兼容、专利或商标等法律问题请咨询专业律师，本文档不构成法律意见。
 

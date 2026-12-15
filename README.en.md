@@ -6,7 +6,7 @@
 
 [![GitHub](https://img.shields.io/badge/GitHub-hc24%2Fpoetry--cloud-181717?logo=github&logoColor=white)](https://github.com/hc24/poetry-cloud)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-f3d58a)](LICENSE)
-[![H5](https://img.shields.io/badge/online-hc24.github.io%2Fpoetry--cloud-4c8bf5)](https://hc24.github.io/poetry-cloud/)
+[![H5](https://img.shields.io/badge/online-shi.zergen.cc-4c8bf5)](https://shi.zergen.cc/)
 
 <div align="center">
 
@@ -14,7 +14,7 @@
 
 <img src="brand/miniprogram-qrcode.png" alt="Poetry Cloud WeChat Mini Program QR code" width="200" />
 
-Or open it in a desktop browser: **[hc24.github.io/poetry-cloud](https://hc24.github.io/poetry-cloud/)**
+Or open it in a desktop browser: **[shi.zergen.cc](https://shi.zergen.cc/)** (GitHub Pages with a custom domain; `hc24.github.io/poetry-cloud` redirects here)
 
 </div>
 
@@ -73,7 +73,7 @@ Without this file `POETRY_BASE_URL` is empty: the mini program does not connect 
 
 The same rendering engine, decoders, search and anthology services run in a desktop browser. The site source lives in `web/` and is hosted on GitHub Pages:
 
-- Online: <https://hc24.github.io/poetry-cloud/> (rebuilt and published by `.github/workflows/deploy-pages.yml` on every push to `main`)
+- Online: <https://shi.zergen.cc/> (rebuilt and published by `.github/workflows/deploy-pages.yml` on every push to `main`; the default Pages host `hc24.github.io/poetry-cloud` 301-redirects to the custom domain)
 - Local server: `npm run web` → <http://127.0.0.1:4317/>
 - Static build: `npm run build:web` → `web/dist` (copies `dist/poetry/v2` in automatically)
 
@@ -143,7 +143,7 @@ manifests/     manifest copies
 
 This is a personal learning and technical-exchange project, **for study, research and noncommercial use only**; it is not affiliated with WeChat, and the mini program name and icon are used for display only.
 
-Author: [hc24](https://github.com/hc24) · Repository: [github.com/hc24/poetry-cloud](https://github.com/hc24/poetry-cloud) · Live: [hc24.github.io/poetry-cloud](https://hc24.github.io/poetry-cloud/)
+Author: [hc24](https://github.com/hc24) · Repository: [github.com/hc24/poetry-cloud](https://github.com/hc24/poetry-cloud) · Live: [shi.zergen.cc](https://shi.zergen.cc/)
 
 Poetry data comes from third-party public datasets, with rights held by their respective owners; licenses and attribution are in [`NOTICE`](NOTICE). If you believe content, attribution or licensing is wrong, please open an issue; I will do my best but cannot promise a response time. For legal questions about license compatibility, patents or trademarks, consult a lawyer; this document is not legal advice.
 
