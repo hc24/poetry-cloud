@@ -169,6 +169,8 @@
 
   <poster-card open="{{posterOpen}}" spec="{{posterSpec}}" bind:ready="onPosterReady" bind:close="onPosterClose" />
 
+  <bgm-toggle away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen || favOpen || fishVisible || dailyVisible || showOnboarding}}" />
+
   <view class="modal-mask" wx:if="{{showOnboarding}}" catchtouchmove="noop">
     <view class="modal">
       <text class="modal-title">怎么逛这片星空？</text>

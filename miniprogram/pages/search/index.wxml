@@ -104,3 +104,5 @@
     <view class="spinner"></view>
   </view>
 </template>
+
+<bgm-toggle />

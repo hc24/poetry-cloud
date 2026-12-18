@@ -414,6 +414,8 @@ export interface Settings {
   confirmCellular: boolean;
   /** First-launch mode chooser already shown. */
   onboarded: boolean;
+  /** Global background music is on (services/audio.js). */
+  bgm: boolean;
 }
 
 /** Payload sent from pages/search to pages/galaxy through the EventChannel event 'openPoet'. */

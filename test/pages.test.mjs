@@ -18,7 +18,7 @@ const C0 = require('../miniprogram/shared/constants.js');
 const HAS_DATA = existsSync(join(MP, 'pkg-data', 'stars.js')) && existsSync(join(ROOT, 'dist', 'poetry', `v${C0.DATA_VERSION}`, 'manifest.json'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
-const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index', 'components/fish-card/index', 'components/favorites-panel/index', 'components/dynasty-filter/index'];
+const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index', 'components/fish-card/index', 'components/favorites-panel/index', 'components/dynasty-filter/index', 'components/bgm-toggle/index'];
 
 const dockAwayExpr = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8').match(/<star-dock\b[\s\S]*?away="\{\{([^"]*)\}\}"/)[1];
 const dockVisible = (data) => !new Function('scope', `with (scope) { return (${dockAwayExpr}); }`)(data);
@@ -810,4 +810,31 @@ test('every unit loads without throwing', { skip }, () => {
     else rt.loadComponent(path);
   }
   assert.ok(readdirSync(join(MP, 'components')).length >= 2);
+});
+
+test('bgm toggle: flips the remembered switch and follows the service', { skip }, () => {
+  const settings = require(join(MP, 'services/settings.js'));
+  const audio = require(join(MP, 'services/audio.js'));
+  settings.updateSettings({ bgm: true });
+  const seen = [];
+  const off = audio.onChange((s) => seen.push(s));
+  const toggle = rt.loadComponent(join(MP, 'components/bgm-toggle/index.js'));
+  toggle.attach();
+  assert.equal(toggle.data.on, true, 'music is on by default');
+
+  toggle.tap();
+  assert.equal(audio.isOn(), false);
+  assert.equal(settings.getSettings().bgm, false, 'the choice is remembered for the next launch');
+  assert.equal(toggle.data.on, false, 'the button follows the service');
+  assert.equal(toggle.data.tip, '静音');
+
+  toggle.tap();
+  assert.equal(audio.isOn(), true);
+  assert.equal(toggle.data.tip, '乐起');
+  assert.deepEqual(seen.map((s) => s.on), [false, true]);
+  assert.equal(audio.isPlaying(), false, 'no audio API in Node: it stays quiet instead of throwing');
+
+  off();
+  toggle.detach();
+  settings.updateSettings({ bgm: true });
 });
