@@ -83,6 +83,27 @@ canvas#galaxy:active { cursor: grabbing; }
 .switch[aria-checked='true'] .knob { transform: translateX(16px); background: #12131f; }
 .switch[aria-checked='true'] .switch-label { color: var(--accent); }
 
+/* 背景音乐：三条声波，开着时起伏并亮成金色，关掉时并成静默的短线 */
+.music { gap: 9px; padding: 8px 14px 8px 12px; letter-spacing: 0.08em; }
+.music .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
+.music .bars i {
+  display: block; width: 2.5px; height: 5px; border-radius: 999px;
+  background: #b9b4cb; transition: height 0.25s ease, background 0.25s ease;
+}
+.music[aria-checked='true'] {
+  color: #fff3d0; border-color: var(--accent-dim); background: rgba(243, 213, 138, 0.08);
+}
+.music[aria-checked='true'] .bars i { background: var(--accent); animation: bgm-wave 1.5s ease-in-out infinite; }
+.music[aria-checked='true'] .bars i:nth-child(2) { animation-delay: 0.22s; }
+.music[aria-checked='true'] .bars i:nth-child(3) { animation-delay: 0.44s; }
+@keyframes bgm-wave {
+  0%, 100% { height: 5px; }
+  50% { height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .music[aria-checked='true'] .bars i { animation: none; height: 10px; }
+}
+
 /* GitHub star pill, top-right */
 .gh {
   display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px 9px 12px;
@@ -262,4 +283,5 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
 @media (max-width: 560px) {
   .gh { padding: 9px 12px; }
   .gh .label { display: none; }
+  .music .label { display: none; }
 }

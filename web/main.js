@@ -519,6 +519,71 @@ function closeQr() {
   $('qr-panel').hidden = true;
 }
 
+/* ---------- 背景音乐 ---------- */
+// 和小程序共用同一首曲子。浏览器不允许无手势自动播放时，等第一次点击或按键再补上。
+const BGM_URL = 'https://poetry-1510382527.cos.ap-chengdu.myqcloud.com/assets/xjcy.mp3';
+const BGM_KEY = 'shiyun:bgm';
+
+let bgm = null;
+let bgmUnlock = null;
+let bgmWanted = readBgmPref();
+
+function readBgmPref() {
+  try {
+    return localStorage.getItem(BGM_KEY) !== 'off';
+  } catch (err) {
+    return true; // 隐私模式没有存储：只影响"记住选择"，默认开着
+  }
+}
+
+function bgmEl() {
+  if (bgm) return bgm;
+  bgm = new Audio(BGM_URL);
+  bgm.loop = true;
+  bgm.preload = 'none';
+  bgm.addEventListener('error', () => console.warn('[bgm] 背景音乐加载失败：', BGM_URL));
+  return bgm;
+}
+
+function syncBgm() {
+  const btn = $('music');
+  btn.setAttribute('aria-checked', String(bgmWanted));
+  btn.title = bgmWanted ? '关闭背景音乐' : '开启背景音乐';
+}
+
+function playBgm() {
+  if (!bgmWanted) return;
+  const attempt = bgmEl().play();
+  if (attempt && attempt.catch) attempt.catch(() => armBgmUnlock());
+}
+
+/** 自动播放被拦下时挂一次性监听，用户第一次点击（音乐按钮本身除外）或按键时接着放。 */
+function armBgmUnlock() {
+  if (bgmUnlock) return;
+  const unlock = (e) => {
+    document.removeEventListener('pointerdown', unlock, true);
+    document.removeEventListener('keydown', unlock, true);
+    bgmUnlock = null;
+    if (e.target instanceof Element && e.target.closest('#music')) return;
+    playBgm();
+  };
+  bgmUnlock = unlock;
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('keydown', unlock, true);
+}
+
+function setBgm(on) {
+  bgmWanted = on;
+  try {
+    localStorage.setItem(BGM_KEY, on ? 'on' : 'off');
+  } catch (err) {
+    // 存不下就只在本次会话里生效。
+  }
+  syncBgm();
+  if (on) playBgm();
+  else if (bgm) bgm.pause();
+}
+
 /* ---------- 诗云模式 & 从云里捞诗 ---------- */
 
 function setCloud(on) {
@@ -776,6 +841,9 @@ async function main() {
   $('close').addEventListener('click', closeSheet);
   $('poet-bio').addEventListener('click', () => $('poet-bio').classList.toggle('open'));
   $('cloud').addEventListener('click', () => setCloud(!app.cloud));
+  $('music').addEventListener('click', () => setBgm(!bgmWanted));
+  syncBgm();
+  playBgm();
   $('fish-close').addEventListener('click', hideFish);
   $('qr').addEventListener('click', openQr);
   $('qr-close').addEventListener('click', closeQr);
@@ -842,8 +910,13 @@ async function main() {
   window.addEventListener('resize', syncBarHeight);
   if ('ResizeObserver' in window) new ResizeObserver(syncBarHeight).observe(document.querySelector('.bar'));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) app.engine.stop();
-    else app.engine.start();
+    if (document.hidden) {
+      app.engine.stop();
+      if (bgm) bgm.pause();
+    } else {
+      app.engine.start();
+      if (bgmWanted) playBgm();
+    }
   });
   applyHash();
 
