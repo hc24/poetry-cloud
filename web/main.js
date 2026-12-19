@@ -846,6 +846,7 @@ async function main() {
   playBgm();
   $('fish-close').addEventListener('click', hideFish);
   $('qr').addEventListener('click', openQr);
+  $('mini-tip').addEventListener('click', openQr);
   $('qr-close').addEventListener('click', closeQr);
   $('qr-panel').addEventListener('click', (e) => {
     if (e.target === $('qr-panel')) closeQr();

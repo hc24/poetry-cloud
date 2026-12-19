@@ -210,14 +210,25 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
 #fish-lines mark { background: none; color: var(--accent); text-shadow: 0 0 12px rgba(243, 213, 138, 0.55); }
 
 /* ---------- bottom chrome ---------- */
+/* 提示块挂在 .bottom-right 里：桌面用 fixed 钉到左下角，窄屏回到流里排在页脚上方 */
+.hintbox {
+  position: fixed; left: 22px; bottom: 16px; z-index: 12; display: flex; flex-direction: column;
+  align-items: flex-start; gap: 6px; pointer-events: none;
+}
 .hint {
-  position: fixed; left: 22px; bottom: 18px; z-index: 12; margin: 0; color: var(--muted); font-size: 11.5px;
-  letter-spacing: 0.04em; pointer-events: none;
+  margin: 0; color: var(--muted); font-size: 11.5px; letter-spacing: 0.04em; pointer-events: none;
 }
 .hint kbd {
   font-family: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 10.5px;
   color: #cfcade; background: rgba(255, 255, 255, 0.04);
 }
+.mini-tip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none;
+  color: rgba(243, 213, 138, 0.66); font-family: inherit; font-size: 11.5px; letter-spacing: 0.06em;
+  cursor: pointer; pointer-events: auto; transition: color 0.2s;
+}
+.mini-tip svg { flex: 0 0 auto; }
+.mini-tip:hover { color: var(--accent); }
 .bottom-right {
   position: fixed; right: 22px; bottom: 16px; z-index: 12; display: flex; flex-direction: column;
   align-items: flex-end; gap: 4px;
@@ -273,6 +284,8 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
   .sheet { left: 10px; right: 10px; width: auto; top: auto; height: min(66vh, 560px); bottom: 10px; padding: 0 18px 14px; }
   .bio { -webkit-line-clamp: 3; line-clamp: 3; }
   .hint { display: none; }
+  /* 窄屏没有鼠标操作可提示，小程序引导留在页面流里，居中排在页脚上方 */
+  .hintbox { position: static; }
   .fps { display: none; }
   .bottom-right { left: 12px; right: 12px; bottom: 8px; align-items: center; }
   .foot { font-size: 10px; align-items: center; text-align: center; }
