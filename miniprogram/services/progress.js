@@ -11,11 +11,11 @@ const POEM_LIMIT = 30000;
 const FAVORITE_LIMIT = 200;
 
 const DEFAULT_SKIN = 'midnight';
-/** Streak (best, in days) needed for each nebula skin. `midnight` is always available. */
+/** Number of distinct poems read needed for each nebula skin. `midnight` is always available. */
 const SKIN_UNLOCKS = [
-  { id: 'aurora', days: 7 },
-  { id: 'ember', days: 30 },
-  { id: 'violet', days: 100 },
+  { id: 'aurora', poems: 10 },
+  { id: 'ember', poems: 30 },
+  { id: 'violet', poems: 100 },
 ];
 
 /** Local calendar date as YYYY-MM-DD. */
@@ -142,6 +142,8 @@ function createProgress(options) {
   const today = () => dateKey(now());
 
   let state = normalize(storage.get(STORAGE_KEY));
+  // Migrate readers who already crossed a poem threshold before this rule existed.
+  if (unlockSkins().length) save();
   let version = 0;
   const listeners = [];
   let cache = { stars: null, version: -1, flags: null, byDynasty: null };
@@ -164,7 +166,7 @@ function createProgress(options) {
   function unlockSkins() {
     const added = [];
     for (const u of SKIN_UNLOCKS) {
-      if (state.streak.best >= u.days && !state.skins.unlocked.includes(u.id)) {
+      if (poemsReadCount() >= u.poems && !state.skins.unlocked.includes(u.id)) {
         state.skins.unlocked.push(u.id);
         added.push(u.id);
       }
@@ -197,12 +199,18 @@ function createProgress(options) {
    */
   function recordActivity(kind, date) {
     if (!ACTIVITY_KINDS.includes(kind)) return { changed: false, streak: effectiveStreak(), unlocked: [] };
+    // Poem-count unlocks can happen on a same-day repeat, before the streak early return.
+    const unlocked = unlockSkins();
+    if (unlocked.length) save();
     const day = isDateKey(date) ? date : today();
     const last = state.streak.lastActiveDate;
     if (last) {
       const gap = dayNumber(day) - dayNumber(last);
       // Same day: already counted. Earlier day (clock moved back): ignore rather than break the streak.
-      if (gap <= 0) return { changed: false, streak: effectiveStreak(), unlocked: [] };
+      if (gap <= 0) {
+        if (unlocked.length) notify({ type: 'unlock', skins: unlocked });
+        return { changed: false, streak: effectiveStreak(), unlocked };
+      }
       state.streak.current = gap === 1 ? state.streak.current + 1 : 1;
     } else {
       state.streak.current = 1;
@@ -210,7 +218,6 @@ function createProgress(options) {
     state.streak.lastActiveDate = day;
     state.streak.best = Math.max(state.streak.best, state.streak.current);
     state.streak.history = state.streak.history.concat(day).slice(-HISTORY_LIMIT);
-    const unlocked = unlockSkins();
     save();
     notify({ type: 'activity', kind, streak: state.streak.current });
     if (unlocked.length) notify({ type: 'unlock', skins: unlocked });
@@ -337,6 +344,7 @@ function createProgress(options) {
 
   /** Picks a skin the user has unlocked; returns false for locked or unknown ids. */
   function selectSkin(id) {
+    if (id !== DEFAULT_SKIN && !SKIN_UNLOCKS.some((u) => u.id === id)) return false;
     if (!state.skins.unlocked.includes(id)) return false;
     if (state.skins.selected === id) return true;
     state.skins.selected = id;
@@ -378,7 +386,7 @@ function createProgress(options) {
   }
 
   function getSummary() {
-    const unlockedDays = SKIN_UNLOCKS.find((u) => !state.skins.unlocked.includes(u.id)) || null;
+    const unlockedPoems = SKIN_UNLOCKS.find((u) => !state.skins.unlocked.includes(u.id)) || null;
     const dates = Object.values(state.read).filter(Boolean).sort();
     const g = state.game;
     const t = today();
@@ -395,7 +403,7 @@ function createProgress(options) {
         activeToday: state.streak.lastActiveDate === t,
         history: state.streak.history.slice(),
       },
-      skins: { unlocked: state.skins.unlocked.slice(), selected: state.skins.selected, next: unlockedDays ? Object.assign({}, unlockedDays) : null },
+      skins: { unlocked: state.skins.unlocked.slice(), selected: state.skins.selected, next: unlockedPoems ? Object.assign({}, unlockedPoems) : null },
       game: { plays: g.plays, correct: g.correct, total: g.total, bestRate: g.bestRate, lastDate: g.lastDate, today: Object.assign({ plays: 0, correct: 0, total: 0 }, g.days[t]) },
     };
   }

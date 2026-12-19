@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const MP = new URL('../miniprogram/', import.meta.url).pathname;
+const MP = fileURLToPath(new URL('../miniprogram/', import.meta.url));
 const read = (p) => readFileSync(MP + p, 'utf8');
 const B = require('../miniprogram/shared/bioClamp.js');
 

@@ -6,6 +6,9 @@
 const { fnv1a32 } = require('../shared/layout');
 const C = require('../shared/constants');
 const { segments } = require('../services/daily');
+const { getSelectedPack } = require('../data/index');
+const loader = require('../data/loader');
+const fzstd = require('../vendor/fzstd');
 
 const TOP = 12;
 const MAX_CLAUSE = 14;
@@ -13,8 +16,7 @@ const ANTHOLOGY = C.POEM_FLAG.TANG300 | C.POEM_FLAG.SONG300;
 const HAN = /\p{Script=Han}/u;
 
 /** Couplets of a poem as [clause, clause]; an odd last clause pairs with the one before it. */
-function couplets(poem) {
-  const segs = segments(poem.p || []);
+function couplets(poem, segs = segments(poem.p || [])) {
   const out = [];
   for (let i = 0; i < segs.length; i += 2) {
     const pair = i + 1 < segs.length ? [segs[i], segs[i + 1]] : i > 0 ? [segs[i - 1], segs[i]] : null;
@@ -48,14 +50,14 @@ function createFishIndex(allowedChars) {
     addPoems(poetIndex, poemList) {
       poets++;
       for (const poem of poemList) {
-        const count = segments(poem.p || []).length;
-        for (const cp of couplets(poem)) {
+        const segs = segments(poem.p || []);
+        for (const cp of couplets(poem, segs)) {
           const id = `${poetIndex}:${poem.i}:${cp.at}`;
           const idx = clauses.length;
-          clauses.push({ id, poetIndex, poemIndex: poem.i, title: poem.t, lines: cp.lines, score: scoreOf(poem, cp.lines, count) });
+          clauses.push({ id, poetIndex, poemIndex: poem.i, title: poem.t, lines: cp.lines, score: scoreOf(poem, cp.lines, segs.length) });
           const seen = new Set();
-          for (const ch of Array.from(cp.lines.join(''))) {
-            if (!HAN.test(ch) || !allowed.has(ch) || seen.has(ch)) continue;
+          for (const ch of cp.lines.join('')) {
+            if (!allowed.has(ch) || seen.has(ch) || !HAN.test(ch)) continue;
             seen.add(ch);
             let list = byChar.get(ch);
             if (!list) byChar.set(ch, (list = []));
@@ -93,6 +95,23 @@ async function buildFishIndex(o) {
     if ((n + 1) % every === 0) await yieldFn();
   }
   return index.finalize();
+}
+
+// The general offline reader prefers complete works, even with networking disabled.
+// Read only the bundled selection so downloads never increase the indexing workload.
+async function buildSelectedFishIndex({ stars, chars, yieldFn }) {
+  const bytes = await getSelectedPack();
+  const head = loader.decodePackHead(bytes);
+  return buildFishIndex({
+    stars,
+    chars,
+    yieldFn,
+    getPoems(i) {
+      const entry = head.find(stars.poetIdHash[i]);
+      if (!entry) throw new Error('Missing selected poet');
+      return loader.decodePoetFrame(fzstd.decompress(bytes.subarray(entry.frameOffset, entry.frameOffset + entry.frameBytes)));
+    },
+  });
 }
 
 /**
@@ -149,4 +168,4 @@ function highlightParts(text, ch) {
   return parts;
 }
 
-module.exports = { TOP, MAX_CLAUSE, couplets, createFishIndex, buildFishIndex, pickLine, pickLines, highlightParts };
+module.exports = { TOP, MAX_CLAUSE, couplets, createFishIndex, buildFishIndex, buildSelectedFishIndex, pickLine, pickLines, highlightParts };

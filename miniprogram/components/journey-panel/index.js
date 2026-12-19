@@ -32,8 +32,8 @@ function ringStyle(i, color, lit, total, m) {
 Component({
   properties: {
     open: { type: Boolean, value: false },
-    // Dynasties the star map is made of (7-bit mask). The legend below the rings is its second entry point.
-    filterMask: { type: Number, value: 0x7f },
+    // Dynasties the star map is made of (one bit each). The legend below the rings is its second entry point.
+    filterMask: { type: Number, value: C.ALL_DYNASTY_MASK },
   },
 
   data: {
@@ -57,7 +57,7 @@ Component({
       if (open) this.refresh();
     },
     filterMask(mask) {
-      this.setData({ chipOff: C.DYNASTIES.map((d) => !sel.hasDynasty(mask, d.code)) });
+      this.setData({ chipOff: C.DYNASTIES_BY_TIME.map((d) => !sel.hasDynasty(mask, d.code)) });
     },
   },
 
@@ -76,8 +76,9 @@ Component({
   methods: {
     refresh() {
       const stars = data.getStars();
+      if (!stars) return;
       const summary = progress.getSummary();
-      const by = progress.litCountByDynasty(stars);
+      const by = progress.litCountByDynasty(stars).sort((a, b) => C.DYNASTY_ORDER.indexOf(a.code) - C.DYNASTY_ORDER.indexOf(b.code));
       const rings = by.map((d, i) => {
         const dyn = C.DYNASTIES[d.code];
         return {
@@ -90,12 +91,13 @@ Component({
         };
       });
       const next = summary.skins.next;
-      const current = summary.streak.current;
-      let nextText = '今天读一首诗，星轨便亮起第一颗。';
+      const poemsRead = summary.poemsRead;
+      const streak = summary.streak.current;
+      let nextText = '读一首诗，离下一片星云就近一点。';
       if (next) {
-        const left = Math.max(1, next.days - current);
-        nextText = current > 0 ? `再连续 ${left} 天，解锁「${SKINS[next.id].name}」星云` : `连续 ${next.days} 天，解锁「${SKINS[next.id].name}」星云`;
-      } else if (current > 0) {
+        const left = Math.max(1, next.poems - poemsRead);
+        nextText = poemsRead > 0 ? `再读 ${left} 首，解锁「${SKINS[next.id].name}」星云` : `读满 ${next.poems} 首，解锁「${SKINS[next.id].name}」星云`;
+      } else if (poemsRead > 0) {
         nextText = '所有星云都已解锁。';
       }
       this.setData({
@@ -104,7 +106,7 @@ Component({
         totalText: formatInt(stars.count),
         rings,
         milestones: C_MILESTONES.map((n) => ({ n, reached: summary.litCount >= n })),
-        streak: { current, best: summary.streak.best },
+        streak: { current: streak, best: summary.streak.best },
         nextText,
         favCount: summary.favorites,
         skins: ORDER.map((id) => {
@@ -116,7 +118,7 @@ Component({
             name: skin.name,
             locked: !unlocked,
             selected: summary.skins.selected === id,
-            need: need ? need.days : 0,
+            need: need ? need.poems : 0,
             swatch: `background: radial-gradient(circle at 32% 30%, ${skin.swatch[1]}, ${skin.swatch[0]} 70%);`,
           };
         }),
@@ -129,7 +131,7 @@ Component({
       const skin = this.data.skins.find((s) => s.id === id);
       if (!skin) return;
       if (skin.locked) {
-        this.whisper(`连续 ${skin.need} 天后解锁「${skin.name}」`);
+        this.whisper(`读满 ${skin.need} 首诗后解锁「${skin.name}」`);
         return;
       }
       if (!progress.selectSkin(id)) return;

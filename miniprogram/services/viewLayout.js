@@ -1,5 +1,7 @@
 // Dynasty views of the star map: the layout code lives in the pkg-data subpackage and is loaded on first use.
-const ALL_MASK = 0x7f;
+const { ALL_DYNASTY_MASK } = require('../shared/constants');
+
+const ALL_MASK = ALL_DYNASTY_MASK;
 const CACHE_SIZE = 3;
 
 let lib = null;

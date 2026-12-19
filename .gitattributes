@@ -1,0 +1,6 @@
+# Generated base64 data modules (stars, relations, collections, poet-facts, ...)
+# are parsed byte-for-byte by tests. Force LF on checkout on every platform:
+# Windows core.autocrlf=true otherwise turns the trailing ";\n" into ";\r\n"
+# and breaks the strict base64-module regex in the test suite.
+miniprogram/data/**/*.js text eol=lf
+miniprogram/pkg-data/**/*.js text eol=lf

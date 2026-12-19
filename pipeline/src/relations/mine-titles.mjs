@@ -29,7 +29,7 @@ const SKIP_NAMES = new Set(['无名氏', '佚名', '不详', '失名', '阙名',
 const TITLE_LEAD = new Set(['丞', '监', '宰', '尉', '簿']);
 
 // Dynasty groups that can plausibly exchange poems with each other.
-const GROUP = { xianqin: 'X', hanwei: 'T', tang: 'T', wudai: 'T', song: 'S', yuan: 'S', qing: 'Q' };
+export const GROUP = { xianqin: 'X', hanwei: 'T', tang: 'T', wudai: 'T', song: 'S', yuan: 'S', qing: 'Q' };
 
 // Larger is more trustworthy: 姓+字 and full names of three or more characters are strong.
 const KIND = { ALIAS: 1, NAME: 2, NAME_LONG: 3, SURALIAS: 4 };
@@ -106,8 +106,9 @@ export function mineTitles(poems, poets, opts) {
   const pairs = new Map();
   const stats = { titles: 0, triggered: 0, hits: 0, ambiguous: 0 };
   for (const poem of poems) {
-    const ai = byName.get(poem.author);
-    if (ai === undefined) continue;
+    // The table knows exactly which poet owns this poem; fall back to the name only for old callers.
+    const ai = poem.authorIndex !== undefined ? poem.authorIndex : byName.get(poem.author);
+    if (ai === undefined || ai < 0 || ai >= poets.length || SKIP_NAMES.has(poets[ai].name)) continue;
     stats.titles++;
     const title = (poem.title || '').replace(/[\s\u3000]+/g, '');
     if (!title) continue;

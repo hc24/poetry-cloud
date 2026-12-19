@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createWxMock } from './support/wx-mock.mjs';
 import { installRuntime } from './support/mp-runtime.mjs';
 
 const require = createRequire(import.meta.url);
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MP = join(ROOT, 'miniprogram');
-const HAS_DATA = existsSync(join(MP, 'pkg-data', 'famous-selected.js')) && existsSync(join(MP, 'data', 'stars.js'));
+const HAS_DATA = existsSync(join(MP, 'pkg-data', 'famous-selected.js')) && existsSync(join(MP, 'pkg-data', 'stars.js'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
 const core = require(join(MP, 'services/gameCore.js'));

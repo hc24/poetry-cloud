@@ -3,6 +3,7 @@ const C = require('../../shared/constants');
 const data = require('../../data/index');
 const { getSearch } = require('../../services/search');
 const share = require('../../shared/share');
+const { loadCollections } = require('../../services/collections');
 
 const PAGE = 40;
 const FORM_OPTIONS = [C.FORM.WUJUE, C.FORM.QIJUE, C.FORM.WULV, C.FORM.QILV, C.FORM.WU_LONG, C.FORM.QI_LONG, C.FORM.WU_GU, C.FORM.QI_GU, C.FORM.SIYAN, C.FORM.ZAYAN].map(
@@ -37,7 +38,7 @@ Page({
     tabStep: 80,
     pageWidth: 375,
     query: '',
-    dynasties: C.DYNASTIES.map((d) => ({ code: d.code, name: d.name, color: d.color, on: false })),
+    dynasties: C.DYNASTIES_BY_TIME.map((d) => ({ code: d.code, name: d.name, color: d.color, on: false })),
     genres: GENRE_OPTIONS,
     genre: 0,
     forms: FORM_OPTIONS.map((f) => Object.assign({ on: false }, f)),
@@ -50,8 +51,12 @@ Page({
     poems: Object.assign(emptyList(), { missing: [] }),
   },
 
-  onLoad() {
-    this.stars = data.getStars();
+  async onLoad() {
+    try {
+      this.stars = await data.loadStars();
+    } catch (err) {
+      this.stars = null;
+    }
     this.search = getSearch();
     this.tokens = { poets: 0, poems: 0 };
     this.offsets = { poets: 0, poems: 0 };
@@ -185,8 +190,14 @@ Page({
   fetchPage(tab, token, reset) {
     const f = this.filters();
     if (tab === 'poets') {
-      const res = this.search.searchPoets(this.data.query, { dynasties: f.dynasties, offset: this.offsets.poets, limit: PAGE });
+      const res = this.search.searchPoets(this.data.query, { dynasties: f.dynasties, offset: this.offsets.poets - (reset ? 0 : this.extra || 0), limit: PAGE });
       this.applyPage(tab, token, reset, res.total, res.items.map((it) => this.poetItem(it)), []);
+      // 选本 / 主题 entries go on top (pkg-data merges them); `extra` keeps the paging offsets honest.
+      if (reset) {
+        this.extra = 0;
+        this.setData({ 'poets.extra': 0 });
+        loadCollections().then((c) => c && c.mergeSearch(this, token));
+      }
       return;
     }
     this.search
@@ -239,11 +250,11 @@ Page({
 
   /* ---------- navigation ---------- */
   openItem(e) {
-    const { poet, poem } = e.currentTarget.dataset;
+    const { poet, poem, col } = e.currentTarget.dataset;
     const payload = { poetIndex: Number(poet), from: 'search' };
     if (Number(poem) >= 0) payload.poemIndex = Number(poem);
     const channel = this.getOpenerEventChannel && this.getOpenerEventChannel();
-    if (channel && channel.emit) channel.emit('openPoet', payload);
+    if (channel && channel.emit) col ? channel.emit('openCollection', { id: col }) : channel.emit('openPoet', payload);
     wx.navigateBack();
   },
 

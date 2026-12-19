@@ -4,7 +4,7 @@
 // assigned by hash; poets are ranked by poem count (the star order), so the best-known sit at the core and
 // the long tail spreads outwards. Contract: docs/contracts.md section 11.
 
-const BASE_RADIUS = 106; // radius of the default layout (shared/layout.js GALAXY_RADIUS)
+const BASE_RADIUS = 113; // radius of the default layout (shared/layout.js GALAXY_RADIUS)
 const ARM_WIND = 2.3;
 const ARM_SCALE = 7;
 

@@ -214,3 +214,10 @@
 .safe {
   height: env(safe-area-inset-bottom);
 }
+
+.group {
+  padding: 24rpx 32rpx 8rpx;
+  font-size: 24rpx;
+  letter-spacing: 4rpx;
+  color: rgba(243, 213, 138, 0.8);
+}

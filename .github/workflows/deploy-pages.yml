@@ -1,0 +1,66 @@
+name: deploy-pages
+
+# 把 web/ 打包成静态站点，再用 GitHub Pages 发布。
+# 数据不入库：流水线现场跑 werneror + build:data 生成 dist/poetry/v2，再由 build:web 组装进站点。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时刻只允许一次发布；排队中的旧任务让位给最新提交。
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # 与 ci.yml 一致：zstd 版本决定每个数据文件的字节与 sha256。
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            pipeline/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix pipeline
+      - name: Cache upstream chinese-poetry files
+        uses: actions/cache@v4
+        with:
+          path: pipeline/.cache
+          key: chinese-poetry-${{ hashFiles('pipeline/source.lock.json') }}
+      - name: Expansion data (Werneror/Poetry, stage A)
+        run: npm run werneror
+      - name: Build data
+        run: npm run build:data
+      - name: Build site
+        run: npm run build:web
+      - uses: actions/configure-pages@v5
+        with:
+          # 首次运行时仓库还没开 Pages，允许流水线自己创建站点（需要 pages: write）。
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

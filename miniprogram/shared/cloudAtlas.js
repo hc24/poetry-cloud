@@ -10,9 +10,9 @@ const FONT = '"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC",
 /**
  * @param {(w: number, h: number) => any} createCanvas returns an object with getContext('2d')
  * @param {string} chars one glyph per code point, most frequent first
- * @returns {{width: number, height: number, pixels: Uint8Array, cols: number, rows: number, count: number}|null}
+ * Returns a draw function that resumes at the next glyph. Calling it without a limit finishes the atlas.
  */
-function renderAtlas(createCanvas, chars, options) {
+function createAtlasRenderer(createCanvas, chars, options) {
   const size = (options && options.size) || ATLAS_SIZE;
   const cell = (options && options.cell) || CELL;
   const cols = Math.floor(size / cell);
@@ -25,11 +25,21 @@ function renderAtlas(createCanvas, chars, options) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `${Math.round(cell * 0.72)}px ${FONT}`;
-  list.forEach((ch, i) => {
-    ctx.fillText(ch, (i % cols) * cell + cell / 2, Math.floor(i / cols) * cell + cell / 2 + cell * 0.04);
-  });
-  const data = ctx.getImageData(0, 0, size, size).data;
-  return { width: size, height: size, pixels: new Uint8Array(data.buffer, data.byteOffset, data.byteLength), cols, rows: cols, count: list.length };
+  let i = 0;
+  return (limit = list.length) => {
+    const end = Math.min(i + limit, list.length);
+    for (; i < end; i++) {
+      ctx.fillText(list[i], (i % cols) * cell + cell / 2, Math.floor(i / cols) * cell + cell / 2 + cell * 0.04);
+    }
+    if (i < list.length) return null;
+    const data = ctx.getImageData(0, 0, size, size).data;
+    return { width: size, height: size, pixels: new Uint8Array(data.buffer, data.byteOffset, data.byteLength), cols, rows: cols, count: list.length };
+  };
 }
 
-module.exports = { ATLAS_SIZE, CELL, renderAtlas };
+function renderAtlas(createCanvas, chars, options) {
+  const draw = createAtlasRenderer(createCanvas, chars, options);
+  return draw && draw();
+}
+
+module.exports = { ATLAS_SIZE, CELL, createAtlasRenderer, renderAtlas };

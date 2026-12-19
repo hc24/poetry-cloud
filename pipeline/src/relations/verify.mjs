@@ -6,7 +6,7 @@ import { fzstd } from '../contracts.mjs';
 import { decodeEdges, createIndex } from './runtime.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-export const EDGE_RANGE = [300, 1100];
+export const EDGE_RANGE = [1000, 12000];
 
 export async function verifyRelations(check, stars) {
   const text = await readFile(join(ROOT, 'miniprogram', 'pkg-data', 'relations.js'), 'utf8');

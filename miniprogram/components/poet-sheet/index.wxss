@@ -18,11 +18,65 @@
   padding: 0 40rpx 8rpx;
 }
 .handle-row {
+  position: relative;
   height: 64rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+.resize-btn {
+  position: absolute;
+  right: -14rpx;
+  top: 0;
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.resize-btn-pressed {
+  opacity: 0.55;
+}
+.resize-icon {
+  position: relative;
+  width: 30rpx;
+  height: 30rpx;
+}
+.resize-corner {
+  position: absolute;
+  width: 12rpx;
+  height: 12rpx;
+  border-color: rgba(236, 232, 244, 0.8);
+  border-style: solid;
+  border-width: 0;
+  box-sizing: border-box;
+}
+/* Expand: corners point outward toward top-right and bottom-left. */
+.resize-icon.expand .resize-corner.tr {
+  top: 2.5rpx;
+  right: 2.5rpx;
+  border-top-width: 4rpx;
+  border-right-width: 4rpx;
+}
+.resize-icon.expand .resize-corner.bl {
+  bottom: 2.5rpx;
+  left: 2.5rpx;
+  border-bottom-width: 4rpx;
+  border-left-width: 4rpx;
+}
+/* Shrink: corners point inward with compact, non-touching spacing. */
+.resize-icon.shrink .resize-corner.tr {
+  top: 1rpx;
+  right: 1rpx;
+  border-bottom-width: 4rpx;
+  border-left-width: 4rpx;
+}
+.resize-icon.shrink .resize-corner.bl {
+  bottom: 1rpx;
+  left: 1rpx;
+  border-top-width: 4rpx;
+  border-right-width: 4rpx;
 }
 .handle {
   width: 72rpx;
@@ -173,6 +227,10 @@
   letter-spacing: 4rpx;
   color: #f3d58a;
 }
+.bio-empty {
+  color: rgba(207, 202, 222, 0.5);
+  font-size: 24rpx;
+}
 .bio-more-pressed {
   opacity: 0.55;
 }
@@ -206,6 +264,17 @@
 .section-note {
   font-size: 22rpx;
   color: #6d6a80;
+}
+.col-bar {
+  margin-top: 16rpx;
+  display: flex;
+  justify-content: space-between;
+  font-size: 24rpx;
+  color: #f3d58a;
+}
+.col-all {
+  padding: 4rpx 0 4rpx 24rpx;
+  color: #8fc8ff;
 }
 .notice {
   margin-top: 20rpx;
@@ -303,7 +372,20 @@
   line-height: 2;
   color: #ece8f4;
 }
-.more,
+.more-btn {
+  margin: 28rpx auto 12rpx;
+  padding: 18rpx 40rpx;
+  width: fit-content;
+  border-radius: 36rpx;
+  border: 1rpx solid rgba(243, 213, 138, 0.45);
+  background: rgba(243, 213, 138, 0.08);
+  text-align: center;
+  font-size: 24rpx;
+  color: #f3d58a;
+}
+.more-btn-pressed {
+  opacity: 0.6;
+}
 .end {
   padding: 32rpx 0;
   text-align: center;
@@ -323,7 +405,85 @@
 .genre-fill.on{height:14rpx}
 .genre-fill.dim{opacity:.35}
 .genre-note{display:block;font-size:20rpx;color:#8f8ba3;min-height:28rpx;line-height:28rpx}
-.chars{margin-top:6rpx;display:flex;align-items:baseline;gap:20rpx}
+.chars{margin-top:8rpx;display:flex;align-items:center;flex-wrap:wrap;gap:14rpx}
 .facts-label{font-size:20rpx;color:#9a96ad}
-.char{font-size:36rpx;line-height:48rpx}
+.char{padding:4rpx 14rpx;border-radius:16rpx;border:1rpx solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-size:32rpx;line-height:44rpx;transition:opacity .2s ease-out,border-color .2s ease-out,background .2s ease-out}
+.char.on{border-color:rgba(243,213,138,.75);background:rgba(243,213,138,.16)}
+.char.dim{opacity:.42}
+.char-pressed{opacity:.65}
 .ident{margin-top:4rpx;font-size:22rpx;line-height:32rpx;color:#8f8ba3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.poem-filters {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  height: 64rpx;
+  padding: 0 22rpx;
+  border-radius: 32rpx;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1rpx solid rgba(255, 255, 255, 0.1);
+}
+.search-input {
+  flex: 1;
+  height: 64rpx;
+  font-size: 24rpx;
+  color: #ece8f4;
+}
+.search-placeholder {
+  color: #6d6a80;
+}
+.search-clear {
+  width: 44rpx;
+  height: 44rpx;
+  line-height: 44rpx;
+  text-align: center;
+  font-size: 32rpx;
+  color: #9a96ad;
+}
+.filter-scroll {
+  white-space: nowrap;
+  width: 100%;
+}
+.filter-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-right: 24rpx;
+}
+.filter-label {
+  font-size: 20rpx;
+  color: #8f8ba3;
+  flex-shrink: 0;
+}
+.filter-chip {
+  flex-shrink: 0;
+  height: 48rpx;
+  line-height: 46rpx;
+  padding: 0 20rpx;
+  border-radius: 24rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
+  font-size: 22rpx;
+  color: #b7b2c7;
+  box-sizing: border-box;
+}
+.filter-chip.on {
+  border-color: rgba(243, 213, 138, 0.65);
+  background: rgba(243, 213, 138, 0.14);
+  color: #f3d58a;
+}
+.filter-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 22rpx;
+  color: #9a96ad;
+}
+.filter-reset {
+  padding: 4rpx 0 4rpx 20rpx;
+  color: #8fc8ff;
+}

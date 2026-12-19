@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { createStaticServer } from '../preview/static-server.mjs';
+import { createStaticServer } from '../web/static-server.mjs';
 import { createWxMock } from './support/wx-mock.mjs';
 
 const require = createRequire(import.meta.url);
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist', 'poetry');
-const HAS_DATA = existsSync(join(DIST, 'v1', 'manifest.json'));
+const HAS_DATA = existsSync(join(DIST, `v${require('../miniprogram/shared/constants.js').DATA_VERSION}`, 'manifest.json'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
 const C = require('../miniprogram/shared/constants.js');
@@ -40,7 +41,7 @@ function makeStore({ url = baseUrl, storage = new Map(), dir, chunk = 1024 * 102
   const wx = createWxMock({ userDataPath, storage, onRequest });
   const store = createOfflineStore({
     wx,
-    config: { POETRY_BASE_URL: url, DATA_VERSION: 1, SMALL_PACK_MAX_BYTES: 5 * 1024 * 1024, RANGE_CHUNK_BYTES: chunk, SINGLE_CACHE_LIMIT_BYTES: 30 * 1024 * 1024 },
+    config: { POETRY_BASE_URL: url, DATA_VERSION: C.DATA_VERSION, SMALL_PACK_MAX_BYTES: 5 * 1024 * 1024, RANGE_CHUNK_BYTES: chunk, SINGLE_CACHE_LIMIT_BYTES: 30 * 1024 * 1024 },
     getStars: () => stars,
     getSelectedPack: async () => selectedPack,
     fzstd,
@@ -52,9 +53,9 @@ const indexOf = (name) => [...Array(stars.count).keys()].find((i) => stars.nameA
 
 before(async () => {
   if (!HAS_DATA) return;
-  stars = loader.parseStars(fzstd.decompress(readFileSync(join(DIST, 'v1/embedded/stars.bin.zst'))));
-  meta = loader.parseSearchMeta(fzstd.decompress(readFileSync(join(DIST, 'v1/embedded/search-meta.json.zst'))));
-  selectedPack = new Uint8Array(readFileSync(join(DIST, 'v1/packs/famous-selected.bin')));
+  stars = loader.parseStars(fzstd.decompress(readFileSync(join(DIST, `v${C.DATA_VERSION}/embedded/stars.bin.zst`))));
+  meta = loader.parseSearchMeta(fzstd.decompress(readFileSync(join(DIST, `v${C.DATA_VERSION}/embedded/search-meta.json.zst`))));
+  selectedPack = new Uint8Array(readFileSync(join(DIST, `v${C.DATA_VERSION}/packs/famous-selected.bin`)));
   server = createStaticServer({ mounts: { '/poetry/': DIST } });
   noRangeServer = createStaticServer({ mounts: { '/poetry/': DIST }, ranges: false });
   baseUrl = await listen(server);
@@ -86,7 +87,7 @@ test('downloads small (downloadFile) and large (Range) packs, verifies, reads by
   const { store } = makeStore({ onRequest: (o) => requests.push(o) });
   await store.init();
   const m = await store.getManifest();
-  assert.equal(m.dataVersion, 1);
+  assert.equal(m.dataVersion, C.DATA_VERSION);
   const masks = [];
   store.on('dynastymask', (e) => masks.push(e.mask));
 

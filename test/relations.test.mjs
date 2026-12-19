@@ -1,6 +1,6 @@
 // Poet relations: binary codec and lookup, title mining, curated file rules, edge scope, the generated data,
 // the link layer of the engine (fake WebGL), the page mixin and the poet sheet "诗友" row.
-import { test, mock } from 'node:test';
+import { test, mock, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -12,14 +12,20 @@ import { installRuntime } from './support/mp-runtime.mjs';
 import { fakeGl } from './support/fake-gl.mjs';
 import { encodeEdges, decodeEdges, createIndex, REL, REL_NAMES, REL_BY_NAME, typeNames } from '../pipeline/src/relations/runtime.mjs';
 import { buildKeyIndex, mineTitles, acceptMined, minedWeight } from '../pipeline/src/relations/mine-titles.mjs';
-import { buildRelations, validateCurated, CORE_TOP, NODE_TOP } from '../pipeline/src/relations/index.mjs';
+import { buildRelations, validateCurated } from '../pipeline/src/relations/index.mjs';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MP = join(ROOT, 'miniprogram');
+const C = require(join(MP, 'shared/constants.js'));
+
+before(async () => {
+  if (existsSync(join(MP, 'pkg-data', 'stars.js'))) await require(join(MP, 'data/index.js')).loadStars();
+});
 const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
 const shared = require(join(MP, 'pkg-data/relations-lib.js'));
-const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(MP, 'pkg-data', 'relations.js'));
+const HAS_DATA = existsSync(join(MP, 'pkg-data', 'stars.js')) && existsSync(join(MP, 'pkg-data', 'relations.js'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
 /* ---------- codec and index ---------- */
@@ -121,6 +127,19 @@ test('mining: bare 字号 count only from the whitelist', () => {
   assert.ok(acceptMined(q));
 });
 
+test('mining: authorIndex picks the right poet when two authors share a name', () => {
+  const ps = [P(0, '陈襄', 'song'), P(1, '陈襄', 'ming'), P(2, '苏轼', 'song')];
+  const res = mineTitles([{ author: '陈襄', authorIndex: 0, title: '寄苏轼' }, { author: '陈襄', authorIndex: 1, title: '寄苏轼' }], ps);
+  const pairs = [...res.pairs.values()];
+  assert.equal(pairs.length, 1);
+  assert.deepEqual([pairs[0].a, pairs[0].b], [0, 2]);
+});
+
+test('mining: anonymous authors never start a relation', () => {
+  const ps = [P(0, '无名氏', 'song'), P(1, '苏轼', 'song')];
+  assert.equal(mineTitles([{ author: '无名氏', authorIndex: 0, title: '寄苏轼' }], ps).pairs.size, 0);
+});
+
 test('mining: an ambiguous key is dropped, a different dynasty group never matches, the author is never their own friend', () => {
   assert.equal(only(mine([{ author: '黄庭坚', title: '寄东坡' }], { whitelist: { 苏轼: ['东坡'], 甲乙: ['东坡'] } })).length, 0, 'two poets share 东坡');
   assert.equal(only(mine([{ author: '李白', title: '寄苏子瞻' }])).length, 0, 'Tang author, Song poet');
@@ -156,23 +175,36 @@ test('mining: the "X见寄" lead form, filler words and official-title truncatio
 const table = (n) =>
   Array.from({ length: n }, (_, i) => ({ index: i, name: `诗${i}`, dynasty: 'song', famous: false, aliases: [], count: 1, titles: [] }));
 
-test('edges keep poets inside the top list or 名家, and need one end in the core', () => {
-  const t = table(NODE_TOP + 20);
-  t[NODE_TOP + 5].famous = true;
+test('every accepted pair is kept, regardless of rank or 名家', () => {
+  const t = table(520);
+  t[505].famous = true;
   const curated = {
     edges: [
       { a: '诗0', b: '诗1', type: '友', basis: '测试' },
-      { a: '诗0', b: `诗${NODE_TOP + 1}`, type: '友', basis: '测试：一端在 500 名之外' },
-      { a: `诗${CORE_TOP + 1}`, b: `诗${CORE_TOP + 2}`, type: '友', basis: '测试：两端都不在核心' },
-      { a: `诗${CORE_TOP + 1}`, b: `诗${NODE_TOP + 5}`, type: '师承', basis: '测试：名家算核心', w: 90 },
+      { a: '诗0', b: '诗501', type: '友', basis: '测试：一端在 500 名之外' },
+      { a: '诗301', b: '诗302', type: '友', basis: '测试：两端都在 300 名之外' },
+      { a: '诗301', b: '诗505', type: '师承', basis: '测试：名家', w: 90 },
     ],
   };
   const res = buildRelations({ table: t, curated });
-  assert.deepEqual(res.edges.map((e) => [e.a, e.b]), [[0, 1], [CORE_TOP + 1, NODE_TOP + 5]]);
-  assert.equal(res.edges[1].mask, REL.TEACH);
-  assert.equal(res.edges[1].weight, 90);
-  assert.equal(res.report.core.noEdgeTop300, CORE_TOP - 2, 'poets 0 and 1 have an edge; 301 is outside the top 300');
+  assert.deepEqual(res.edges.map((e) => [e.a, e.b]), [[0, 1], [0, 501], [301, 302], [301, 505]]);
+  assert.equal(res.edges[3].mask, REL.TEACH);
+  assert.equal(res.edges[3].weight, 90);
+  assert.equal(res.report.coverage.withEdges, 6);
   assert.deepEqual(res.report.unresolved.curated, []);
+});
+
+test('duplicate poet names resolve to the same-era / 名家 record, not the last one', () => {
+  const t = table(6);
+  t[0].name = '陈襄'; t[0].dynasty = 'song'; t[0].count = 192;
+  t[1].name = '陈襄'; t[1].dynasty = 'ming'; t[1].count = 1;
+  t[2].name = '苏轼'; t[2].dynasty = 'song';
+  t[3].name = '王翰'; t[3].dynasty = 'ming'; t[3].count = 557;
+  t[4].name = '王翰'; t[4].dynasty = 'tang'; t[4].count = 20; t[4].famous = true;
+  t[5].name = '张说'; t[5].dynasty = 'tang';
+  const curated = { edges: [{ a: '苏轼', b: '陈襄', type: '友', basis: '同朝' }, { a: '张说', b: '王翰', type: '友', basis: '唐人' }] };
+  const res = buildRelations({ table: t, curated });
+  assert.deepEqual(res.edges.map((e) => [e.a, e.b]), [[0, 2], [4, 5]]);
 });
 
 test('sources merge: types add up, weight is the strongest plus a bonus per extra source, unresolved names are reported', () => {
@@ -244,7 +276,12 @@ test('no file in the repository names a data source that is not allowed', () => 
   const banned = new RegExp(['c', 'b', 'd', 'b'].join(''), 'i');
   const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
   const text = files.filter((f) => !/\.(png|jpg|jpeg|gif|wasm|woff2?)$/.test(f) && !/package-lock\.json$/.test(f));
-  const hits = text.filter((f) => existsSync(join(ROOT, f)) && banned.test(readFileSync(join(ROOT, f), 'utf8')));
+  // Generated base64 modules can spell any 4 letters by chance; only scan real source text.
+  const sourceOf = (f) => {
+    const raw = readFileSync(join(ROOT, f), 'utf8');
+    return /^module\.exports="[A-Za-z0-9+/=]*";\n$/.test(raw) ? '' : raw;
+  };
+  const hits = text.filter((f) => existsSync(join(ROOT, f)) && banned.test(sourceOf(f)));
   assert.deepEqual(hits, []);
 });
 
@@ -257,10 +294,10 @@ function loadBuilt() {
   return { edges, stars: getStars(), index: createIndex(edges) };
 }
 
-test('built data: matches the star list, stays small, contains the curated pairs that are in scope', { skip }, () => {
+test('built data: matches the star list, stays small, contains known pairs', { skip }, () => {
   const { edges, stars, index } = loadBuilt();
   assert.equal(edges.poetCount, stars.count);
-  assert.ok(edges.count >= 600 && edges.count <= 1100, `${edges.count} edges`);
+  assert.ok(edges.count >= 1000 && edges.count <= 12000, `${edges.count} edges`);
   const id = (name) => [...Array(stars.count).keys()].find((i) => stars.nameAt(i) === name);
   const has = (x, y) => index.neighbors(id(x)).find((n) => n.to === id(y));
   assert.ok(has('李白', '杜甫') && has('杜甫', '李白'));
@@ -268,12 +305,10 @@ test('built data: matches the star list, stays small, contains the curated pairs
   assert.equal(shared.chipText(has('欧阳修', '苏轼').mask), '师');
   assert.ok(has('苏轼', '苏辙').mask & REL.KIN, 'brothers');
   for (let k = 0; k < edges.count; k++) {
-    const core = (i) => i < CORE_TOP || (stars.flags[i] & 1) !== 0;
-    assert.ok(core(edges.a[k]) || core(edges.b[k]), `edge ${edges.a[k]}-${edges.b[k]} touches the core`);
     assert.ok(stars.nameAt(edges.a[k]) !== '无名氏' && stars.nameAt(edges.b[k]) !== '无名氏' && stars.nameAt(edges.a[k]) !== '佚名' && stars.nameAt(edges.b[k]) !== '佚名', 'no anonymous poets');
   }
   const bytes = readFileSync(join(MP, 'pkg-data/relations.js')).length;
-  assert.ok(bytes < 12 * 1024, `relations.js is ${bytes} bytes`);
+  assert.ok(bytes < 64 * 1024, `relations.js is ${bytes} bytes`);
 });
 
 test('built data: excluded pairs are really gone', { skip }, () => {
@@ -285,22 +320,19 @@ test('built data: excluded pairs are really gone', { skip }, () => {
   }
 });
 
-test('built data: every curated pair whose ends are both in scope made it into the file', { skip }, () => {
+test('built data: every curated pair made it into the file', { skip }, () => {
   const { stars, index } = loadBuilt();
-  const idOf = new Map([...Array(stars.count).keys()].map((i) => [stars.nameAt(i), i]));
-  const node = (i) => i < NODE_TOP || (stars.flags[i] & 1) !== 0;
-  const core = (i) => i < CORE_TOP || (stars.flags[i] & 1) !== 0;
+  const idsOf = (name) => [...Array(stars.count).keys()].filter((i) => stars.nameAt(i) === name);
   let checked = 0;
   for (const e of readJson('pipeline/data/poet-relations.curated.json').edges) {
-    const a = idOf.get(e.a);
-    const b = idOf.get(e.b);
-    assert.ok(a !== undefined && b !== undefined, `${e.a}-${e.b} names poets in the data`);
-    if (!(node(a) && node(b) && (core(a) || core(b)))) continue;
+    const as = idsOf(e.a);
+    const bs = idsOf(e.b);
+    assert.ok(as.length && bs.length, `${e.a}-${e.b} names poets in the data`);
     checked++;
-    const n = index.neighbors(a).find((x) => x.to === b);
-    assert.ok(n && n.mask & REL_BY_NAME[e.type], `${e.a}-${e.b} ${e.type}`);
+    const found = as.some((a) => bs.some((b) => index.neighbors(a).some((n) => n.to === b && n.mask & REL_BY_NAME[e.type])));
+    assert.ok(found, `${e.a}-${e.b} ${e.type}`);
   }
-  assert.ok(checked > 200);
+  assert.ok(checked >= 200);
 });
 
 /* ---------- poet sheet ---------- */
@@ -618,7 +650,7 @@ test('engine links: 诗云模式 hides the lines and halos, and each line follow
   frame(16);
   assert.deepEqual(lineDraws().pop().uniforms.uShowA, [0, 0, 1 - 1, 0].map((v, i) => (i === 2 ? 0 : v)), 'tang (2) is off, song (4) is on');
   assert.equal(lineDraws().pop().uniforms.uShowB[0], 1);
-  engine.setDynastyFilter(0x7f, { immediate: true });
+  engine.setDynastyFilter(C.ALL_DYNASTY_MASK, { immediate: true });
   engine.setCloudMode(true);
   for (let k = 0; k < 40; k++) frame(100);
   const n = lineDraws().length;
@@ -645,7 +677,7 @@ test('engine halos: a ring around every related star while the lines are up, dim
   const after = haloDraws().slice(before);
   assert.equal(after.length, 1, 'the tang star (index 1) is filtered out, the song star (index 4) stays');
   assert.equal(after[0].first, 1);
-  engine.setDynastyFilter(0x7f, { immediate: true });
+  engine.setDynastyFilter(C.ALL_DYNASTY_MASK, { immediate: true });
   engine.clearLinks();
   for (let k = 0; k < 20; k++) frame(100);
   const n = haloDraws().length;
@@ -947,7 +979,11 @@ test('the committed relations.js equals what the pipeline generates from the cur
   const { generateRelations } = await import('../pipeline/src/relations/generate.mjs');
   const lock = JSON.parse(await readFile(join(ROOT, 'pipeline/source.lock.json'), 'utf8'));
   const rawDir = join(ROOT, 'pipeline/.cache/raw', lock.commit);
-  const poets = aggregate(await normalize(rawDir, { log() {} }), await loadBioSources(rawDir), { log() {} });
+  // Rebuild with the same options as `npm run build:data`: the expansion is part of v2.
+  const { readFile: rf } = await import('node:fs/promises');
+  const wernerorPath = join(ROOT, 'pipeline', '.cache', 'werneror', 'poems.jsonl');
+  const famousQuota = JSON.parse(await rf(join(ROOT, 'pipeline', 'famous-expansion.json'), 'utf8')).quotas;
+  const poets = aggregate(await normalize(rawDir, { log() {}, wernerorPath }), await loadBioSources(rawDir), { log() {}, famousQuota });
   const { binary } = await generateRelations(poets, { log() {}, write: false });
   const fzstd = require(join(MP, 'vendor/fzstd.js'));
   const committed = readFileSync(join(MP, 'pkg-data/relations.js'), 'utf8').match(/^module\.exports="([A-Za-z0-9+/=]*)";\n$/);

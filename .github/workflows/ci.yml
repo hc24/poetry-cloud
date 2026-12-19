@@ -11,7 +11,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      # Stage A of the data build (npm run werneror) and the build itself hold the whole corpus in memory.
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,6 +34,8 @@ jobs:
         with:
           path: pipeline/.cache
           key: chinese-poetry-${{ hashFiles('pipeline/source.lock.json') }}
+      - name: Expansion data (Werneror/Poetry, stage A)
+        run: npm run werneror
       - name: Build data
         run: npm run build:data
       - name: Typecheck (needs the generated data modules)

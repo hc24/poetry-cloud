@@ -1,7 +1,8 @@
 // Verifies dist/poetry/v{N}/ against the contracts. Exit code 1 on any failure.
 import { readFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { constants, formats, loader, fzstd } from './contracts.mjs';
 import { sha256 } from './encode.mjs';
@@ -15,13 +16,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = join(ROOT, 'dist', 'poetry', `v${constants.DATA_VERSION}`);
 const { FORM, POET_FLAG } = constants;
 
-// Same pinned commit => identical counts. Update together with source.lock.json.
-const EXPECTED = {
-  poems: 344991,
-  poets: 13441,
-  forms: { [FORM.QIJUE]: 83434, [FORM.QILV]: 68587, [FORM.WULV]: 60573, [FORM.WUJUE]: 17137, [FORM.SIYAN]: 4989 },
-};
-// WeChat limit is 2MB per package; keep headroom for growth.
+// Counts live in the manifest now: a rebuild after a data expansion is a deliberate act,
+// and the guards that matter are the invariants below (sums, uniqueness, sampled frames).
+// WeChat limit is 2MB per package; keep headroom for growth. stars.js lives in pkg-data
+// since v2 (the expansion doubled it), which keeps the main package at ~500KB.
 const MAIN_PACKAGE_LIMIT = 600 * 1024;
 const PKG_DATA_LIMIT = 1900 * 1024;
 
@@ -32,7 +30,9 @@ async function packageBytes(dir, include) {
   for (const entry of await readdir(dir, { withFileTypes: true, recursive: true })) {
     if (!entry.isFile()) continue;
     const p = join(entry.parentPath || entry.path, entry.name);
-    if (p.endsWith('.md') || p.endsWith('.d.ts') || !include(p)) continue;
+    // Predicates match on posix separators so the check behaves the same on Windows.
+    const rel = p.split(sep).join('/');
+    if (rel.endsWith('.md') || rel.endsWith('.d.ts') || !include(rel)) continue;
     total += (await stat(p)).size;
   }
   return total;
@@ -67,9 +67,9 @@ async function main() {
   const validate = ajv.compile(JSON.parse(await readFile(join(ROOT, 'pipeline', 'schema', 'manifest.schema.json'), 'utf8')));
   check(validate(manifest), `manifest matches schema ${validate.errors ? JSON.stringify(validate.errors) : ''}`);
   const committed = await readFile(join(ROOT, 'manifests', `v${constants.DATA_VERSION}.json`), 'utf8').catch(() => '');
-  check(committed === JSON.stringify(manifest, null, 2) + '\n', 'manifests/v1.json equals dist manifest');
-  check(manifest.totals.poems === EXPECTED.poems, `poem total ${manifest.totals.poems} == ${EXPECTED.poems}`);
-  check(manifest.totals.poets === EXPECTED.poets, `poet total ${manifest.totals.poets} == ${EXPECTED.poets}`);
+  // Compare on normalized line endings: git may check the file out with CRLF on Windows.
+  check(committed.replace(/\r\n/g, '\n') === JSON.stringify(manifest, null, 2) + '\n', `manifests/v${constants.DATA_VERSION}.json equals dist manifest`);
+  check(manifest.totals.poems > 0 && manifest.totals.poets > 0, `manifest totals: ${manifest.totals.poets} poets / ${manifest.totals.poems} poems`);
 
   const files = { ...manifest.embedded };
   for (const p of manifest.packs) files[p.id] = p;
@@ -143,9 +143,10 @@ async function main() {
       }
     }
   }
-  for (const [form, n] of Object.entries(EXPECTED.forms)) {
-    check(forms[form] === n, `form ${constants.FORM_NAMES[form]}: ${forms[form]} == ${n}`);
-  }
+  let classified = 0;
+  for (const [, n] of Object.entries(forms)) classified += n;
+  check(classified === manifest.totals.poems, `every poem in a dynasty pack is classified: ${classified} == ${manifest.totals.poems}`);
+  for (const form of Object.keys(forms)) check(constants.FORM_NAMES[form] !== undefined, `form ${form} is a known code`);
 
   const singlesDir = join(DIST, 'poets');
   let singlesCount = 0;
@@ -158,10 +159,21 @@ async function main() {
   check(singlesCount === manifest.singles.count, `single poet files: ${singlesCount}`);
 
   await verifyRelations(check, stars);
+  {
+    const b64 = (await readFile(join(ROOT, 'miniprogram/pkg-data/collections.js'), 'utf8')).match(/^module\.exports="([A-Za-z0-9+/=]*)";\n$/);
+    check(!!b64, 'collections.js is a base64 module');
+    const payload = JSON.parse(Buffer.from(fzstd.decompress(Buffer.from(b64[1], 'base64'))).toString('utf8'));
+    check(payload.n === stars.count, `collections: built for ${payload.n} poets == star count ${stars.count}`);
+    check(payload.sets.length >= 20 && payload.sets.every((s) => s.poets > 0), `collections: ${payload.sets.length} sets, none empty`);
+  }
 
   const b64 = (n) => Math.ceil(n / 3) * 4;
-  const mainData = (await stat(join(ROOT, 'miniprogram/data/stars.js'))).size + (await stat(join(ROOT, 'miniprogram/data/search-meta.js'))).size;
-  check(mainData === b64(manifest.embedded.stars.bytes) + b64(manifest.embedded.searchMeta.bytes) + 2 * 'module.exports="";\n'.length, 'main package data modules match the manifest');
+  const moduleTail = 'module.exports="";\n'.length;
+  const mainData = (await stat(join(ROOT, 'miniprogram/data/search-meta.js'))).size;
+  check(mainData === b64(manifest.embedded.searchMeta.bytes) + moduleTail, 'main package data modules match the manifest');
+  const pkgStars = (await stat(join(ROOT, 'miniprogram/pkg-data/stars.js'))).size;
+  check(pkgStars === b64(manifest.embedded.stars.bytes) + moduleTail, 'pkg-data stars module matches the manifest');
+  check(!existsSync(join(ROOT, 'miniprogram/data/stars.js')), 'stars.js is not in the main package');
   const mainBytes = await packageBytes(join(ROOT, 'miniprogram'), (p) => !p.includes('/pkg-data/'));
   const pkgBytes = await packageBytes(join(ROOT, 'miniprogram', 'pkg-data'), () => true);
   check(mainBytes <= MAIN_PACKAGE_LIMIT, `main package ${(mainBytes / 1024).toFixed(0)}KB <= ${MAIN_PACKAGE_LIMIT / 1024}KB`);

@@ -13,6 +13,7 @@
     "fish-card": "/components/fish-card/index",
     "fav-entry": "/components/fav-entry/index",
     "favorites-panel": "/components/favorites-panel/index",
-    "dynasty-filter": "/components/dynasty-filter/index"
+    "dynasty-filter": "/components/dynasty-filter/index",
+    "bgm-toggle": "/components/bgm-toggle/index"
   }
 }

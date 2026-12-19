@@ -9,9 +9,10 @@ import { createRequire } from 'node:module';
 import { createWxMock } from './support/wx-mock.mjs';
 import { installRuntime } from './support/mp-runtime.mjs';
 import { fakeGl } from './support/fake-gl.mjs';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MP = join(ROOT, 'miniprogram');
 const read = (p) => readFileSync(join(MP, p), 'utf8');
 const T = require('../miniprogram/shared/sheetTiers.js');
@@ -135,7 +136,8 @@ test('the sheet component keeps its tier across poets, resets on close, and tell
   assert.equal(sheet.data.open, false);
 });
 
-const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(MP, 'pkg-data', 'relations.js'));
+const HAS_DATA = existsSync(join(MP, 'pkg-data', 'stars.js')) && existsSync(join(MP, 'pkg-data', 'relations.js'));
+
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
 let dir;
@@ -156,7 +158,9 @@ before(async () => {
     getAccountInfoSync: () => ({ miniProgram: { envVersion: 'release' } }),
   });
   installRuntime(wx);
-  stars = require(join(MP, 'data/index.js')).getStars();
+  const data = require(join(MP, 'data/index.js'));
+  await data.loadStars();
+  stars = data.getStars();
   relationsIndex = await require(join(MP, 'services/relations.js')).loadRelations();
 });
 

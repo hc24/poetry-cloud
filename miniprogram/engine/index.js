@@ -1,7 +1,7 @@
 // Star map engine. Platform-agnostic: no wx / window / document in this directory.
 // Contract: docs/contracts.md section 9, types Engine / EngineHost / EngineOptions.
 
-const { DYNASTIES } = require('../shared/constants');
+const { DYNASTIES, DYNASTY_ORDER } = require('../shared/constants');
 const { BANDS, GALAXY_RADIUS } = require('../shared/layout');
 const M = require('./math');
 const { STAR_VS, STAR_FS, RING_VS, RING_FS, CLOUD_VS, CLOUD_FS } = require('./shaders');
@@ -17,7 +17,7 @@ const { createLinkLayer, LINK_SETTLE_MS } = require('./links');
 const LAYOUT_MS = 1300;
 const LOW_QUALITY_STARS = 4000;
 const DUST_COUNT = 6000;
-const DUST_SLOT = 7;
+const DUST_SLOT = DYNASTIES.length; // dust sits just outside the dynasty slots
 const DIM_LEVEL = 0.12;
 const UNLIT_LEVEL = 0.55;
 const LIGHT_UP_MS = 1400;
@@ -70,8 +70,8 @@ function buildDust(palette) {
     pos[i * 3] = Math.cos(theta) * r;
     pos[i * 3 + 1] = (rand() - 0.5) * (2 + 8 * Math.exp(-r / 20));
     pos[i * 3 + 2] = Math.sin(theta) * r;
-    let band = BANDS.findIndex((b) => r < b[1]);
-    if (band < 0) band = BANDS.length - 1;
+    let band = DYNASTY_ORDER.find((code) => r < BANDS[code][1]);
+    if (band === undefined) band = 6;
     const c = rgb[band];
     const k = 0.1 + 0.08 * rand();
     col[i * 3] = c[0] * k;
@@ -111,6 +111,7 @@ function createEngine(host, options) {
   const starColors = buildStarColors(stars, palette);
   const dynAttr = new Float32Array(stars.count);
   for (let i = 0; i < stars.count; i++) dynAttr[i] = stars.dynasty[i];
+  const memValues = new Float32Array(stars.count);
   const buffers = {
     pos: createBuffer(gl, stars.positions),
     color: createBuffer(gl, starColors),
@@ -118,6 +119,7 @@ function createEngine(host, options) {
     seed: createBuffer(gl, stars.seeds),
     dyn: createBuffer(gl, dynAttr),
     lit: gl.createBuffer(),
+    off: createBuffer(gl, memValues),
   };
   const litValues = new Float32Array(stars.count);
   const litOne = new Float32Array(1);
@@ -138,7 +140,7 @@ function createEngine(host, options) {
   const ringPos = new Float32Array(3);
   const ringBuffer = gl.createBuffer();
 
-  const dim = new Float32Array(8).fill(1);
+  const dim = new Float32Array(DYNASTIES.length + 1).fill(1);
   let unlitLevel = 1;
   let tint = [1, 1, 1];
   let clearColor = CLEAR_COLOR;
@@ -152,7 +154,7 @@ function createEngine(host, options) {
   const sizeMul = { from: 1, to: 1 };
   let viewBuffer = null;
 
-  // 诗云模式: a layer of character sprites, built lazily on first use and skipped entirely while off.
+  // Character sprites are prepared with the atlas and drawn only while the cloud is visible.
   const cloudCtl = cloudLogic.createCloudController();
   const cloud = {
     particles: null,
@@ -215,6 +217,7 @@ function createEngine(host, options) {
     bindAttrib(gl, starProg.attribs.aSeed, set.seed, 1);
     bindAttrib(gl, starProg.attribs.aDyn, set.dyn, 1);
     bindAttrib(gl, starProg.attribs.aLit, set.lit, 1);
+    bindAttrib(gl, starProg.attribs.aOff, set.off || set.lit, 1);
   }
 
   function render(now) {
@@ -692,6 +695,11 @@ function createEngine(host, options) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.lit);
       gl.bufferData(gl.ARRAY_BUFFER, litValues, gl.DYNAMIC_DRAW);
     },
+    setMemberStars(flags) {
+      for (let i = 0; i < stars.count; i++) memValues[i] = flags && !flags[i] ? 1 : 0;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.off);
+      gl.bufferData(gl.ARRAY_BUFFER, memValues, gl.DYNAMIC_DRAW);
+    },
     /** Fade star i from dim to lit over about 1.4 s (needs setLitStars first). */
     lightUp(i) {
       if (i < 0 || i >= stars.count || unlitLevel === 1 || litValues[i] >= 1 || lightingUp.has(i)) return;
@@ -703,11 +711,11 @@ function createEngine(host, options) {
      * brighter nuclei), false gathers it back. Transitions run about 2.6 s and can be reversed midway.
      */
     setCloudMode(on) {
+      if (on) ensureCloud();
       cloudCtl.setTarget(!!on, host.now());
       filter.setSuspended(!!on);
       applyLayout(false);
       if (!on) cloud.pickTarget = 0;
-      if (on) ensureCloud();
     },
     /** Glyph atlas as raw RGBA bytes (alpha = glyph). Without one the cloud draws soft dots instead of characters. */
     setCloudAtlas(atlas) {
@@ -732,6 +740,7 @@ function createEngine(host, options) {
         }
       }
       cloud.dirty = true;
+      if (cloud.atlas) ensureCloud();
     },
     /** Index of the character particle nearest to (x, y) CSS px, or -1. Only while the cloud is formed and has an atlas. */
     pickCloud(x, y, radiusPx) {
@@ -779,7 +788,7 @@ function createEngine(host, options) {
       filter.setMask(mask, !!opts.immediate);
     },
     getDynastyFilter() {
-      return { mask: filter.getMask(), show: Array.from(filter.show.subarray(0, 7)) };
+      return { mask: filter.getMask(), show: Array.from(filter.show.subarray(0, DYNASTIES.length)) };
     },
     /** Whether the poet's dynasty is shown (and not still mostly faded out). */
     isPoetVisible(i) {
@@ -797,7 +806,7 @@ function createEngine(host, options) {
     },
     layoutMs: LAYOUT_MS,
     setDynastyHighlight(mask) {
-      for (let d = 0; d < 7; d++) dim[d] = mask & (1 << d) ? 1 : DIM_LEVEL;
+      for (let d = 0; d < DYNASTIES.length; d++) dim[d] = mask & (1 << d) ? 1 : DIM_LEVEL;
       dim[DUST_SLOT] = 1;
     },
     setQuality(q) {

@@ -3,16 +3,17 @@
 // Mixed into Page() like journey.js.
 const progress = require('../../services/progress');
 const { CLOUD_CHARS } = require('../../shared/cloud-chars');
-const { renderAtlas } = require('../../shared/cloudAtlas');
+const { createAtlasRenderer } = require('../../shared/cloudAtlas');
+const { TRANSITION_MS } = require('../../shared/cloud');
 const { describeQuatrains, cloudLine } = require('../../shared/quatrain');
 const { createFishPrefs } = require('../../services/fishPrefs');
 const share = require('../../shared/share');
 const C = require('../../shared/constants');
-const { getOfflineStore } = require('../../services/offlineStore');
 const { getSkin } = require('../../shared/skins');
 const { dateLabel } = require('../../shared/poster');
 
 const HIDE_COUNTER_MS = 1700;
+const GLYPHS_PER_FRAME = 32;
 
 const cloudData = {
   cloudOn: false,
@@ -35,7 +36,7 @@ const cloudData = {
   fishHaptic: true,
 };
 
-// The fishing code (character index, line picking) is in the data subpackage and loads when the cloud is first shown.
+// The fishing code lives in the data subpackage and is not needed to animate the cloud.
 function loadFishing() {
   return typeof require.async === 'function' ? require.async('../../pkg-data/fishing.js') : Promise.resolve(require('../../pkg-data/fishing.js'));
 }
@@ -58,35 +59,56 @@ const cloudMethods = {
     this.setData({ fishHaptic: this.fishPrefs.haptic(), favCount: progress.getSummary().favorites });
   },
 
+  cloudReady() {
+    this.cloudAtlasTried = false;
+    const step = () => {
+      this.cloudAtlasFrame = null;
+      this.ensureCloudAtlas(GLYPHS_PER_FRAME);
+      if (this.drawCloudAtlas) this.cloudAtlasFrame = this.canvas.requestAnimationFrame(step);
+    };
+    this.cloudAtlasFrame = this.canvas.requestAnimationFrame(step);
+  },
+
   cloudUnload() {
+    if (this.cloudAtlasFrame != null) this.canvas.cancelAnimationFrame(this.cloudAtlasFrame);
+    this.drawCloudAtlas = null;
+    this.fishToken += 1;
+    clearTimeout(this.fishIndexTimer);
     clearTimeout(this.cloudHideTimer);
     clearTimeout(this.fishTipTimer);
     clearTimeout(this.fishReadTimer);
     clearTimeout(this.fishSwipeTimer);
   },
 
-  /** Renders the glyph atlas once, on first use: 256 characters on an offscreen canvas, uploaded as raw bytes. */
-  ensureCloudAtlas() {
+  /** Warm up across frames; an early tap finishes only the remaining glyphs before the transition starts. */
+  ensureCloudAtlas(limit) {
     if (this.cloudAtlasTried || !this.engine) return;
-    this.cloudAtlasTried = true;
     try {
-      const atlas = renderAtlas((w, h) => wx.createOffscreenCanvas({ type: '2d', width: w, height: h }), CLOUD_CHARS);
-      if (atlas) this.engine.setCloudAtlas(atlas);
+      if (!this.drawCloudAtlas) {
+        this.drawCloudAtlas = createAtlasRenderer((w, h) => wx.createOffscreenCanvas({ type: '2d', width: w, height: h }), CLOUD_CHARS);
+      }
+      if (this.drawCloudAtlas) {
+        const atlas = this.drawCloudAtlas(limit);
+        if (!atlas) return;
+        this.engine.setCloudAtlas(atlas);
+      }
     } catch (err) {
       // No offscreen canvas: the cloud still works, as soft dots instead of characters.
     }
+    this.drawCloudAtlas = null;
+    this.cloudAtlasTried = true;
   },
 
   toggleCloud() {
     if (!this.engine) return;
     const on = !this.data.cloudOn;
     clearTimeout(this.cloudHideTimer);
+    clearTimeout(this.fishIndexTimer);
     if (on) {
       this.ensureCloudAtlas();
-      this.ensureFishIndex();
-      this.refreshCloudCounter();
-      this.setData({ cloudOn: true, cloudShow: true });
+      this.refreshCloudCounter({ cloudOn: true, cloudShow: true });
       this.engine.setCloudMode(true);
+      if (!this.fishIndexPromise) this.fishIndexTimer = setTimeout(() => this.ensureFishIndex(), TRANSITION_MS);
     } else {
       this.clearFish();
       this.setData({ cloudOn: false });
@@ -96,9 +118,9 @@ const cloudMethods = {
     }
   },
 
-  refreshCloudCounter() {
+  refreshCloudCounter(extra) {
     const read = progress.getSummary().poemsRead;
-    this.setData({ cloudExp: describeQuatrains().exponent, cloudRead: read, cloudLine: cloudLine(read) });
+    this.setData({ ...extra, cloudRead: read, cloudLine: cloudLine(read) });
   },
 
   /** The poet sheet expanded a poem: it counts as read. */
@@ -125,13 +147,14 @@ Object.assign(cloudMethods, {
     return undefined;
   },
 
-  /** The character index is built once, in the background, the first time the cloud is shown. */
+  /** An early character tap can start the index before the scheduled warm-up. */
   ensureFishIndex() {
+    clearTimeout(this.fishIndexTimer);
     if (this.fishIndexPromise || !this.stars) return this.fishIndexPromise;
     this.fishIndexPromise = loadFishing()
       .then((lib) => {
         this.fishing = lib;
-        return lib.buildFishIndex({ stars: this.stars, chars: CLOUD_CHARS, getPoems: (i) => getOfflineStore().getPoetPoems(i, { allowNetwork: false }) });
+        return lib.buildSelectedFishIndex({ stars: this.stars, chars: CLOUD_CHARS });
       })
       .catch(() => {
         this.fishIndexPromise = null;

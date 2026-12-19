@@ -52,3 +52,5 @@
   <view class="foot">诗作数据来自 chinese-poetry 开源项目</view>
   <view class="safe"></view>
 </scroll-view>
+
+<bgm-toggle />

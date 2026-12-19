@@ -99,37 +99,25 @@ test('streak: explicit dates (game worker) and month/year boundaries', () => {
   assert.equal(p.recordActivity('game', 'not-a-date').changed, false, 'invalid date falls back to today (earlier), ignored');
 });
 
-test('skins unlock at 7, 30 and 100 days and stay unlocked', () => {
-  const { make, day } = setup();
+test('skins unlock at 10, 30 and 100 poems read and stay unlocked', () => {
+  const { make } = setup();
   const p = make();
   const events = [];
   p.subscribe((e) => events.push(e));
-  const unlockedAt = {};
-  for (let n = 0; n < 100; n++) {
-    day(n);
-    const r = p.recordActivity('read');
-    for (const id of r.unlocked) unlockedAt[id] = r.streak;
-  }
-  assert.deepEqual(unlockedAt, { aurora: 7, ember: 30, violet: 100 });
+  for (let i = 0; i < 100; i++) p.markPoemRead('poet', i);
   assert.deepEqual(events.filter((e) => e.type === 'unlock').map((e) => e.skins[0]), ['aurora', 'ember', 'violet']);
   assert.equal(p.getSummary().skins.next, null);
-
-  day(150);
-  p.recordActivity('read');
-  assert.equal(p.getSummary().streak.best, 100, 'best survives a reset');
   assert.deepEqual(p.getSummary().skins.unlocked, ['midnight', 'aurora', 'ember', 'violet']);
+  assert.deepEqual(events.filter((e) => e.type === 'poem').map((e) => e.count).filter((n) => [10, 30, 100].includes(n)), [10, 30, 100]);
 });
 
 test('selectSkin: only unlocked skins, choice persists', () => {
-  const { make, day } = setup();
+  const { make } = setup();
   const p = make();
   assert.equal(p.selectSkin('aurora'), false);
   assert.equal(p.selectSkin('nope'), false);
-  assert.equal(p.getSummary().skins.next.days, 7);
-  for (let n = 0; n < 7; n++) {
-    day(n);
-    p.recordActivity('read');
-  }
+  assert.equal(p.getSummary().skins.next.poems, 10);
+  for (let i = 0; i < 10; i++) p.markPoemRead('poet', i);
   assert.equal(p.selectSkin('aurora'), true);
   assert.equal(make().getSummary().skins.selected, 'aurora');
   assert.equal(p.selectSkin('midnight'), true);

@@ -10,8 +10,10 @@ const { diagnosticsOn, missingFile } = require('../../services/debug');
 const { bioLayout, linesHeightPx, estimateLines } = require('../../shared/bioClamp');
 const { sheetTiers, DEFAULT_TIER } = require('../../shared/sheetTiers');
 const { createFishPrefs } = require('../../services/fishPrefs');
+const { loadCollections } = require('../../services/collections');
+const { collectForms, collectThemes, filterPoetPoems } = require('./filter');
 
-const PAGE = 30;
+const PAGE = 100;
 const MAX_FRIENDS = 6;
 const BIO_TRANSITION_MS = 420;
 
@@ -39,6 +41,7 @@ Component({
   properties: {
     poetIndex: { type: Number, value: -1 },
     focusPoemIndex: { type: Number, value: -1 },
+    collection: String,
   },
 
   data: {
@@ -59,6 +62,17 @@ Component({
     loadedCount: 0,
     poems: [],
     hasMore: false,
+    remaining: 0,
+    colName: '',
+    colAll: false,
+    shown: 0,
+    searchQuery: '',
+    formFilter: '',
+    themeFilter: '',
+    charFilter: '',
+    formChips: [],
+    themeChips: [],
+    hasFilter: false,
     expanded: {},
     scrollInto: '',
     packId: '',
@@ -89,6 +103,9 @@ Component({
       // Closed: the next opening starts at the half tier again.
       else this.setData({ open: false, tier: DEFAULT_TIER, safePad: this.tiers ? this.tiers.snaps[DEFAULT_TIER] : 0 });
     },
+    collection() {
+      if (this.properties.poetIndex >= 0 && this.allPoems && this.allPoems.length) this.setData({ colAll: false }, () => this.show(this.token));
+    },
   },
 
   lifetimes: {
@@ -115,12 +132,23 @@ Component({
       this.triggerEvent('tier', { tier, visible: t.visible[tier] });
     },
 
+    /** Top-right expand/collapse button toggles between full screen and the default half tier. */
+    toggleExpand() {
+      this.setTier(this.data.tier === 2 ? DEFAULT_TIER : 2);
+    },
+
     load(i) {
       const stars = data.getStars();
+      if (!stars) return this.setData({ open: false });
       const dyn = C.DYNASTIES[stars.dynasty[i]];
       const token = (this.token = (this.token || 0) + 1);
       this.allPoems = [];
+      this.baseList = [];
+      this.list = [];
+      this.themeIdSets = new Map();
       this.setData({
+        colName: '',
+        colAll: false,
         open: true,
         name: stars.nameAt(i),
         dynastyName: dyn.name,
@@ -136,6 +164,14 @@ Component({
         state: 'loading',
         poems: [],
         hasMore: false,
+        remaining: 0,
+        searchQuery: '',
+        formFilter: '',
+        themeFilter: '',
+        charFilter: '',
+        formChips: [],
+        themeChips: [],
+        hasFilter: false,
         expanded: {},
         scrollInto: 'sheet-top',
         packId: C.PACK_IDS.dynasty(dyn.slug),
@@ -224,11 +260,10 @@ Component({
             source: res.source,
             complete: res.complete,
             loadedCount: res.poems.length,
-            poems: this.allPoems.slice(0, PAGE).map(view),
-            hasMore: this.allPoems.length > PAGE,
             expanded,
             scrollInto: focusAt >= 0 ? `poem-${focus}` : 'sheet-top',
           });
+          this.show(token);
           if (res.poems.length) this.triggerEvent('viewed', { poetIndex: i });
         })
         .catch((err) => {
@@ -238,11 +273,103 @@ Component({
         });
     },
 
+    // All poems, or under a 选本 / 主题 only the selected ones (pkg-data/collections-lib.js).
+    show(token) {
+      const pick = this.properties.collection;
+      const poetIndex = this.properties.poetIndex;
+      const put = (r, cols) => {
+        if (token !== this.token) return;
+        const baseList = (this.baseList = r && r.list && !this.data.colAll ? r.list : this.allPoems);
+        const formChips = collectForms(baseList);
+        const themes = collectThemes(cols, poetIndex, baseList);
+        this.themeIdSets = themes.idSets;
+        const patch = { colName: r ? r.label : '', formChips };
+        if (cols !== undefined) patch.themeChips = themes.chips;
+        if (this.data.formFilter && !formChips.some((f) => f.id === this.data.formFilter)) patch.formFilter = '';
+        if (cols !== undefined && this.data.themeFilter && !themes.idSets.has(this.data.themeFilter)) patch.themeFilter = '';
+        this.applyFilters(patch);
+      };
+      if (!pick) {
+        put(null, undefined);
+        loadCollections()
+          .then((c) => {
+            if (token !== this.token || !c) return;
+            const themes = collectThemes(c, poetIndex, this.baseList || []);
+            this.themeIdSets = themes.idSets;
+            const patch = { themeChips: themes.chips };
+            if (this.data.themeFilter && !themes.idSets.has(this.data.themeFilter)) {
+              patch.themeFilter = '';
+              this.applyFilters(patch);
+            } else {
+              this.setData(patch);
+            }
+          })
+          .catch(() => {});
+        return;
+      }
+      loadCollections().then((c) => put(c && c.filterPoems(pick, poetIndex, this.allPoems, this.properties.focusPoemIndex), c));
+    },
+
+    applyFilters(extra = {}) {
+      const query = 'searchQuery' in extra ? extra.searchQuery : this.data.searchQuery;
+      const form = 'formFilter' in extra ? extra.formFilter : this.data.formFilter;
+      const theme = 'themeFilter' in extra ? extra.themeFilter : this.data.themeFilter;
+      const ch = 'charFilter' in extra ? extra.charFilter : this.data.charFilter;
+      const themeIds = theme && this.themeIdSets ? this.themeIdSets.get(theme) : null;
+      const list = (this.list = filterPoetPoems(this.baseList || this.allPoems || [], { query, form, theme, themeIds, char: ch }));
+      const first = list.slice(0, PAGE).map(view);
+      const remaining = Math.max(0, list.length - first.length);
+      this.setData({
+        ...extra,
+        poems: first,
+        hasMore: remaining > 0,
+        remaining,
+        shown: list.length,
+        hasFilter: Boolean(String(query || '').trim() || form || theme || ch),
+      });
+    },
+
+    onSearchInput(e) {
+      this.applyFilters({ searchQuery: (e && e.detail && e.detail.value) || '' });
+    },
+
+    clearSearch() {
+      if (!this.data.searchQuery) return;
+      this.applyFilters({ searchQuery: '' });
+    },
+
+    tapForm(e) {
+      const id = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || '';
+      const next = id === this.data.formFilter ? '' : id;
+      this.applyFilters({ formFilter: next });
+    },
+
+    tapTheme(e) {
+      const id = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || '';
+      const next = id === this.data.themeFilter ? '' : id;
+      this.applyFilters({ themeFilter: next });
+    },
+
+    tapChar(e) {
+      const ch = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.ch) || '';
+      const next = ch === this.data.charFilter ? '' : ch;
+      this.applyFilters({ charFilter: next });
+    },
+
+    clearFilters() {
+      this.applyFilters({ searchQuery: '', formFilter: '', themeFilter: '', charFilter: '' });
+    },
+
+    toggleAll() {
+      this.setData({ colAll: !this.data.colAll }, () => this.show(this.token));
+    },
+
     loadMore() {
       if (!this.data.hasMore) return;
       const n = this.data.poems.length;
-      const next = this.allPoems.slice(n, n + PAGE).map(view);
-      const patch = { hasMore: n + next.length < this.allPoems.length };
+      const next = this.list.slice(n, n + PAGE).map(view);
+      const remaining = Math.max(0, this.list.length - (n + next.length));
+      const patch = { hasMore: remaining > 0, remaining };
       next.forEach((p, k) => (patch[`poems[${n + k}]`] = p));
       this.setData(patch);
     },

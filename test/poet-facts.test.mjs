@@ -1,5 +1,5 @@
 // Poet sheet facts: rank, genre mix (pipeline rule + bar), signature characters, 字号籍贯 parser, the committed data, the sheet branches.
-import { test } from 'node:test';
+import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,14 +10,19 @@ import { installRuntime } from './support/mp-runtime.mjs';
 import { classifyForm } from '../pipeline/src/classify.mjs';
 import { constants } from '../pipeline/src/contracts.mjs';
 import { genreBucket, genreCounts, countChars, signatureChars, parseIdentity, buildFacts, STOP_CHARS } from '../pipeline/src/poet-facts.mjs';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MP = join(ROOT, 'miniprogram');
 const { poetRank, rankText } = require(join(MP, 'shared/poetRank.js'));
 const lib = require(join(MP, 'pkg-data/poet-facts-lib.js'));
 const { GENRE, FORM, POET_FLAG } = constants;
-const HAS_DATA = existsSync(join(MP, 'data', 'stars.js'));
+const HAS_DATA = existsSync(join(MP, 'pkg-data', 'stars.js'));
+
+before(async () => {
+  if (HAS_DATA) await require(join(MP, 'data/index.js')).loadStars();
+});
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
 const line = (k) => '山'.repeat(k);
@@ -242,8 +247,18 @@ function sheetWith(stub) {
   }
 }
 
-const sampleFacts = () =>
-  lib.createFacts({ v: 1, n: require(join(MP, 'data/index.js')).getStars().count, g: [3, 0, 2, 0, 90, 0, 0, 8], c: { 3: '愁归江' }, b: [[3, '子美', '', '襄阳']] });
+// v2 sorts by poem count, so index 3 can be an anonymous group (which has no rank).
+// Pick real, non-anonymous poets for the facts fixture instead of a hardcoded index.
+const factIndices = () => {
+  const stars = require(join(MP, 'data/index.js')).getStars();
+  const found = [];
+  for (let i = 0; i < stars.count && found.length < 3; i++) if (!(stars.flags[i] & 8)) found.push(i);
+  return found;
+};
+const sampleFacts = () => {
+  const [i] = factIndices();
+  return lib.createFacts({ v: 1, n: require(join(MP, 'data/index.js')).getStars().count, g: [i, 0, 2, 0, 90, 0, 0, 8], c: { [i]: '愁归江' }, b: [[i, '子美', '', '襄阳']] });
+};
 
 test('sheet: rank at once, facts when the data is there (ready or late), cleared on the next poet, tap shows the number', { skip }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'syu-facts-'));
@@ -254,7 +269,7 @@ test('sheet: rank at once, facts when the data is there (ready or late), cleared
     const facts = sampleFacts();
 
     const ready = sheetWith({ loadFacts: async () => facts, peekFacts: () => facts });
-    ready.setProp('poetIndex', 3);
+    ready.setProp('poetIndex', factIndices()[0]);
     assert.match(ready.data.rankText, /^全库第 \d+ 位 · .+第 \d+ 位$/, 'rank needs no subpackage');
     assert.equal(ready.data.genre.total, 100, 'ready data: shown in the same tick');
     assert.deepEqual(ready.data.chars, ['愁', '归', '江']);
@@ -270,7 +285,7 @@ test('sheet: rank at once, facts when the data is there (ready or late), cleared
     ready.tapGenre({ currentTarget: { dataset: { k: 6 } } });
     assert.equal(ready.data.genreNote, '其它 8 首 · 8%');
 
-    ready.setProp('poetIndex', 4);
+    ready.setProp('poetIndex', factIndices()[1]);
     assert.equal(ready.data.genre, null, 'cleared, not left from the previous poet');
     assert.deepEqual(ready.data.chars, []);
     assert.equal(ready.data.ident, '');
@@ -278,26 +293,26 @@ test('sheet: rank at once, facts when the data is there (ready or late), cleared
     const pending = [];
     const release = (f) => pending.splice(0).forEach((r) => r(f));
     const late = sheetWith({ loadFacts: () => new Promise((r) => pending.push(r)), peekFacts: () => null });
-    late.setProp('poetIndex', 3);
+    late.setProp('poetIndex', factIndices()[0]);
     assert.ok(late.data.rankText);
     assert.equal(late.data.genre, null, 'late data: nothing yet, nothing broken');
-    late.setProp('poetIndex', 5);
+    late.setProp('poetIndex', factIndices()[2]);
     release(facts);
     await wait();
     assert.equal(late.data.genre, null, 'data for the previous poet never lands on the new one');
     assert.deepEqual(late.data.chars, []);
-    late.setProp('poetIndex', 3);
+    late.setProp('poetIndex', factIndices()[0]);
     release(facts);
     await wait();
     assert.deepEqual(late.data.chars, ['愁', '归', '江']);
 
     const missing = sheetWith({ loadFacts: async () => null, peekFacts: () => null });
-    missing.setProp('poetIndex', 3);
+    missing.setProp('poetIndex', factIndices()[0]);
     await wait();
     assert.ok(missing.data.rankText && missing.data.genre === null && missing.data.chars.length === 0);
 
     const few = sheetWith({ loadFacts: async () => lib.createFacts({ v: 1, n: facts.poetCount, g: [3, 1, 1, 0, 0, 0, 0, 0], c: {}, b: [] }), peekFacts: () => null });
-    few.setProp('poetIndex', 3);
+    few.setProp('poetIndex', factIndices()[0]);
     await wait();
     assert.equal(few.data.genre, null, 'a few poems: no bar');
     assert.deepEqual(few.data.chars, []);

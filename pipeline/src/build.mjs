@@ -9,6 +9,7 @@ import { normalize, loadBioSources } from './normalize.mjs';
 import { aggregate } from './aggregate.mjs';
 import { singleCharPairs } from './t2s.mjs';
 import { generateRelations } from './relations/generate.mjs';
+import { generateCollections } from './collections/index.mjs';
 import { buildFacts, encodeFacts, formatFactsReport } from './poet-facts.mjs';
 import { encodeStars, encodeBios, encodeFrame, encodeCatalog, encodePack, refFor, zstd, sha256, toJsModule } from './encode.mjs';
 
@@ -19,7 +20,7 @@ const PIPELINE = join(ROOT, 'pipeline');
 const DIST = join(ROOT, 'dist', 'poetry', `v${DATA_VERSION}`);
 const MP_DATA = join(ROOT, 'miniprogram', 'data');
 const MP_PKG_DATA = join(ROOT, 'miniprogram', 'pkg-data');
-// relations.js and poet-facts.js are committed (see pipeline/src/relations/generate.mjs): the build rewrites it but never deletes it.
+// relations.js, poet-facts.js and collections.js are committed (see pipeline/src/relations/generate.mjs): the build rewrites it but never deletes it.
 const GENERATED_JS = ['stars.js', 'search-meta.js', 'bios.js', 'famous-selected.js'];
 
 async function put(path, buf) {
@@ -36,8 +37,9 @@ export async function build({ log = console.log } = {}) {
   const lock = JSON.parse(await readFile(join(PIPELINE, 'source.lock.json'), 'utf8'));
   const { rawDir } = await fetchSources(lock, join(PIPELINE, '.cache'), { log });
 
-  const poems = await normalize(rawDir, { log });
-  const poets = aggregate(poems, await loadBioSources(rawDir), { log });
+  const poems = await normalize(rawDir, { log, wernerorPath: join(PIPELINE, '.cache', 'werneror', 'poems.jsonl') });
+  const famousQuota = JSON.parse(await readFile(join(PIPELINE, 'famous-expansion.json'), 'utf8')).quotas;
+  const poets = aggregate(poems, await loadBioSources(rawDir), { log, famousQuota });
   const maxCount = Math.max(...poets.map((p) => p.poems.length));
   if (poets.length > 0xffff || maxCount > 0xffff) throw new Error('poetIndex/poemIndex must fit in u16');
 
@@ -73,7 +75,9 @@ export async function build({ log = console.log } = {}) {
     return buf;
   }
 
-  const famous = poets.filter((p) => p.famous);
+  // Only the curated famous poets ship in the packs; poets promoted by poem count are
+  // flagged for brightness and labels but would double the pack size.
+  const famous = poets.filter((p) => p.famous && p.poems.some((x) => x.selected));
   const selectedBuf = addPack({
     id: PACK_IDS.FAMOUS_SELECTED,
     kind: PACK_KIND.SELECTED,
@@ -143,7 +147,9 @@ export async function build({ log = console.log } = {}) {
   for (const dir of [MP_DATA, MP_PKG_DATA]) {
     for (const name of GENERATED_JS) await rm(join(dir, name), { force: true });
   }
-  await put(join(MP_DATA, 'stars.js'), toJsModule(starsZ));
+  // stars.js moved to pkg-data in v2: it nearly doubled, and the main package has a budget.
+  // The galaxy page preloads pkg-data and shows its loading state until it resolves.
+  await put(join(MP_PKG_DATA, 'stars.js'), toJsModule(starsZ));
   await put(join(MP_DATA, 'search-meta.js'), toJsModule(searchMetaZ));
   await put(join(MP_PKG_DATA, 'bios.js'), toJsModule(biosZ));
   await put(join(MP_PKG_DATA, 'famous-selected.js'), toJsModule(selectedBuf));
@@ -152,11 +158,12 @@ export async function build({ log = console.log } = {}) {
   const factsZ = zstd(encodeFacts(facts.payload));
   await put(join(MP_PKG_DATA, 'poet-facts.js'), toJsModule(factsZ));
   formatFactsReport(facts.stats, factsZ.length, log);
+  await generateCollections(poets, { log });
 
   const b64 = (b) => Math.ceil(b.length / 3) * 4;
   const kb = (n) => `${(n / 1024).toFixed(0)}KB`;
   log(`embedded (zstd): stars ${kb(starsZ.length)}, search-meta ${kb(searchMetaZ.length)}, bios ${kb(biosZ.length)}, selected ${kb(selectedBuf.length)}`);
-  log(`package files (base64 JS): main ${kb(b64(starsZ) + b64(searchMetaZ))}, pkg-data ${kb(b64(biosZ) + b64(selectedBuf))}`);
+  log(`package files (base64 JS): main ${kb(b64(searchMetaZ))}, pkg-data ${kb(b64(starsZ) + b64(biosZ) + b64(selectedBuf))}`);
   log(`singles: ${poets.length} files ${(singlesBytes / 1e6).toFixed(2)}MB`);
   log(`build: done in ${((Date.now() - t0) / 1000).toFixed(1)}s -> ${DIST}`);
   return { manifest, dist: DIST };

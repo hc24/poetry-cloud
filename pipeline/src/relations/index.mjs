@@ -3,11 +3,7 @@
 // Sources and licences: README.md ("诗人关系数据") and pipeline/data/README.md.
 import { constants } from '../contracts.mjs';
 import { REL, REL_BY_NAME, REL_NAMES, typeNames, encodeEdges } from './runtime.mjs';
-import { mineTitles, acceptMined, minedWeight } from './mine-titles.mjs';
-
-// Core: the most prolific poets and every 名家. Edges need both ends inside NODE_TOP / 名家 and at least one end in the core.
-export const CORE_TOP = 300;
-export const NODE_TOP = 500;
+import { mineTitles, acceptMined, minedWeight, GROUP } from './mine-titles.mjs';
 
 const SLUG = Object.fromEntries(constants.DYNASTIES.map((d) => [d.code, d.slug]));
 const DEFAULT_CURATED_WEIGHT = { [REL.TEACH]: 80, [REL.FRIEND]: 72, [REL.CHANT]: 72, [REL.KIN]: 80, [REL.COLLEAGUE]: 56, [REL.RIVAL]: 64 };
@@ -51,7 +47,27 @@ export function validateCurated(doc) {
  * @param {{ aliases: Record<string, string[]> }} [input.aliases]  pipeline/data/poet-relations.aliases.json
  */
 export function buildRelations({ table, curated, literati, wikidata, aliases, exclude }) {
-  const byName = new Map(table.map((p) => [p.name, p]));
+  // 454 names in the full corpus belong to more than one poet (e.g. 宋 陈襄 and 明 陈襄).
+  // Resolve a named pair jointly: same era first, then 名家, then the fuller record (lower index).
+  const byName = new Map();
+  for (const p of table) {
+    if (!byName.has(p.name)) byName.set(p.name, []);
+    byName.get(p.name).push(p);
+  }
+  const resolve = (an, bn) => {
+    const as = byName.get(an) || [];
+    const bs = byName.get(bn) || [];
+    if (!as.length || !bs.length) return [null, null];
+    let best = null;
+    for (const pa of as) {
+      for (const pb of bs) {
+        // A same-name pair resolves to the same poet and is dropped by `put` as a self-edge.
+        const score = (GROUP[pa.dynasty] === GROUP[pb.dynasty] ? 8 : 0) + (pa.famous ? 4 : 0) + (pb.famous ? 4 : 0) - (pa.index + pb.index) / Math.max(1, table.length);
+        if (!best || score > best.score) best = { pa, pb, score };
+      }
+    }
+    return best ? [best.pa, best.pb] : [null, null];
+  };
   const merged = new Map();
   const report = { unresolved: { curated: [], literati: [], wikidata: [], exclude: [] }, sources: {}, rejected: { mined: 0 } };
 
@@ -69,8 +85,7 @@ export function buildRelations({ table, curated, literati, wikidata, aliases, ex
 
   // 1. Curated.
   for (const e of curated.edges) {
-    const pa = byName.get(e.a);
-    const pb = byName.get(e.b);
+    const [pa, pb] = resolve(e.a, e.b);
     if (!pa || !pb) {
       report.unresolved.curated.push(`${e.a}-${e.b}`);
       continue;
@@ -80,7 +95,7 @@ export function buildRelations({ table, curated, literati, wikidata, aliases, ex
   }
 
   // 2. Own poem titles.
-  const poems = table.flatMap((p) => p.titles.map((title) => ({ author: p.name, title })));
+  const poems = table.flatMap((p) => p.titles.map((title) => ({ author: p.name, authorIndex: p.index, title })));
   const mined = mineTitles(poems, table, { whitelist: (aliases && aliases.aliases) || {} });
   report.titleStats = mined.stats;
   for (const pair of mined.pairs.values()) {
@@ -94,8 +109,7 @@ export function buildRelations({ table, curated, literati, wikidata, aliases, ex
 
   // 3. literati-circle-graph snapshot (MIT).
   for (const pair of (literati && literati.pairs) || []) {
-    const pa = byName.get(LITERATI_NAMES[pair.a] || pair.a);
-    const pb = byName.get(LITERATI_NAMES[pair.b] || pair.b);
+    const [pa, pb] = resolve(LITERATI_NAMES[pair.a] || pair.a, LITERATI_NAMES[pair.b] || pair.b);
     if (!pa || !pb) {
       report.unresolved.literati.push(`${pair.a}-${pair.b}`);
       continue;
@@ -113,8 +127,7 @@ export function buildRelations({ table, curated, literati, wikidata, aliases, ex
 
   // 4. Wikidata snapshot (CC0).
   for (const e of (wikidata && wikidata.edges) || []) {
-    const pa = byName.get(e.a);
-    const pb = byName.get(e.b);
+    const [pa, pb] = resolve(e.a, e.b);
     if (!pa || !pb) {
       report.unresolved.wikidata.push(`${e.a}-${e.b}`);
       continue;
@@ -127,8 +140,7 @@ export function buildRelations({ table, curated, literati, wikidata, aliases, ex
   // 5. Known false positives of the automatic sources (never applied to curated entries).
   report.excluded = 0;
   for (const pair of (exclude && exclude.pairs) || []) {
-    const pa = byName.get(pair.a);
-    const pb = byName.get(pair.b);
+    const [pa, pb] = resolve(pair.a, pair.b);
     if (!pa || !pb) {
       report.unresolved.exclude.push(`${pair.a}-${pair.b}`);
       continue;
@@ -147,11 +159,10 @@ export function buildRelations({ table, curated, literati, wikidata, aliases, ex
     e.weight = Math.min(100, top + 6 * (sources.length - 1));
   }
 
-  // Scope: core poets and 名家 form the nodes; every edge touches the core.
-  const isCore = (i) => i < CORE_TOP || table[i].famous;
-  const isNode = (i) => i < NODE_TOP || table[i].famous;
+  // Every accepted pair is kept: the star map draws at most 24 links for the selected poet,
+  // so the total edge count only costs compressed bytes and a one-off adjacency build.
   const all = [...merged.values()];
-  const edges = all.filter((e) => isNode(e.a) && isNode(e.b) && (isCore(e.a) || isCore(e.b))).sort((x, y) => x.a - y.a || x.b - y.b);
+  const edges = all.sort((x, y) => x.a - y.a || x.b - y.b);
 
   for (const source of ['curated', 'title', 'literati', 'wikidata']) {
     report.sources[source] = { all: all.filter((e) => e.sources.has(source)).length, kept: edges.filter((e) => e.sources.has(source)).length, only: edges.filter((e) => e.sources.size === 1 && e.sources.has(source)).length };
@@ -166,19 +177,18 @@ export function buildRelations({ table, curated, literati, wikidata, aliases, ex
     degree.set(e.b, (degree.get(e.b) || 0) + 1);
   }
   const deg = (i) => degree.get(i) || 0;
-  const core = table.filter((p) => isCore(p.index));
-  report.core = {
-    poets: core.length,
-    withEdges: core.filter((p) => deg(p.index) > 0).length,
-    noEdge: core.filter((p) => deg(p.index) === 0).length,
-    noEdgeTop300: table.filter((p) => p.index < CORE_TOP && deg(p.index) === 0).length,
-    noEdgeFamous: table.filter((p) => p.famous && deg(p.index) === 0).length,
-    noEdgeNames: core.filter((p) => deg(p.index) === 0).map((p) => p.name),
+  const withEdges = table.filter((p) => deg(p.index) > 0);
+  report.coverage = {
+    poets: table.length,
+    withEdges: withEdges.length,
+    noEdges: table.length - withEdges.length,
+    top300WithEdges: table.filter((p) => p.index < 300 && deg(p.index) > 0).length,
+    famousWithEdges: table.filter((p) => p.famous && deg(p.index) > 0).length,
   };
   report.degree = {
-    max: Math.max(...[...degree.values()]),
+    max: Math.max(0, ...degree.values()),
     top: [...degree.entries()].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([i, d]) => `${table[i].name}:${d}`),
-    median: median(core.map((p) => deg(p.index)).filter((d) => d > 0)),
+    median: median(withEdges.map((p) => deg(p.index))),
   };
   report.degreeOf = (i) => deg(i);
 
@@ -193,13 +203,13 @@ function median(list) {
 }
 
 export function formatReport(report, table, log = console.log) {
-  log(`relations: ${report.total.kept} edges kept of ${report.total.all} candidates (core ${CORE_TOP} + 名家, nodes within top ${NODE_TOP} + 名家)`);
+  log(`relations: ${report.total.kept} edges kept of ${report.total.all} candidates (all accepted pairs, no rank cut-off)`);
   for (const [source, s] of Object.entries(report.sources)) log(`  source ${source}: ${s.kept} kept (${s.only} only from this source) / ${s.all} candidates`);
   log(`  types: ${Object.entries(report.types).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   log(`  ${report.excluded} automatic pairs dropped as false positives (poet-relations.exclude.json)`);
   log(`  title mining: ${report.titleStats.hits} titles matched of ${report.titleStats.triggered} with a trigger; ${report.rejected.mined} weak pairs rejected`);
-  log(`  core poets (top ${CORE_TOP} + 名家): ${report.core.poets}; ${report.core.withEdges} have edges, ${report.core.noEdge} have none (top ${CORE_TOP}: ${report.core.noEdgeTop300}, 名家: ${report.core.noEdgeFamous})`);
-  log(`  degree: median ${report.degree.median} (poets with edges), top ${report.degree.top.join(' ')}`);
+  log(`  coverage: ${report.coverage.withEdges}/${report.coverage.poets} poets have edges (top 300: ${report.coverage.top300WithEdges}, 名家: ${report.coverage.famousWithEdges})`);
+  log(`  degree: median ${report.degree.median} (poets with edges), max ${report.degree.max}, top ${report.degree.top.join(' ')}`);
   for (const [source, list] of Object.entries(report.unresolved)) if (list.length) log(`  unresolved ${source} names (${list.length}): ${list.slice(0, 20).join(' ')}${list.length > 20 ? ' ...' : ''}`);
   return table;
 }

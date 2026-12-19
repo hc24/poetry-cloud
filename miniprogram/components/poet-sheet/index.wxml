@@ -18,7 +18,21 @@
     bindtouchend="{{drag.touchEnd}}"
     bindtouchcancel="{{drag.touchEnd}}"
   >
-    <view class="handle-row"><view class="handle"></view></view>
+    <view class="handle-row">
+      <view
+        class="resize-btn"
+        hover-class="resize-btn-pressed"
+        bindtap="toggleExpand"
+        aria-role="button"
+        aria-label="{{tier === 2 ? '缩小面板' : '放大面板'}}"
+      >
+        <view class="resize-icon {{tier === 2 ? 'shrink' : 'expand'}}">
+          <view class="resize-corner tr"></view>
+          <view class="resize-corner bl"></view>
+        </view>
+      </view>
+      <view class="handle"></view>
+    </view>
     <view class="head">
       <view class="name-row">
         <text class="name">{{name}}</text>
@@ -50,7 +64,7 @@
     <view class="friends-note" wx:elif="{{friendsNote}}">{{friendsNote}}</view>
   </view>
 
-  <scroll-view class="body" scroll-y="{{tier !== 0}}" scroll-into-view="{{scrollInto}}" bindscrolltolower="loadMore" lower-threshold="200" enhanced="{{true}}" show-scrollbar="{{false}}">
+  <scroll-view class="body" scroll-y="{{tier !== 0}}" scroll-into-view="{{scrollInto}}" enhanced="{{true}}" show-scrollbar="{{false}}">
     <view id="sheet-top"></view>
 
     <view class="facts" wx:if="{{rankText || genre || chars.length || ident}}">
@@ -65,7 +79,17 @@
       </view>
       <view class="chars" wx:if="{{chars.length}}">
         <text class="facts-label">常写</text>
-        <text class="char" wx:for="{{chars}}" wx:key="*this" style="color: {{dynastyColor}}; text-shadow: 0 0 16rpx {{dynastyColor}}66;">{{item}}</text>
+        <view
+          class="char {{charFilter === item ? 'on' : ''}} {{charFilter && charFilter !== item ? 'dim' : ''}}"
+          wx:for="{{chars}}"
+          wx:key="*this"
+          data-ch="{{item}}"
+          bindtap="tapChar"
+          hover-class="char-pressed"
+          aria-role="button"
+          aria-label="筛选含{{item}}字的诗"
+          style="color: {{dynastyColor}}; text-shadow: 0 0 16rpx {{dynastyColor}}66;"
+        >{{item}}</view>
       </view>
       <text class="ident" wx:if="{{ident}}">{{ident}}</text>
     </view>
@@ -80,11 +104,71 @@
       </view>
     </view>
     <view class="bio-skeleton" wx:elif="{{bioLoading}}"></view>
+    <view class="bio bio-empty" wx:else>
+      <text class="bio-text">暂无小传</text>
+    </view>
 
     <view class="section-title">
       <text>诗作</text>
       <text class="section-note" wx:if="{{state === 'ready' && source === 'single'}}">已缓存到本机</text>
       <text class="section-note" wx:if="{{state === 'ready' && source === 'pack'}}">离线包</text>
+    </view>
+
+    <view class="col-bar" wx:if="{{colName}}">
+      <text>{{colName}}</text>
+      <text class="col-all" bindtap="toggleAll" aria-role="button">{{colAll ? '只看入选' : '查看全部'}}</text>
+    </view>
+
+    <view class="poem-filters" wx:if="{{state === 'ready' && loadedCount > 0}}">
+      <view class="search-box">
+        <input
+          class="search-input"
+          type="text"
+          value="{{searchQuery}}"
+          placeholder="搜诗题、诗句…"
+          placeholder-class="search-placeholder"
+          confirm-type="search"
+          bindinput="onSearchInput"
+        />
+        <view class="search-clear" wx:if="{{searchQuery}}" bindtap="clearSearch" aria-role="button" aria-label="清空搜索">×</view>
+      </view>
+
+      <scroll-view class="filter-scroll" wx:if="{{themeChips.length}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+        <view class="filter-row">
+          <text class="filter-label">主题</text>
+          <view class="filter-chip {{!themeFilter ? 'on' : ''}}" data-id="" bindtap="tapTheme" aria-role="button">全部</view>
+          <view
+            class="filter-chip {{themeFilter === item.id ? 'on' : ''}}"
+            wx:for="{{themeChips}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="tapTheme"
+            aria-role="button"
+          >{{item.name}}</view>
+        </view>
+      </scroll-view>
+
+      <scroll-view class="filter-scroll" wx:if="{{formChips.length > 1}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+        <view class="filter-row">
+          <text class="filter-label">格律</text>
+          <view class="filter-chip {{!formFilter ? 'on' : ''}}" data-id="" bindtap="tapForm" aria-role="button">全部</view>
+          <view
+            class="filter-chip {{formFilter === item.id ? 'on' : ''}}"
+            wx:for="{{formChips}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="tapForm"
+            aria-role="button"
+          >{{item.name}}</view>
+        </view>
+      </scroll-view>
+
+      <view class="filter-summary" wx:if="{{hasFilter}}">
+        <text>
+          <text wx:if="{{charFilter}}">含「{{charFilter}}」 · </text>找到 {{shown}} 首
+        </text>
+        <text class="filter-reset" bindtap="clearFilters" aria-role="button">重置筛选</text>
+      </view>
     </view>
 
     <view class="notice" wx:if="{{state === 'ready' && !complete}}">
@@ -121,9 +205,9 @@
           <text wx:for="{{item.p}}" wx:for-item="line" wx:for-index="k" wx:key="k" class="poem-line" user-select="{{true}}">{{line}}</text>
         </view>
       </view>
-      <view class="more" wx:if="{{hasMore}}">继续上滑加载</view>
-      <view class="end" wx:else>— 共 {{loadedCount}} 首 —</view>
+      <view class="more-btn" wx:if="{{hasMore}}" bindtap="loadMore" hover-class="more-btn-pressed" aria-role="button">加载更多（还有 {{remaining}} 首）</view>
+      <view class="end" wx:else>— 共 {{shown}} 首 —</view>
     </view>
-    <view class="safe" style="height: {{safePad}}px;"></view>
+    <view class="safe" style="height: calc({{safePad}}px + 48rpx + env(safe-area-inset-bottom));"></view>
   </scroll-view>
 </view>

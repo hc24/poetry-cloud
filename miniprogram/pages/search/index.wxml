@@ -77,20 +77,23 @@
 
 <template name="list">
   <view class="summary" wx:if="{{!list.loading || list.items.length}}">
-    <text wx:if="{{list.total}}">{{query ? '找到' : '共'}} {{list.total}} {{tab === 'poets' ? '位诗人' : '首'}}</text>
+    <text wx:if="{{list.total}}">{{query ? '找到' : '共'}} {{list.total - (list.extra || 0)}} {{tab === 'poets' ? '位诗人' : '首'}}</text>
   </view>
 
-  <view wx:for="{{list.items}}" wx:key="key" class="row" hover-class="row-pressed" data-poet="{{item.poetIndex}}" data-poem="{{item.poemIndex}}" bindtap="openItem">
-    <view class="dot big" style="background: {{item.color}};"></view>
-    <view class="row-main">
-      <view class="row-title">
-        <text>{{item.kind === 'poem' ? '《' + item.title + '》' : item.title}}</text>
-        <text class="alias" wx:if="{{item.alias}}">字号 {{item.alias}}</text>
+  <block wx:for="{{list.items}}" wx:key="key">
+    <view wx:if="{{item.kind === 'group'}}" class="group">{{item.title}}</view>
+    <view wx:else class="row" hover-class="row-pressed" data-poet="{{item.poetIndex}}" data-poem="{{item.poemIndex}}" data-col="{{item.col}}" bindtap="openItem">
+      <view class="dot big" style="background: {{item.color}};"></view>
+      <view class="row-main">
+        <view class="row-title">
+          <text>{{item.kind === 'poem' ? '《' + item.title + '》' : item.title}}</text>
+          <text class="alias" wx:if="{{item.alias}}">字号 {{item.alias}}</text>
+        </view>
+        <text class="row-sub">{{item.sub}}</text>
       </view>
-      <text class="row-sub">{{item.sub}}</text>
+      <text class="chev">›</text>
     </view>
-    <text class="chev">›</text>
-  </view>
+  </block>
 
   <view class="empty" wx:if="{{!list.loading && !list.items.length && !list.error}}">
     <text wx:if="{{tab === 'poets'}}">没有找到这位诗人。试试名字的一部分，或者字号。</text>
@@ -101,3 +104,5 @@
     <view class="spinner"></view>
   </view>
 </template>
+
+<bgm-toggle />

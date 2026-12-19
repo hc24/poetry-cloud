@@ -1,4 +1,4 @@
-// Tiny static file server with HTTP Range support, mirroring deploy/nginx.conf behaviour
+// Tiny static file server with HTTP Range support, mirroring the data server's static-file behaviour
 // (no gzip on .bin/.zst, Accept-Ranges, immutable cache on versioned data, no-cache manifest).
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';

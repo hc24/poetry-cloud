@@ -1,7 +1,5 @@
 .wrap {
   position: fixed;
-  left: 12px;
-  right: calc(88rpx + 30px);
   opacity: 1;
   transition: opacity 0.6s ease-out;
 }
@@ -52,6 +50,11 @@
   letter-spacing: 3rpx;
   line-height: 1;
   white-space: nowrap;
+}
+.chip.quick.on {
+  border-color: rgba(143, 200, 255, 0.6);
+  color: #dcefff;
+  box-shadow: 0 0 16rpx rgba(143, 200, 255, 0.22);
 }
 .chip.all.on {
   border-color: rgba(243, 213, 138, 0.5);

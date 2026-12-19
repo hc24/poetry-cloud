@@ -5,17 +5,21 @@
 const { POET_FLAG } = require('./constants');
 const { encode } = require('./utf8');
 
-// [inner, outer] radius per dynasty code; 先秦 at the core, sized roughly by poet count.
+// [inner, outer] radius per dynasty code (indexed by code, not by time); 先秦 at the core, then outwards in time order
+// 汉魏 唐 五代 宋 元 明 清 (DYNASTY_ORDER). Widths follow the poet counts we ship
+// (v2 by code: 11 / 785 / 3551 / 3 / 9887 / 1221 / 8802 / 4461), so no ring is many times denser
+// than its neighbours — 清 used to sit in a 6-wide ring with 8,802 poets.
 const BANDS = [
-  [0, 9],
-  [9, 14],
-  [14, 46],
-  [46, 52],
-  [52, 92],
-  [92, 100],
-  [100, 106],
+  [0, 7],
+  [7, 20],
+  [20, 45],
+  [45, 49],
+  [49, 82],
+  [82, 90],
+  [98, 113],
+  [90, 98],
 ];
-const GALAXY_RADIUS = 106;
+const GALAXY_RADIUS = 113;
 const ARMS = 4;
 // Logarithmic winding: angle grows with ln(1 + r / ARM_SCALE), about one turn across the disk.
 const ARM_WIND = 2.3;

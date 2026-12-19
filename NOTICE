@@ -1,5 +1,13 @@
 诗云宇宙 (poetry-cloud)
 
+Project code
+------------
+The original code in this repository is licensed under the PolyForm
+Noncommercial License 1.0.0 (see LICENSE). This license applies only to the
+original code; it does not change the terms of the upstream data, derived build
+outputs, or third-party dependencies described below. The repository owner may
+grant commercial licenses separately.
+
 Poetry data
 -----------
 All poems, poet names and biographies are built at build time from
@@ -31,8 +39,3 @@ non-commercial use:
      pipeline/data/LICENSE.literati-circle-graph.
   4. Wikidata (https://www.wikidata.org), CC0 1.0: teacher, kin and
      significant-person statements between poets.
-
-Visual inspiration
-------------------
-The galaxy look is inspired by shiyun (https://github.com/Cohenjikan/shiyun,
-https://shiyun.cohenjikan.com/). No code from that project is included.

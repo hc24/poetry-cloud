@@ -1,7 +1,10 @@
-<view class="wrap {{away ? 'away' : ''}} {{active ? 'active' : ''}}" style="top: {{top}}px;">
+<view class="wrap {{away ? 'away' : ''}} {{active ? 'active' : ''}}" style="top: {{top}}px; left: {{left}}px; right: {{right}}px;">
   <scroll-view class="strip" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" aria-label="按朝代切换星图">
-    <view class="hit" hover-class="pressed" bindtap="onAll" aria-role="button" aria-label="全部朝代">
-      <view class="chip all {{active ? '' : 'on'}}"><text class="name">全部</text></view>
+    <view class="hit" hover-class="pressed" bindtap="onAll" aria-role="button" aria-label="全部">
+      <view class="chip all {{active || pick ? '' : 'on'}}"><text class="name">全部</text></view>
+    </view>
+    <view wx:for="{{quick}}" wx:key="*this" class="hit" hover-class="pressed" data-id="{{item}}" bindtap="onQuick" aria-role="button" aria-label="{{item}}">
+      <view class="chip quick {{pick === item ? 'on' : ''}}"><text class="name">{{item}}</text></view>
     </view>
     <view
       wx:for="{{chips}}"

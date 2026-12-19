@@ -13,8 +13,11 @@ const PIPELINE = join(ROOT, 'pipeline');
 
 const lock = JSON.parse(await readFile(join(PIPELINE, 'source.lock.json'), 'utf8'));
 const { rawDir } = await fetchSources(lock, join(PIPELINE, '.cache'), { log: () => {} });
-const poems = await normalize(rawDir, { log: () => {} });
-const poets = aggregate(poems, await loadBioSources(rawDir), { log: () => {} });
+// Keep these inputs identical to build.mjs: without them the committed relations.js would
+// disagree with the star list produced by a full `npm run build:data`.
+const poems = await normalize(rawDir, { log: () => {}, wernerorPath: join(PIPELINE, '.cache', 'werneror', 'poems.jsonl') });
+const famousQuota = JSON.parse(await readFile(join(PIPELINE, 'famous-expansion.json'), 'utf8')).quotas;
+const poets = aggregate(poems, await loadBioSources(rawDir), { log: () => {}, famousQuota });
 const { report } = await generateRelations(poets, { log: console.log });
 await mkdir(join(PIPELINE, '.cache'), { recursive: true });
 await writeFile(join(PIPELINE, '.cache', 'relations-report.json'), JSON.stringify({ ...report, minedPairs: undefined, degreeOf: undefined }, null, 2));

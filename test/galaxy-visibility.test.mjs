@@ -6,12 +6,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createWxMock } from './support/wx-mock.mjs';
 import { installRuntime } from './support/mp-runtime.mjs';
 
 const require = createRequire(import.meta.url);
-const MP = new URL('../miniprogram/', import.meta.url).pathname;
+const MP = fileURLToPath(new URL('../miniprogram/', import.meta.url));
 const read = (p) => readFileSync(join(MP, p), 'utf8');
 const galaxyWxml = read('pages/galaxy/index.wxml');
 

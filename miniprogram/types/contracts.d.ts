@@ -255,6 +255,8 @@ export interface Engine {
   readonly linkSettleMs: number;
   /** Light-up map: flags[i] = 1 draws star i bright (and slightly larger), 0 leaves it dim. null = feature off. */
   setLitStars(flags: Uint8Array | null): void;
+  /** Collection members stay bright: flags[i] = 1 keeps star i, 0 dims it to 12%; null = no dimming. Independent of setLitStars and the dynasty filter. */
+  setMemberStars(flags: Uint8Array | null): void;
   /** Fade star i from dim to lit over about 1.4 s. No-op until setLitStars was called with an array. */
   lightUp(poetIndex: PoetIndex): void;
   /**
@@ -412,6 +414,8 @@ export interface Settings {
   confirmCellular: boolean;
   /** First-launch mode chooser already shown. */
   onboarded: boolean;
+  /** Global background music is on (services/audio.js). */
+  bgm: boolean;
 }
 
 /** Payload sent from pages/search to pages/galaxy through the EventChannel event 'openPoet'. */

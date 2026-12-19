@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "dataVersion": 2,
+  "generatedAt": "2026-06-17T01:56:08Z",
+  "source": {
+    "repo": "chinese-poetry/chinese-poetry",
+    "commit": "b8594f81a89752241442f2ce267d6f66f96704ee"
+  },
+  "totals": {
+    "poets": 28721,
+    "poems": 753591
+  },
+  "embedded": {
+    "stars": {
+      "path": "embedded/stars.bin.zst",
+      "bytes": 126101,
+      "sha256": "fa906526e7f843118188aa05765d793445de8a5faf82522b2b858205e0f9dcf4"
+    },
+    "bios": {
+      "path": "embedded/bios.bin.zst",
+      "bytes": 739404,
+      "sha256": "fe422cccd110bea5f985c204b1fb612f2bf3d58e4a4df457a2a001decb810b66"
+    },
+    "searchMeta": {
+      "path": "embedded/search-meta.json.zst",
+      "bytes": 63832,
+      "sha256": "7e60743292889019385287403ecb2549bd56e7f9103a179122c999dafb164180"
+    },
+    "famousSelected": {
+      "path": "packs/famous-selected.bin",
+      "bytes": 189681,
+      "sha256": "464674a7f46a6217fb54f1723cdb32f8e43ae15c65823fbc1ded09b10683bfe1"
+    }
+  },
+  "packs": [
+    {
+      "id": "famous-selected",
+      "kind": "selected",
+      "name": "名家精选",
+      "path": "packs/famous-selected.bin",
+      "bytes": 189681,
+      "sha256": "464674a7f46a6217fb54f1723cdb32f8e43ae15c65823fbc1ded09b10683bfe1",
+      "poets": 240,
+      "poems": 865,
+      "complete": false,
+      "hasCatalog": true
+    },
+    {
+      "id": "famous-full",
+      "kind": "famous",
+      "name": "名家全作",
+      "path": "packs/famous-full.bin",
+      "bytes": 13321173,
+      "sha256": "c4222c276edb17c7015d39b9621994ed203c1d44c51e475afecff181fd00f72b",
+      "poets": 240,
+      "poems": 106826,
+      "complete": true,
+      "hasCatalog": true
+    },
+    {
+      "id": "dynasty-xianqin",
+      "kind": "dynasty",
+      "name": "先秦",
+      "path": "packs/dynasty/xianqin.bin",
+      "bytes": 132302,
+      "sha256": "4da8300afcfcd13c96d632edccb4b8f5117f3cae280489000acfb2173c17cdbb",
+      "poets": 11,
+      "poems": 648,
+      "complete": true,
+      "hasCatalog": true,
+      "dynasty": 0
+    },
+    {
+      "id": "dynasty-hanwei",
+      "kind": "dynasty",
+      "name": "汉魏",
+      "path": "packs/dynasty/hanwei.bin",
+      "bytes": 1102772,
+      "sha256": "cdff1b7936f8581127e8b7bf5ffd979bd38022e69128763d5b4aa6089e11ffd4",
+      "poets": 785,
+      "poems": 6881,
+      "complete": true,
+      "hasCatalog": true,
+      "dynasty": 1
+    },
+    {
+      "id": "dynasty-tang",
+      "kind": "dynasty",
+      "name": "唐",
+      "path": "packs/dynasty/tang.bin",
+      "bytes": 7831183,
+      "sha256": "d4092d1eb573eb1ba08a062f896d31efbdb3ea5eb72262ff5deb0997efc2f08a",
+      "poets": 3551,
+      "poems": 56960,
+      "complete": true,
+      "hasCatalog": true,
+      "dynasty": 2
+    },
+    {
+      "id": "dynasty-wudai",
+      "kind": "dynasty",
+      "name": "五代",
+      "path": "packs/dynasty/wudai.bin",
+      "bytes": 9870,
+      "sha256": "3452ff11c277491be96f68b0f09d636eae640532f7a92e4859e8d691b7b044d7",
+      "poets": 3,
+      "poems": 68,
+      "complete": true,
+      "hasCatalog": true,
+      "dynasty": 3
+    },
+    {
+      "id": "dynasty-song",
+      "kind": "dynasty",
+      "name": "宋",
+      "path": "packs/dynasty/song.bin",
+      "bytes": 36688686,
+      "sha256": "06cfaa3915cd857a0fdb6d2aac17a2d18529f900c83e7f314af1bd9c72fd847e",
+      "poets": 9887,
+      "poems": 283684,
+      "complete": true,
+      "hasCatalog": true,
+      "dynasty": 4
+    },
+    {
+      "id": "dynasty-yuan",
+      "kind": "dynasty",
+      "name": "元",
+      "path": "packs/dynasty/yuan.bin",
+      "bytes": 7122180,
+      "sha256": "0b8d0570179b79f886fa037ebb3ede5ffcacec6a83e2e13a5b630444ccf4f1ea",
+      "poets": 1221,
+      "poems": 50888,
+      "complete": true,
+      "hasCatalog": true,
+      "dynasty": 5
+    },
+    {
+      "id": "dynasty-qing",
+      "kind": "dynasty",
+      "name": "清",
+      "path": "packs/dynasty/qing.bin",
+      "bytes": 17435976,
+      "sha256": "2420bfe1acbf153b674ca6d68595baf234731be75a6d2c882fc16f4689fea18c",
+      "poets": 8802,
+      "poems": 105103,
+      "complete": true,
+      "hasCatalog": true,
+      "dynasty": 6
+    },
+    {
+      "id": "dynasty-ming",
+      "kind": "dynasty",
+      "name": "明",
+      "path": "packs/dynasty/ming.bin",
+      "bytes": 30739210,
+      "sha256": "272e680cb0837090b29b21f3a0c94c95b0d15a63c8e3aab4721038e0ca526609",
+      "poets": 4461,
+      "poems": 249359,
+      "complete": true,
+      "hasCatalog": true,
+      "dynasty": 7
+    }
+  ],
+  "singles": {
+    "pathTemplate": "poets/{dynastySlug}/{poetId}.zst",
+    "count": 28721,
+    "totalBytes": 92383439
+  }
+}

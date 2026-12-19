@@ -91,7 +91,10 @@ Page({
       };
     };
     const recommended = entries.filter((e) => e.kind !== 'dynasty').map(card);
-    const dynasties = entries.filter((e) => e.kind === 'dynasty').map(card);
+    const dynasties = entries
+      .filter((e) => e.kind === 'dynasty')
+      .sort((a, b) => C.DYNASTY_ORDER.indexOf(a.dynasty) - C.DYNASTY_ORDER.indexOf(b.dynasty))
+      .map(card);
     let remaining = 0;
     for (const e of entries) {
       const s = states.get(e.id);

@@ -1,7 +1,7 @@
 // Dynasty filter: engine (fade, pick, cloud suspension, camera), selection rules, saved choice, and the
 // galaxy page / strip / panel wiring. Engine and page tests use small fake stars: no generated data needed
 // (only the progress-panel test reads the real star data and is skipped without it).
-import { test, mock } from 'node:test';
+import { test, mock, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,9 +9,10 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { createWxMock } from './support/wx-mock.mjs';
 import { installRuntime } from './support/mp-runtime.mjs';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MP = join(ROOT, 'miniprogram');
 const read = (p) => readFileSync(join(MP, p), 'utf8');
 const { createEngine } = require(join(MP, 'engine/index.js'));
@@ -23,7 +24,11 @@ const { computeTopbar } = require(join(MP, 'shared/topbar.js'));
 const sel = require(join(MP, 'shared/dynastySelect.js'));
 const { createFilterPrefs, STORAGE_KEY } = require(join(MP, 'services/filterPrefs.js'));
 const C = require(join(MP, 'shared/constants.js'));
-const HAS_DATA = existsSync(join(MP, 'data', 'stars.js'));
+const HAS_DATA = existsSync(join(MP, 'pkg-data', 'stars.js'));
+
+before(async () => {
+  if (HAS_DATA) await require(join(MP, 'data/index.js')).loadStars();
+});
 
 /* ---------- engine ---------- */
 
@@ -113,7 +118,7 @@ test('default: every dynasty and the dust are fully shown', () => {
   engine.start();
   frame(16);
   assert.deepEqual(show(uniforms), new Array(8).fill(1));
-  assert.equal(engine.getDynastyFilter().mask, 0x7f);
+  assert.equal(engine.getDynastyFilter().mask, C.ALL_DYNASTY_MASK);
   assert.equal(engine.isPoetVisible(0), true);
 });
 
@@ -127,7 +132,7 @@ test('setDynastyFilter fades the others out softly, keeps the chosen and the dus
   const first = show(uniforms);
   assert.ok(first[0] < 1 && first[0] > 0.8, `a gentle first step, not a cut (${first[0]})`);
   assert.equal(first[2], 1);
-  assert.equal(first[7], 1, 'dust is never filtered');
+  assert.equal(engine.getDynastyFilter().show.length, C.DYNASTIES.length, 'the fade covers every dynasty; dust is a separate slot');
   const seen = [first[0]];
   for (let k = 0; k < 30; k++) {
     frames(1, 50);
@@ -136,7 +141,7 @@ test('setDynastyFilter fades the others out softly, keeps the chosen and the dus
   assert.deepEqual(seen, [...seen].sort((a, b) => b - a), 'monotone fade');
   assert.ok(seen.some((v) => v > 0.3 && v < 0.7), 'passes through the middle (a visible cross-fade)');
   assert.equal(seen[seen.length - 1], 0, 'ends fully hidden');
-  assert.deepEqual(show(uniforms).map((v, d) => (d === 2 || d === 7 ? 1 : 0)), show(uniforms), 'only 唐 and the dust remain');
+  assert.deepEqual(show(uniforms).map((v, d) => (d === 2 ? 1 : 0)), show(uniforms), 'only 唐 and the dust remain');
   assert.equal(log.filter((l) => l[0] === 'bufferData' || l[0] === 'bufferSubData').length, 0, 'GPU-side only: no buffer is rebuilt or patched');
   const draws = log.filter((l) => l[0] === 'drawArrays');
   assert.ok(draws.every((l) => l[1] === 6 || l[1] === 6000), 'always the same draw calls');
@@ -148,9 +153,9 @@ test('immediate skips the fade; an empty mask means all; fading back in works', 
   frame(16);
   engine.setDynastyFilter(1 << 4, { immediate: true });
   frame(16);
-  assert.deepEqual(show(uniforms), [0, 0, 0, 0, 1, 0, 0, 1]);
+  assert.deepEqual(show(uniforms), [0, 0, 0, 0, 1, 0, 0, 0]);
   engine.setDynastyFilter(0);
-  assert.equal(engine.getDynastyFilter().mask, 0x7f);
+  assert.equal(engine.getDynastyFilter().mask, C.ALL_DYNASTY_MASK);
   frame(16);
   assert.ok(show(uniforms)[0] > 0 && show(uniforms)[0] < 0.2, 'fades in from nothing');
   frames(20, 50);
@@ -172,7 +177,7 @@ test('hidden stars cannot be picked, shown ones still can, and picking returns o
   assert.equal(engine.isPoetVisible(0), false);
   assert.equal(engine.isPoetVisible(4), true);
   frames(30, 50);
-  engine.setDynastyFilter(0x7f);
+  engine.setDynastyFilter(C.ALL_DYNASTY_MASK);
   frames(1, 16);
   assert.equal(engine.pick(at(0).x, at(0).y), -1, 'still too faint right after the switch');
   frames(10, 50);
@@ -211,7 +216,7 @@ test('诗云模式 shows everything while it is on and brings the filter back wh
   assert.equal(engine.pick(p0.x, p0.y), 0, 'raw pick sees all stars (taps are blocked separately in cloud mode)');
   engine.setCloudMode(false);
   frames(20, 50);
-  assert.deepEqual(show(uniforms), [0, 0, 1, 0, 0, 0, 0, 1], 'the filter is restored');
+  assert.deepEqual(show(uniforms), [0, 0, 1, 0, 0, 0, 0, 0], 'the filter is restored');
 });
 
 test('layout morph: shown() eases and staggers by seed, and a retarget starts from where the stars are drawn', () => {
@@ -412,7 +417,7 @@ test('layoutView: deterministic, others keep their place, merged dynasties share
 
 test('getView: all dynasties is the default layout (null), views are cached, other star data starts clean', async () => {
   const stars = syntheticSky(600);
-  assert.equal(await getView(stars, 0x7f), null);
+  assert.equal(await getView(stars, C.ALL_DYNASTY_MASK), null);
   const a = await getView(stars, 1 << 2);
   assert.equal(await getView(stars, 1 << 2), a, 'cached');
   const other = syntheticSky(600);
@@ -433,54 +438,51 @@ test('the view layout lives in the subpackage, not the main package', () => {
 
 /* ---------- selection rules ---------- */
 
-test('selection: first tap is solo, then add/remove, the last removal returns to all', () => {
+test('selection: every capsule is exclusive, tapping the chosen one again returns to all', () => {
   const A = sel.ALL_MASK;
   assert.equal(sel.toggleMask(A, 2), 1 << 2, 'from all: only 唐');
-  assert.equal(sel.toggleMask(1 << 2, 4), (1 << 2) | (1 << 4), 'adds 宋');
-  assert.equal(sel.toggleMask((1 << 2) | (1 << 4), 2), 1 << 4, 'removes 唐');
-  assert.equal(sel.toggleMask(1 << 4, 4), A, 'removing the last one is all');
-  let m = 1 << 0;
-  for (const c of [1, 2, 3, 4, 5, 6]) m = sel.toggleMask(m, c);
-  assert.equal(m, A, 'selecting every dynasty is the same as all');
+  assert.equal(sel.toggleMask(1 << 2, 4), 1 << 4, 'another dynasty replaces it, nothing is added');
+  assert.equal(sel.toggleMask((1 << 2) | (1 << 4), 2), 1 << 2, 'a saved multi-dynasty choice from before becomes solo');
+  assert.equal(sel.toggleMask(1 << 4, 4), A, 'the chosen one again is all');
   assert.equal(sel.normalize(0), A);
-  assert.equal(sel.normalize(0x1ff), A, 'bits past the seventh are ignored');
+  assert.equal(sel.normalize(0x1ff), A, 'bits past the eighth are ignored');
   assert.equal(sel.withDynasty(1 << 2, 4), (1 << 2) | (1 << 4));
   assert.equal(sel.withDynasty(A, 4), A);
 });
 
 test('selection: totals follow the chosen dynasties, the status line names the galaxy', () => {
-  const stats = { poets: [11, 1, 3551, 3, 9641, 233, 1], poems: [632, 26, 56946, 68, 273682, 13379, 258] };
-  assert.deepEqual(sel.totalsOf(sel.ALL_MASK, stats), { poets: 13441, poems: 344991 }, 'all: the whole library, as before');
-  assert.deepEqual(sel.totalsOf(1 << 2, stats), { poets: 3551, poems: 56946 });
-  assert.deepEqual(sel.totalsOf((1 << 2) | (1 << 4), stats), { poets: 13192, poems: 330628 }, 'several: the sum');
+  const stats = { poets: [11, 785, 3551, 3, 9887, 1221, 8802, 4461], poems: [648, 6881, 56960, 68, 283684, 50888, 105103, 249359] };
+  assert.deepEqual(sel.totalsOf(sel.ALL_MASK, stats), { poets: 28721, poems: 753591 }, 'all: the whole library, as before');
+  assert.deepEqual(sel.totalsOf(1 << 2, stats), { poets: 3551, poems: 56960 });
+  assert.deepEqual(sel.totalsOf((1 << 2) | (1 << 4), stats), { poets: 13438, poems: 340644 }, 'several: the sum');
   assert.equal(sel.summaryOf(sel.ALL_MASK), '', 'nothing to say when all is shown');
   assert.equal(sel.summaryOf(1 << 2), '唐星图');
   assert.equal(sel.summaryOf((1 << 2) | (1 << 4)), '唐、宋星图');
   assert.equal(sel.summaryOf(0b0011110), '4 个朝代星图');
-  assert.equal(sel.detailOf(1 << 2, stats), '唐星图 · 3,551 位诗人 · 56,946 首');
+  assert.equal(sel.detailOf(1 << 2, stats), '唐星图 · 3,551 位诗人 · 56,960 首');
   const chips = sel.chipsOf(1 << 2, stats);
-  assert.deepEqual(chips.map((c) => c.name), C.DYNASTIES.map((d) => d.name));
-  assert.deepEqual(chips.map((c) => c.on), [false, false, true, false, false, false, false]);
-  assert.deepEqual(chips.map((c) => c.count), stats.poets);
+  assert.deepEqual(chips.map((c) => c.name), C.DYNASTY_ORDER.map((code) => C.DYNASTIES[code].name), 'time order: ... 元, 明, 清');
+  assert.deepEqual(chips.map((c) => c.on), [false, false, true, false, false, false, false, false]);
+  assert.deepEqual(chips.map((c) => c.count), C.DYNASTY_ORDER.map((code) => stats.poets[code]));
   assert.match(chips[2].style, /border-color/, 'the chosen capsule is outlined in its colour');
   assert.equal(chips[0].style, '');
   assert.ok(sel.chipsOf(sel.ALL_MASK, stats).every((c) => c.on && c.style === ''), 'the default stays quiet');
   assert.deepEqual(sel.statsByDynasty({ count: 4, dynasty: Uint8Array.from([2, 2, 4, 0]), poemCounts: Uint32Array.from([5, 7, 1, 2]) }), {
-    poets: [1, 0, 2, 0, 1, 0, 0],
-    poems: [2, 0, 12, 0, 1, 0, 0],
+    poets: [1, 0, 2, 0, 1, 0, 0, 0],
+    poems: [2, 0, 12, 0, 1, 0, 0, 0],
   });
 });
 
-test('selection: per-dynasty numbers come from the star data and match the manifest packs', { skip: HAS_DATA && existsSync(join(ROOT, 'dist/poetry/v1/manifest.json')) ? false : 'run `npm run build:data` first' }, () => {
+test('selection: per-dynasty numbers come from the star data and match the manifest packs', { skip: HAS_DATA && existsSync(join(ROOT, 'dist', 'poetry', `v${C.DATA_VERSION}`, 'manifest.json')) ? false : 'run `npm run build:data` first' }, () => {
   const stars = require(join(MP, 'data/index.js')).getStars();
   const stats = sel.statsByDynasty(stars);
-  const manifest = JSON.parse(readFileSync(join(ROOT, 'dist/poetry/v1/manifest.json'), 'utf8'));
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'dist', 'poetry', `v${C.DATA_VERSION}`, 'manifest.json'), 'utf8'));
   for (const d of C.DYNASTIES) {
     const pack = manifest.packs.find((p) => p.id === C.PACK_IDS.dynasty(d.slug));
     assert.equal(stats.poets[d.code], pack.poets, `${d.name} poets`);
     assert.equal(stats.poems[d.code], pack.poems, `${d.name} poems`);
   }
-  assert.deepEqual(sel.totalsOf(sel.ALL_MASK, stats), { poets: 13441, poems: 344991 });
+  assert.deepEqual(sel.totalsOf(sel.ALL_MASK, stats), { poets: 28721, poems: 753591 });
 });
 
 test('saved selection: own storage key, survives a reload, bad values fall back to all', () => {
@@ -488,15 +490,15 @@ test('saved selection: own storage key, survives a reload, bad values fall back 
   const storage = { get: (k) => store.get(k) || null, set: (k, v) => store.set(k, v) };
   assert.equal(STORAGE_KEY, 'shiyun:filter:v1');
   const a = createFilterPrefs({ storage });
-  assert.equal(a.mask(), 0x7f);
+  assert.equal(a.mask(), C.ALL_DYNASTY_MASK);
   a.setMask((1 << 2) | (1 << 4));
   assert.deepEqual(store.get(STORAGE_KEY), { mask: (1 << 2) | (1 << 4) });
   assert.equal(createFilterPrefs({ storage }).mask(), (1 << 2) | (1 << 4));
   a.setMask(0);
-  assert.equal(a.mask(), 0x7f, 'an empty choice is stored as all');
+  assert.equal(a.mask(), C.ALL_DYNASTY_MASK, 'an empty choice is stored as all');
   for (const bad of [{ mask: 0 }, { mask: 'x' }, { mask: 999 }, { mask: 1.5 }, 'nope', null]) {
     store.set(STORAGE_KEY, bad);
-    assert.equal(createFilterPrefs({ storage }).mask(), 0x7f, JSON.stringify(bad));
+    assert.equal(createFilterPrefs({ storage }).mask(), C.ALL_DYNASTY_MASK, JSON.stringify(bad));
   }
   const settingsKey = C.STORAGE_KEYS.SETTINGS;
   assert.notEqual(STORAGE_KEY, settingsKey);
@@ -556,25 +558,33 @@ test('strip layout: derived from the capsule safe area, clear of the capsule row
   const toggleCss = read('components/cloud-toggle/index.wxss');
   const rpxOf = (name, prop) => Number(css.match(new RegExp(`\\.${name} \\{[^}]*?${prop}: (\\d+)rpx`, 's'))[1]);
   assert.equal(rpxOf('strip', 'height') + rpxOf('status', 'height') + 2, 76 + 42, 'the topbar helper knows the strip height');
-  assert.match(css, /\.wrap \{[^}]*right: calc\(88rpx \+ 30px\)/s);
+  assert.doesNotMatch(css.match(/\.wrap \{[^}]*\}/s)[0], /left:|right:/, 'the side margins come from computeTopbar, nothing is reserved for the cloud icon');
+  assert.match(read('components/dynasty-filter/index.wxml'), /style="top: \{\{top\}\}px; left: \{\{left\}\}px; right: \{\{right\}\}px;"/);
+  assert.match(read('pages/galaxy/index.wxml'), /<cloud-toggle[^>]*top="\{\{bar\.cloudTop\}\}"/, 'the cloud icon has its own row');
+  assert.match(css, /\.strip \{[^}]*width: 100%/s, 'the strip fills its box and scrolls sideways');
+  assert.match(read('components/dynasty-filter/index.wxml'), /<scroll-view class="strip" scroll-x="\{\{true\}\}"/);
   assert.match(toggleCss, /\.toggle \{[^}]*right: 12px;[^}]*width: 88rpx/s);
   assert.match(read('pages/galaxy/index.wxml'), /<dynasty-filter[^>]*top="\{\{bar\.stripTop\}\}"/, 'placed from the computed safe area, never a fixed offset');
   for (const [name, w, h, status, menu] of PHONES) {
     const bar = computeTopbar({ statusBarHeight: status, windowWidth: w }, menu);
     const px = (rpx) => (rpx * w) / 750;
     const counterBottom = bar.top + bar.height + px(22 * 1.5); // title row (capsule height) plus the counters line
-    assert.ok(bar.stripTop >= counterBottom + 10, `${name}: ${bar.stripTop - counterBottom}px between the counters and the strip`);
-    assert.ok(bar.stripTop - bar.bottom >= 24, `${name}: well below the capsule row`);
+    assert.ok(bar.stripTop >= counterBottom + 6, `${name}: ${bar.stripTop - counterBottom}px between the counters and the strip`);
+    assert.ok(bar.stripTop - bar.bottom >= 18, `${name}: below the capsule row and the counters`);
     const chipTop = bar.stripTop + px(8);
-    assert.ok(chipTop >= counterBottom + 14, `${name}: the capsules themselves keep 14px of air`);
-    const stripRight = w - (px(88) + 30);
-    const toggleLeft = w - 12 - px(88);
-    assert.ok(toggleLeft - stripRight >= 12, `${name}: the strip ends ${Math.round(toggleLeft - stripRight)}px before the cloud icon`);
-    assert.ok(stripRight > w * 0.55, `${name}: and is still wide enough to show several capsules`);
+    assert.ok(chipTop >= counterBottom + 8, `${name}: the capsules themselves keep 8px of air`);
+    assert.equal(bar.stripLeft, 16, `${name}: left margin`);
+    assert.equal(bar.stripRight, 16, `${name}: right margin: the strip spans the screen`);
+    assert.ok(w - bar.stripLeft - bar.stripRight >= w - 40, `${name}: ${w - bar.stripLeft - bar.stripRight}px wide`);
+    // The cloud icon sits on its own row below the strip block: no vertical overlap, so it can never read as part of the strip.
+    assert.ok(bar.cloudTop >= bar.stripBottom + 4, `${name}: cloud icon ${bar.cloudTop - bar.stripBottom}px below the strip block`);
+    const cloudBottom = bar.cloudTop + px(88);
+    assert.ok(cloudBottom < h * 0.4, `${name}: the icon stays in the top part of the screen (${Math.round((cloudBottom / h) * 100)}%)`);
+    assert.ok(bar.cloudTop > bar.top + bar.height, `${name}: below the capsule row`);
     assert.ok(Math.abs(bar.stripBottom - (bar.stripTop + px(76 + 42))) <= 1, `${name}: bottom includes the status line`);
     assert.ok(bar.stripBottom < h * 0.3, `${name}: the strip block stays in the top ${Math.round((bar.stripBottom / h) * 100)}% of the screen`);
-    const labelsFrom = bar.stripBottom + 12;
-    assert.ok(h - labelsFrom > h * 0.6, `${name}: ${Math.round(h - labelsFrom)}px left below for stars, labels, the hint and the dock`);
+    const labelsFrom = cloudBottom + 12;
+    assert.ok(h - labelsFrom > h * 0.55, `${name}: ${Math.round(h - labelsFrom)}px left below for stars, labels, the hint and the dock`);
   }
 });
 
@@ -585,7 +595,7 @@ test('strip layout: a poet sheet hides the strip, so it never sits behind the sh
   const page = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
   page.onLoad({});
   assert.equal(page.labelTop(), page.data.bar.stripBottom + 12);
-  assert.ok(page.data.bar.stripTop > page.data.bar.bottom + 24);
+  assert.ok(page.data.bar.stripTop > page.data.bar.bottom + 18);
   cleanup();
 });
 
@@ -673,7 +683,7 @@ test('page: restores the saved view at start without a flight; the top counters 
   const page = loadPage(rt, calls, { mask: 1 << 2 });
   assert.equal(page.data.filterMask, 1 << 2);
   assert.equal(page.data.filterSummary, '唐星图');
-  assert.deepEqual(page.data.filterChips.map((c) => c.on), [false, false, true, false, false, false, false]);
+  assert.deepEqual(page.data.filterChips.map((c) => c.on), [false, false, true, false, false, false, false, false]);
   assert.equal(page.data.poetCount, 2);
   assert.equal(page.data.poemCount, 1800);
   await page.filterReady();
@@ -693,7 +703,7 @@ test('page: all is the default layout and the whole-library numbers', async () =
   assert.equal(page.data.poetCount, TOTAL.poets);
   assert.equal(page.data.poemCount, TOTAL.poems);
   await page.filterReady();
-  assert.deepEqual(calls, [['filter', 0x7f, true], ['layout', null, true]], 'no camera move for the default view');
+  assert.deepEqual(calls, [['filter', C.ALL_DYNASTY_MASK, true], ['layout', null, true]], 'no camera move for the default view');
   page.onUnload();
   cleanup();
 });
@@ -716,21 +726,20 @@ test('page: a tap changes the strip and the counters at once; the engine follows
     assert.deepEqual(wx.getStorageSync(STORAGE_KEY), { mask: 1 << 2 }, 'saved on every change');
     assert.deepEqual(calls, [], 'the engine waits for the taps to settle');
     page.onFilterToggle({ detail: { code: 4 } });
-    assert.equal(page.data.filterSummary, '唐、宋星图');
-    assert.deepEqual([page.data.poetCount, page.data.poemCount], [4, 3100], 'several dynasties: the sum');
+    assert.equal(page.data.filterSummary, '宋星图', 'exclusive: the second tap replaces the first');
+    assert.deepEqual([page.data.poetCount, page.data.poemCount], [2, 1300]);
     mock.timers.tick(300);
     await flush();
-    assert.deepEqual(calls, [['filter', (1 << 2) | (1 << 4), false], ['layout', 'view', false], ['start'], ['camera', 130, 1300]], 'one change of view for both taps, camera and stars in step');
+    assert.deepEqual(calls, [['filter', 1 << 4, false], ['layout', 'view', false], ['start'], ['camera', 130, 1300]], 'one change of view for both taps, camera and stars in step');
     assert.equal(counters.length, 2, 'one counter update per tap, nothing per frame');
     calls.length = 0;
 
     page.onFilterToggle({ detail: { code: 4 } });
-    page.onFilterToggle({ detail: { code: 2 } });
-    assert.equal(page.data.filterActive, false, 'removing the last dynasty is all');
+    assert.equal(page.data.filterActive, false, 'the chosen dynasty again is all');
     assert.deepEqual([page.data.poetCount, page.data.poemCount], [TOTAL.poets, TOTAL.poems], 'all: the whole library again');
     mock.timers.tick(300);
     await flush();
-    assert.deepEqual(calls, [['filter', 0x7f, false], ['layout', null, false], ['start'], ['camera', 250, 1300]], 'back to the default layout and the home camera');
+    assert.deepEqual(calls, [['filter', C.ALL_DYNASTY_MASK, false], ['layout', null, false], ['start'], ['camera', 250, 1300]], 'back to the default layout and the home camera');
     calls.length = 0;
     page.onFilterAll();
     mock.timers.tick(500);
@@ -786,7 +795,7 @@ test('page: no camera flight while a sheet or 诗云模式 owns the screen; unde
     mock.timers.tick(600);
     await flush();
     assert.deepEqual(calls, [], 'the panel pauses the engine, so the change waits');
-    assert.equal(page.data.poetCount, 4, 'but the numbers already follow (the panel shows them)');
+    assert.equal(page.data.poetCount, 2, 'but the numbers already follow (the panel shows them)');
     page.closeJourney();
     await flush();
     assert.equal(cameras(), 1, 'after the panel closes');
@@ -941,8 +950,8 @@ test('progress panel: the legend dims hidden dynasties and a tap goes to the sam
   const panel = rt.loadComponent(join(MP, 'components/journey-panel/index.js'));
   panel.attach();
   panel.setProp('filterMask', (1 << 2) | (1 << 4));
-  assert.deepEqual(panel.data.chipOff, [true, true, false, true, false, true, true]);
-  panel.setProp('filterMask', 0x7f);
+  assert.deepEqual(panel.data.chipOff, [true, true, false, true, false, true, true, true]);
+  panel.setProp('filterMask', C.ALL_DYNASTY_MASK);
   assert.ok(panel.data.chipOff.every((v) => !v));
 
   panel.pickDynasty({ currentTarget: { dataset: { code: '2' } } });

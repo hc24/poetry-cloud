@@ -5,18 +5,20 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { createStaticServer } from '../preview/static-server.mjs';
+import { createStaticServer } from '../web/static-server.mjs';
 import { createWxMock } from './support/wx-mock.mjs';
 import { installRuntime, wxmlHandlers, wxmlBalanced } from './support/mp-runtime.mjs';
 
 const require = createRequire(import.meta.url);
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MP = join(ROOT, 'miniprogram');
-const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(ROOT, 'dist', 'poetry', 'v1', 'manifest.json'));
+const C0 = require('../miniprogram/shared/constants.js');
+const HAS_DATA = existsSync(join(MP, 'pkg-data', 'stars.js')) && existsSync(join(ROOT, 'dist', 'poetry', `v${C0.DATA_VERSION}`, 'manifest.json'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 
-const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index', 'components/fish-card/index', 'components/favorites-panel/index', 'components/dynasty-filter/index'];
+const UNITS = ['pages/galaxy/index', 'pages/search/index', 'pages/offline/index', 'pages/game/index', 'components/poet-sheet/index', 'components/offline-card/index', 'components/count-up/index', 'components/orbit-ring/index', 'components/daily-card/index', 'components/journey-panel/index', 'components/poster-card/index', 'components/star-dock/index', 'components/cloud-toggle/index', 'components/fish-card/index', 'components/favorites-panel/index', 'components/dynasty-filter/index', 'components/bgm-toggle/index'];
 
 const dockAwayExpr = readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8').match(/<star-dock\b[\s\S]*?away="\{\{([^"]*)\}\}"/)[1];
 const dockVisible = (data) => !new Function('scope', `with (scope) { return (${dockAwayExpr}); }`)(data);
@@ -77,7 +79,9 @@ before(async () => {
   });
   rt = installRuntime(wx);
   require(join(MP, 'config.js')).POETRY_BASE_URL = `http://127.0.0.1:${server.address().port}/poetry`;
-  stars = require(join(MP, 'data', 'index.js')).getStars();
+  const dataModule = require(join(MP, 'data', 'index.js'));
+  await dataModule.loadStars();
+  stars = dataModule.getStars();
 });
 
 after(() => {
@@ -91,7 +95,7 @@ test('galaxy page: onboarding, WebGL failure state, mode choice', { skip }, asyn
   const page = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
   page.onLoad({});
   assert.equal(page.data.showOnboarding, true);
-  page.onReady();
+  await page.onReady();
   assert.equal(page.data.status, 'error');
   assert.match(page.data.errorMessage, /WebGL/);
   page.choosePoems();
@@ -104,13 +108,13 @@ test('galaxy page: onboarding, WebGL failure state, mode choice', { skip }, asyn
   assert.equal(typeof nav.events.openPoet, 'function');
 });
 
-test('galaxy page: share cards and deep link', { skip }, () => {
+test('galaxy page: share cards and deep link', { skip }, async () => {
   const page = rt.loadPage(join(MP, 'pages/galaxy/index.js'));
   const li = indexOf('李白');
   const id = stars.poetIdAt(li);
   page.onLoad({ poet: id });
   assert.equal(page.pendingPoetId, id);
-  page.onReady();
+  await page.onReady();
   const app = page.onShareAppMessage();
   assert.equal(app.path, '/pages/galaxy/index');
   assert.equal(app.title, '点亮三千年的诗人星空');
@@ -360,10 +364,8 @@ test('galaxy page: 诗云模式 toggle, counter, atlas fallback, poems read', { 
 test('fishing on real data: the built-in selection gives a readable line for nearly every cloud character', { skip }, async () => {
   const fishing = require(join(MP, 'pkg-data/fishing.js'));
   const { CLOUD_CHARS } = require(join(MP, 'shared/cloud-chars.js'));
-  const offline = require(join(MP, 'services/offlineStore.js')).getOfflineStore();
-  await offline.init();
   const t0 = Date.now();
-  const index = await fishing.buildFishIndex({ stars, chars: CLOUD_CHARS, getPoems: (i) => offline.getPoetPoems(i, { allowNetwork: false }), yieldFn: async () => {} });
+  const index = await fishing.buildSelectedFishIndex({ stars, chars: CLOUD_CHARS, yieldFn: async () => {} });
   const ms = Date.now() - t0;
   assert.ok(index.poets > 100, `${index.poets} poets indexed`);
   const covered = Array.from(CLOUD_CHARS).filter((c) => (index.byChar.get(c) || []).length >= 3);
@@ -403,7 +405,10 @@ test('galaxy page: fishing a character, favorites, chain, sharing, haptic', { sk
   page.flyAndOpen = (p) => calls.push(['fly', p.poetIndex, p.poemIndex]);
   page.openPoet = (i) => calls.push(['open', i]);
   page.toggleCloud();
-  await page.fishIndexPromise;
+  assert.ok(!page.fishIndexPromise, 'entering the cloud does not start indexing during the flight');
+  const early = page.ensureFishIndex();
+  assert.equal(early, page.ensureFishIndex(), 'early taps reuse the in-flight build');
+  assert.ok(await early);
 
   // Real timers built the index above; from here on a fake clock drives the 600ms "looked at it" rule.
   const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
@@ -612,7 +617,7 @@ test('journey panel: rings per dynasty, locked and unlocked skins', { skip }, ()
   const panel = rt.loadComponent(join(MP, 'components/journey-panel/index.js'));
   panel.attach();
   panel.setProp('open', true);
-  assert.equal(panel.data.rings.length, 7);
+  assert.equal(panel.data.rings.length, require(join(MP, 'shared/constants.js')).DYNASTIES.length);
   assert.equal(panel.data.litCount, progress.getSummary().litCount);
   assert.equal(panel.data.totalPoets, stars.count);
   assert.ok(panel.data.rings.every((r) => /conic-gradient/.test(r.style)));
@@ -623,14 +628,14 @@ test('journey panel: rings per dynasty, locked and unlocked skins', { skip }, ()
   panel.openFavorites();
   assert.equal(panel.events.pop().name, 'favorites');
   panel.pickSkin({ currentTarget: { dataset: { id: 'violet' } } });
-  assert.match(panel.data.hint, /100 天/);
+  assert.match(panel.data.hint, /100 首/);
   assert.equal(panel.events.some((e) => e.name === 'skinchange'), false);
-  for (let d = 1; d <= 7; d++) progress.recordActivity('read', `2026-01-0${d}`);
+  for (let i = 0; i < 10; i++) progress.markPoemRead('poet', i);
   panel.refresh();
   panel.pickSkin({ currentTarget: { dataset: { id: 'aurora' } } });
   assert.equal(panel.events.find((e) => e.name === 'skinchange').detail.id, 'aurora');
   assert.equal(progress.getSummary().skins.selected, 'aurora');
-  assert.match(panel.data.nextText, /天/);
+  assert.match(panel.data.nextText, /首/);
   panel.close();
   assert.equal(panel.events.pop().name, 'close');
   panel.detach();
@@ -639,7 +644,7 @@ test('journey panel: rings per dynasty, locked and unlocked skins', { skip }, ()
 test('search page: poets, aliases, poems, filters, EventChannel result', { skip }, async () => {
   const emitted = [];
   const page = rt.loadPage(join(MP, 'pages/search/index.js'), { getOpenerEventChannel: () => ({ emit: (n, p) => emitted.push([n, p]) }) });
-  page.onLoad({});
+  await page.onLoad({});
   assert.ok(page.data.poets.items.length > 0, 'browse lists poets');
   assert.equal(page.data.poets.items[0].title, stars.nameAt(0));
   assert.equal(page.data.poems.items.length, 0, 'poems tab is searched lazily');
@@ -694,9 +699,9 @@ test('poet sheet: bio, poems, focus, paging, poets-only mode', { skip }, async (
   assert.deepEqual(sheet.events.find((e) => e.name === 'viewed').detail, { poetIndex: li }, 'showing poems counts as reading');
   assert.equal(sheet.data.poems[0].t, '静夜思', 'focused poem first');
   assert.equal(sheet.data.expanded[jys.i], true);
-  assert.equal(sheet.data.poems.length, 30);
+  assert.equal(sheet.data.poems.length, 100);
   sheet.loadMore();
-  assert.equal(sheet.data.poems.length, 60);
+  assert.equal(sheet.data.poems.length, 200);
   sheet.togglePoem({ currentTarget: { dataset: { i: sheet.data.poems[5].i } } });
   assert.equal(sheet.data.expanded[sheet.data.poems[5].i], true);
 
@@ -786,7 +791,8 @@ test('poet sheet biography: collapsed to three lines, toggle only when it is lon
 test('offline page: lists packs, downloads, removes', { skip }, async () => {
   const page = rt.loadPage(join(MP, 'pages/offline/index.js'));
   page.onLoad({});
-  assert.ok(await until(() => !page.data.loading && page.data.dynasties.length === 7));
+  const dynastyCount = require(join(MP, 'shared/constants.js')).DYNASTIES.length;
+  assert.ok(await until(() => !page.data.loading && page.data.dynasties.length === dynastyCount));
   assert.equal(page.data.recommended[0].status, 'ready');
   assert.equal(page.data.recommended[0].builtin, true);
   await page.onAction({ detail: { id: 'dynasty-wudai', action: 'download' } });
@@ -804,4 +810,31 @@ test('every unit loads without throwing', { skip }, () => {
     else rt.loadComponent(path);
   }
   assert.ok(readdirSync(join(MP, 'components')).length >= 2);
+});
+
+test('bgm toggle: flips the remembered switch and follows the service', { skip }, () => {
+  const settings = require(join(MP, 'services/settings.js'));
+  const audio = require(join(MP, 'services/audio.js'));
+  settings.updateSettings({ bgm: true });
+  const seen = [];
+  const off = audio.onChange((s) => seen.push(s));
+  const toggle = rt.loadComponent(join(MP, 'components/bgm-toggle/index.js'));
+  toggle.attach();
+  assert.equal(toggle.data.on, true, 'music is on by default');
+
+  toggle.tap();
+  assert.equal(audio.isOn(), false);
+  assert.equal(settings.getSettings().bgm, false, 'the choice is remembered for the next launch');
+  assert.equal(toggle.data.on, false, 'the button follows the service');
+  assert.equal(toggle.data.tip, '静音');
+
+  toggle.tap();
+  assert.equal(audio.isOn(), true);
+  assert.equal(toggle.data.tip, '乐起');
+  assert.deepEqual(seen.map((s) => s.on), [false, true]);
+  assert.equal(audio.isPlaying(), false, 'no audio API in Node: it stays quiet instead of throwing');
+
+  off();
+  toggle.detach();
+  settings.updateSettings({ bgm: true });
 });

@@ -3,9 +3,10 @@
 // numeric value here is a breaking data change: bump DATA_VERSION.
 // See docs/contracts.md for the meaning of every field.
 
-const DATA_VERSION = 1;
+const DATA_VERSION = 2;
 
 // Ordered from the galaxy core outwards. `code` is stored in binaries.
+// Codes are append-only: inserting one would change the meaning of every stored star.
 const DYNASTIES = [
   { code: 0, slug: 'xianqin', name: '先秦', color: '#f2d38a' },
   { code: 1, slug: 'hanwei', name: '汉魏', color: '#f0a96b' },
@@ -14,7 +15,12 @@ const DYNASTIES = [
   { code: 4, slug: 'song', name: '宋', color: '#8fc8ff' },
   { code: 5, slug: 'yuan', name: '元', color: '#6fe3b2' },
   { code: 6, slug: 'qing', name: '清', color: '#e09cff' },
+  { code: 7, slug: 'ming', name: '明', color: '#ff8a76' },
 ];
+
+// Display order by time (明 is code 7, appended after 清).
+const DYNASTY_ORDER = [0, 1, 2, 3, 4, 5, 7, 6];
+const DYNASTIES_BY_TIME = DYNASTY_ORDER.map((code) => DYNASTIES[code]);
 
 const GENRE = {
   UNKNOWN: 0,
@@ -107,9 +113,14 @@ function dynastyBySlug(slug) {
   return DYNASTIES.find((d) => d.slug === slug) || null;
 }
 
+const ALL_DYNASTY_MASK = (1 << DYNASTIES.length) - 1;
+
 module.exports = {
   DATA_VERSION,
   DYNASTIES,
+  DYNASTY_ORDER,
+  DYNASTIES_BY_TIME,
+  ALL_DYNASTY_MASK,
   GENRE,
   GENRE_NAMES,
   FORM,

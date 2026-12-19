@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const MP = new URL('../miniprogram/', import.meta.url).pathname;
+const MP = fileURLToPath(new URL('../miniprogram/', import.meta.url));
 const { panelMetrics, RANGE, FIXED_REST, GAPS } = require('../miniprogram/shared/panelLayout.js');
 const read = (p) => readFileSync(MP + p, 'utf8');
 

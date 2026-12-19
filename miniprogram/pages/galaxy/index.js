@@ -40,7 +40,7 @@ Page({
     focusPoemIndex: -1,
     labels: [],
     labelsVisible: false,
-    bar: { statusBarHeight: 20, top: 26, height: 32, left: 16, right: 110, bottom: 58, stripTop: 89, stripBottom: 148 },
+    bar: { statusBarHeight: 20, top: 26, height: 32, left: 16, right: 110, bottom: 58, stripTop: 83, stripBottom: 142 },
     showOnboarding: false,
     poetCount: 0,
     poemCount: 0,
@@ -54,6 +54,12 @@ Page({
     this.pendingPoetId = share.validPoetId(sharedPoet) ? sharedPoet : '';
     const settings = getSettings();
     if (!settings.onboarded) this.setData({ showOnboarding: true });
+    // The stars table lives in pkg-data now; start it as early as possible.
+    data.loadStars().catch(() => {});
+    clearTimeout(this.loadWatchdog);
+    this.loadWatchdog = setTimeout(() => {
+      if (this.data.status === 'loading') this.fail('星图加载超时，点击重试');
+    }, 12000);
     this.journeyLoad();
     this.cloudLoad();
     this.filterLoad();
@@ -64,11 +70,20 @@ Page({
     this.initGalaxy();
   },
 
-  initGalaxy() {
+  /** Tap the error overlay to try the subpackage again (the failed promise is discarded). */
+  retryInit() {
+    clearTimeout(this.loadWatchdog);
+    this.filterStatsCache = null;
+    this.setData({ status: 'loading', errorMessage: '' });
+    this.initGalaxy();
+  },
+
+  async initGalaxy() {
     let stars;
     try {
-      stars = data.getStars();
+      stars = await data.loadStars();
     } catch (err) {
+      console.error('[galaxy] stars failed', err);
       this.fail(`星图数据加载失败：${err.message}`);
       return;
     }
@@ -116,9 +131,11 @@ Page({
         this.filterReady();
         this.relationsLoad();
         this.engine.start();
+        clearTimeout(this.loadWatchdog);
         this.setData({ status: 'ready' });
         this.scheduleLabels();
         this.journeyReady();
+        this.cloudReady();
         this.openSharedPoet();
       });
   },
@@ -140,9 +157,9 @@ Page({
 
   highlightMask() {
     // Poets-only mode: every dynasty bright. Poems mode: downloaded dynasties bright.
-    if (getSettings().mode !== 'poems') return 0x7f;
+    if (getSettings().mode !== 'poems') return C.ALL_DYNASTY_MASK;
     const mask = getOfflineStore().readyDynastyMask();
-    return mask || 0x7f;
+    return mask || C.ALL_DYNASTY_MASK;
   },
 
   onShow() {
@@ -207,9 +224,10 @@ Page({
     const tryPlace = (i, selected) => {
       const p = this.engine.project(i);
       if (!p.visible || p.y < labelTop) return;
+      if (p.y < this.data.bar.cloudTop + 56 && p.x > this.size.width - 70) return;
       for (const q of placed) if (Math.abs(q.x - p.x) < 64 && Math.abs(q.y - p.y) < 20) return;
       placed.push(p);
-      labels.push({ i, name: this.stars.nameAt(i), x: Math.round(p.x), y: Math.round(p.y), selected });
+      labels.push({ i, name: this.collection ? this.collection.label(i) : this.stars.nameAt(i), x: Math.round(p.x), y: Math.round(p.y), selected });
     };
     if (this.data.poetIndex >= 0) tryPlace(this.data.poetIndex, true);
     for (const i of this.labelCandidates) {
@@ -266,6 +284,7 @@ Page({
       url: '/pages/search/index',
       events: {
         openPoet: (payload) => this.flyAndOpen(payload),
+        openCollection: (payload) => this.onQuick({ detail: { id: payload.id, force: true } }),
       },
     });
   },

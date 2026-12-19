@@ -190,6 +190,10 @@ test('top bar sits left of the capsule and level with it', () => {
   assert.ok(320 - fallback.right < 320 - 87 - 7, 'fallback still clears an 87px capsule');
   const safe = computeTopbar({ statusBarHeight: 0, windowWidth: 800, safeArea: { left: 44 } }, menu);
   assert.equal(safe.left, 60);
+  assert.equal(safe.stripLeft, 60, 'the strip starts at the safe margin');
+  const notch = computeTopbar({ statusBarHeight: 0, windowWidth: 800, safeArea: { left: 44, right: 756 } }, menu);
+  assert.equal(notch.stripRight, 60, 'and ends at the safe margin on the other side');
+  assert.ok(bar.cloudTop > bar.stripBottom && bar.stripTop < 80 + 40, 'cloud icon below the strip, strip close under the counters');
 });
 
 test('share cards: friends, Moments, and poet deep links', () => {

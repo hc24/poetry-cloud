@@ -2,7 +2,7 @@
 const { STORAGE_KEYS } = require('../shared/constants');
 
 /** @type {import('../types/contracts').Settings} */
-const DEFAULTS = { mode: 'poets', confirmCellular: true, onboarded: false };
+const DEFAULTS = { mode: 'poets', confirmCellular: true, onboarded: false, bgm: true };
 
 const listeners = [];
 

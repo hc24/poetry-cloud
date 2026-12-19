@@ -165,11 +165,15 @@ test('cloud mode off: no cloud work at all', () => {
 
 test('cloud mode on: transition runs, particles are drawn, stars brighten; off gathers back and the layer stops', () => {
   const { engine, log, frame, uniforms, advance } = setup(64);
+  log.length = 0;
   engine.setCloudAtlas(atlasOf());
+  assert.ok(log.some(([op, n]) => op === 'bufferData' && n === 4000), 'particle buffers warm up with the atlas');
   engine.start();
   frame(16);
+  log.length = 0;
   engine.setCloudMode(true);
   frame(500);
+  assert.ok(!log.some(([op]) => op === 'bufferData' || op === 'texImage2D'), 'no uploads at the start of the flight');
   const mid = engine.getCloudState();
   assert.equal(mid.on, true);
   assert.ok(mid.progress > 0.1 && mid.progress < 0.9, `mid-transition ${mid.progress}`);

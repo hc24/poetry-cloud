@@ -1,9 +1,12 @@
 // Loads the embedded data modules (base64 strings produced by the pipeline), decompresses
-// and parses them once. Main package: stars, search-meta. Subpackage pkg-data: bios and the
-// built-in famous-selected pack, fetched with require.async so they do not block launch.
+// and parses them once. Main package: search-meta. Subpackage pkg-data: stars, bios and the
+// built-in famous-selected pack, fetched with require.async (preloaded on the galaxy page)
+// so they do not block launch.
 
 const fzstd = require('../vendor/fzstd');
 const loader = require('./loader');
+const C = require('../shared/constants');
+const F = require('../shared/formats');
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 let lookup = null;
@@ -43,13 +46,89 @@ function requireAsync(load) {
 }
 
 let stars = null;
+let starsPromise = null;
 let searchMeta = null;
 let biosPromise = null;
 let selectedPromise = null;
 
-/** @returns {import('../types/contracts').StarsData} */
+/**
+ * Loads the stars table from the data subpackage. It used to be in the main package; the
+ * expansion doubled its size, so it moved to pkg-data and is preloaded (app.json
+ * preloadRule) while the page shows its loading state.
+ * @returns {Promise<import('../types/contracts').StarsData>}
+ */
+function requireAsyncStars() {
+  if (typeof require.async === 'function') return require.async('../pkg-data/stars.js');
+  return requireAsync(() => require('../pkg-data/stars.js'));
+}
+
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+/**
+ * Last resort: the same bytes from the immutable server directory. A device that cannot
+ * load pkg-data (preload blocked, stale upload, require.async stuck) still gets a galaxy.
+ */
+function starsFromServer() {
+  if (typeof wx === 'undefined' || !wx.request) return Promise.reject(new Error('no wx.request available'));
+  const config = require('../config');
+  const url = F.dataBaseUrl(config.POETRY_BASE_URL, C.DATA_VERSION) + 'embedded/stars.bin.zst';
+  return new Promise((resolve, reject) => {
+    wx.request({
+      url,
+      responseType: 'arraybuffer',
+      success: (res) => {
+        if (res.statusCode !== 200 || !res.data) return reject(new Error(`stars HTTP ${res.statusCode}`));
+        try {
+          resolve(loader.parseStars(fzstd.decompress(new Uint8Array(res.data))));
+        } catch (err) {
+          reject(err);
+        }
+      },
+      fail: (err) => reject(new Error(err.errMsg || 'stars request failed')),
+    });
+  });
+}
+
+function loadStars() {
+  if (starsPromise) return starsPromise;
+  starsPromise = (async () => {
+    let b64;
+    try {
+      // On a phone require.async can stay pending if the subpackage is not ready yet;
+      // never leave the galaxy on its loading spinner forever.
+      b64 = await withTimeout(requireAsyncStars(), 8000, 'pkg-data/stars.js');
+    } catch (err) {
+      console.warn('[stars] subpackage failed, trying the server:', (err && err.message) || err);
+      return starsFromServer();
+    }
+    if (typeof b64 !== 'string') throw new Error('pkg-data/stars.js did not export base64');
+    return loader.parseStars(fzstd.decompress(base64ToBytes(b64)));
+  })().then((parsed) => (stars = parsed));
+  starsPromise.catch(() => (starsPromise = null));
+  return starsPromise;
+}
+
+/** The loaded stars table, or null before {@link loadStars} resolves. */
 function getStars() {
-  if (!stars) stars = loader.parseStars(fzstd.decompress(base64ToBytes(require('./stars.js'))));
+  if (!stars && typeof require.async !== 'function') {
+    // Node tools have no require.async, so a synchronous read is safe and keeps fresh
+    // module instances (tests reload components) from losing the preloaded table.
+    stars = loader.parseStars(fzstd.decompress(base64ToBytes(require('../pkg-data/stars.js'))));
+  }
   return stars;
 }
 
@@ -79,4 +158,4 @@ function getSelectedPack() {
   return selectedPromise;
 }
 
-module.exports = { getStars, getSearchMeta, getBios, getSelectedPack, base64ToBytes };
+module.exports = { loadStars, getStars, getSearchMeta, getBios, getSelectedPack, base64ToBytes };

@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "dataVersion": 2,
+  "source": {
+    "repo": "chinese-poetry/chinese-poetry",
+    "commit": "b8594f81a89752241442f2ce267d6f66f96704ee"
+  },
+  "totals": {
+    "poets": 28721,
+    "poems": 753591
+  },
+  "dynasties": {
+    "song": {
+      "poets": 9887,
+      "poems": 283684
+    },
+    "ming": {
+      "poets": 4461,
+      "poems": 249359
+    },
+    "qing": {
+      "poets": 8802,
+      "poems": 105103
+    },
+    "yuan": {
+      "poets": 1221,
+      "poems": 50888
+    },
+    "tang": {
+      "poets": 3551,
+      "poems": 56960
+    },
+    "xianqin": {
+      "poets": 11,
+      "poems": 648
+    },
+    "hanwei": {
+      "poets": 785,
+      "poems": 6881
+    },
+    "wudai": {
+      "poets": 3,
+      "poems": 68
+    }
+  },
+  "fingerprints": {
+    "poets": "c0a382ad0cd065365d8f4f38a73737ae3ef2321ae54de69dc5de85103a35f3c9",
+    "poems": "f7528ec17eedd27ef7f6e2a61433316b5383f404c05f0770c81e00287931c4c7"
+  },
+  "samples": {
+    "poets": [
+      {
+        "poetId": "0r0cjkn",
+        "name": "陆游",
+        "dynasty": 4,
+        "poems": 9416
+      },
+      {
+        "poetId": "0nvkijl",
+        "name": "舒瞻",
+        "dynasty": 6,
+        "poems": 15
+      },
+      {
+        "poetId": "1f592yu",
+        "name": "田娥",
+        "dynasty": 2,
+        "poems": 5
+      },
+      {
+        "poetId": "17fm3wz",
+        "name": "华毓荣",
+        "dynasty": 6,
+        "poems": 3
+      },
+      {
+        "poetId": "0i9k7a8",
+        "name": "倪瑞",
+        "dynasty": 6,
+        "poems": 2
+      },
+      {
+        "poetId": "0kkbz77",
+        "name": "繁知一",
+        "dynasty": 2,
+        "poems": 1
+      },
+      {
+        "poetId": "02foyi6",
+        "name": "章询",
+        "dynasty": 4,
+        "poems": 1
+      },
+      {
+        "poetId": "06iilqn",
+        "name": "张葆谦",
+        "dynasty": 6,
+        "poems": 1
+      }
+    ],
+    "poems": [
+      {
+        "poetId": "08gy7uo",
+        "poemIndex": 0,
+        "title": "冬出敦煌郡入退浑国朝发马圈之作"
+      },
+      {
+        "poetId": "16gvrrs",
+        "poemIndex": 256,
+        "title": "闻雁寄欧阳夷陵"
+      },
+      {
+        "poetId": "0sed8ib",
+        "poemIndex": 23,
+        "title": "和杨县尉五首  其四"
+      },
+      {
+        "poetId": "0qtvacl",
+        "poemIndex": 125,
+        "title": "破虏凯歌二十四首  其一一"
+      },
+      {
+        "poetId": "15s8ud0",
+        "poemIndex": 93,
+        "title": "与韩成之饮"
+      },
+      {
+        "poetId": "0h8bcxo",
+        "poemIndex": 10,
+        "title": "狂生"
+      },
+      {
+        "poetId": "1r0xesf",
+        "poemIndex": 760,
+        "title": "同陈公载登海印寺瑞光阁"
+      },
+      {
+        "poetId": "1truivl",
+        "poemIndex": 360,
+        "title": "怀刘德清"
+      }
+    ]
+  }
+}

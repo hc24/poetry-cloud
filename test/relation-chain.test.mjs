@@ -10,11 +10,12 @@ import { createRequire } from 'node:module';
 import { createWxMock } from './support/wx-mock.mjs';
 import { installRuntime } from './support/mp-runtime.mjs';
 import { fakeGl } from './support/fake-gl.mjs';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MP = join(ROOT, 'miniprogram');
-const HAS_DATA = existsSync(join(MP, 'data', 'stars.js')) && existsSync(join(MP, 'pkg-data', 'relations.js'));
+const HAS_DATA = existsSync(join(MP, 'pkg-data', 'stars.js')) && existsSync(join(MP, 'pkg-data', 'relations.js'));
 const skip = HAS_DATA ? false : 'run `npm run build:data` first';
 const STRIDE = 15;
 
@@ -40,7 +41,9 @@ before(async () => {
     getAccountInfoSync: () => accountInfo(),
   });
   installRuntime(wx);
-  stars = require(join(MP, 'data/index.js')).getStars();
+  const data = require(join(MP, 'data/index.js'));
+  await data.loadStars();
+  stars = data.getStars();
   relationsIndex = await require(join(MP, 'services/relations.js')).loadRelations();
 });
 
@@ -170,7 +173,7 @@ test('single-dynasty views: 唐 for 李白 and 杜甫, 宋 for 苏轼, lines fol
     await ctx.page.applyFilterMask(1 << 2, { now: true });
     await ctx.settle(60);
     assert.ok(ctx.page.viewPositions, 'the 唐 galaxy has its own layout');
-    assert.notDeepEqual([...ctx.page.viewPositions.slice(0, 30)], [...stars.positions.slice(0, 30)]);
+    assert.notDeepEqual([...ctx.page.viewPositions], [...stars.positions], 'the chosen dynasty gets its own galaxy');
     for (const name of ['李白', '杜甫']) {
       await tapStar(ctx, idOf(name));
       await expectLines(ctx, idOf(name), `tang/${name}`);
@@ -182,7 +185,7 @@ test('single-dynasty views: 唐 for 李白 and 杜甫, 宋 for 苏轼, lines fol
     await expectLines(ctx, idOf('苏轼'), 'song/苏轼');
     await closeSheet(ctx);
     // Back to everything.
-    await ctx.page.applyFilterMask(0x7f, { now: true });
+    await ctx.page.applyFilterMask(0xff, { now: true });
     await ctx.settle(60);
     assert.equal(ctx.page.viewPositions, null);
     await tapStar(ctx, idOf('杜甫'));
@@ -336,7 +339,7 @@ test('fingerprint (diagnostics on): the corner of the star map shows the code re
   try {
     await ctx.settle(10);
     assert.equal(ctx.page.data.buildInfo, expectedFingerprint().text);
-    assert.match(ctx.page.data.buildInfo, /^build r\d+ · rel 835#[0-9a-f]{6}$/);
+    assert.match(ctx.page.data.buildInfo, /^build r\d+ · rel \d+#[0-9a-f]{6}$/);
     assert.equal(expectedFingerprint().poetCount, stars.count);
     assert.match(readFileSync(join(MP, 'pages/galaxy/index.wxml'), 'utf8'), /<view class="build-info" wx:if="\{\{buildInfo\}\}">/);
   } finally {

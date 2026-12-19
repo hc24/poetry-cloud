@@ -1,0 +1,15 @@
+<view
+  class="bgm {{away ? 'away' : ''}} {{on ? 'on' : ''}} {{playing ? 'playing' : ''}}"
+  hover-class="pressed"
+  bindtap="tap"
+  aria-role="button"
+  aria-label="{{on ? '关闭背景音乐' : '开启背景音乐'}}"
+>
+  <view class="glow"></view>
+  <view class="waves">
+    <view class="wave w1"></view>
+    <view class="wave w2"></view>
+    <view class="wave w3"></view>
+  </view>
+  <text class="tip {{tip ? 'show' : ''}}">{{tip}}</text>
+</view>

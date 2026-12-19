@@ -3,5 +3,8 @@
   "navigationBarBackgroundColor": "#05060f",
   "navigationBarTextStyle": "white",
   "backgroundColor": "#05060f",
-  "disableScroll": true
+  "disableScroll": true,
+  "usingComponents": {
+    "bgm-toggle": "/components/bgm-toggle/index"
+  }
 }

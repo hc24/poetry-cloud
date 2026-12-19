@@ -1,6 +1,8 @@
 // Reads the raw collections into one ordered list of normalised poems (simplified Chinese).
 // Order defines poemIndex: collection order, then numeric file order, then record order.
 import { readFile, readdir } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { constants } from './contracts.mjs';
 import { t2s } from './t2s.mjs';
@@ -29,7 +31,7 @@ async function readJson(path) {
 const clean = (s) => t2s(String(s ?? '').trim());
 const cleanLines = (arr) => (Array.isArray(arr) ? arr : []).map((p) => clean(p)).filter(Boolean);
 
-function makePoem({ collection, dynasty, genre, author, title, rhythmic, paragraphs, prologue, tags }) {
+function makePoem({ collection, dynasty, genre, author, title, rhythmic, paragraphs, prologue, tags, batch }) {
   const p = cleanLines(paragraphs);
   if (p.length === 0) return null;
   const tagList = (tags || []).map((t) => clean(t));
@@ -45,6 +47,7 @@ function makePoem({ collection, dynasty, genre, author, title, rhythmic, paragra
     prologue: clean(prologue),
     form: genre === GENRE.SHI ? classifyForm(p) : FORM.NONE,
     tags: tagList,
+    batch: batch ? 1 : 0,
   };
   return poem;
 }
@@ -129,21 +132,43 @@ const COLLECTIONS = [
       }
     },
   },
+  {
+    // Stage A output (`npm run werneror`): cleaned, deduped and alias-merged poems from
+    // Werneror/Poetry, appended after the eight original collections so that every
+    // existing poem keeps its poemIndex.
+    name: 'Werneror',
+    async load(raw, push, ctx) {
+      const path = ctx.wernerorPath;
+      if (!path) throw new Error('expansion data missing: run `npm run werneror` before `npm run build:data`');
+      const rl = createInterface({ input: createReadStream(path, 'utf8'), crlfDelay: Infinity });
+      let rows = 0;
+      for await (const line of rl) {
+        if (!line.trim()) continue;
+        const r = JSON.parse(line);
+        const dynasty = D[r.dynasty];
+        if (dynasty === undefined) throw new Error(`werneror: unknown dynasty "${r.dynasty}"`);
+        push({ collection: 'Werneror', dynasty, genre: r.genre, author: r.author, title: r.title, rhythmic: r.cipai, paragraphs: r.paragraphs, batch: 1 });
+        rows++;
+      }
+      ctx.log(`normalize: Werneror ${rows} rows`);
+    },
+  },
 ];
 
 export const COLLECTION_ORDER = COLLECTIONS.map((c) => c.name);
 
-export async function normalize(rawDir, { log = console.log } = {}) {
+export async function normalize(rawDir, { log = console.log, wernerorPath = null } = {}) {
   const poems = [];
   let dropped = 0;
+  const ctx = { wernerorPath, log };
   for (const c of COLLECTIONS) {
     const before = poems.length;
     await c.load(rawDir, (rec) => {
       const p = makePoem(rec);
       if (p) poems.push(p);
       else dropped++;
-    });
-    log(`normalize: ${c.name} ${poems.length - before}`);
+    }, ctx);
+    if (c.name !== 'Werneror') log(`normalize: ${c.name} ${poems.length - before}`);
   }
   log(`normalize: ${poems.length} poems, ${dropped} dropped (empty text)`);
   return poems;

@@ -6,15 +6,16 @@ const GAP_TO_CAPSULE = 10;
 const SIDE_MARGIN = 16;
 // The brand block is the title row (capsule height) plus the counters line under it (22rpx type, 1.5 line height).
 const COUNTER_RPX = 22 * 1.5 + 4;
-const STRIP_GAP = 12; // air between the counters and the dynasty strip
+const STRIP_GAP = 6; // air between the counters and the dynasty strip
 const STRIP_RPX = 76 + 42; // strip row plus its status line (components/dynasty-filter)
+const CLOUD_GAP = 6; // strip block to cloud icon
 
 function validRect(m) {
   return !!m && m.width > 0 && m.height > 0 && m.right > m.left && m.bottom > m.top;
 }
 
 /**
- * @param {{statusBarHeight?: number, windowWidth?: number, safeArea?: {left: number}}} win
+ * @param {{statusBarHeight?: number, windowWidth?: number, safeArea?: {left: number, right?: number}}} win
  * @param {{left: number, right: number, top: number, bottom: number, width: number, height: number}|null} menu
  */
 function computeTopbar(win, menu) {
@@ -27,6 +28,9 @@ function computeTopbar(win, menu) {
     rect = { left, right: left + FALLBACK_CAPSULE.width, top, bottom: top + FALLBACK_CAPSULE.height, width: FALLBACK_CAPSULE.width, height: FALLBACK_CAPSULE.height };
   }
   const safeLeft = win.safeArea && win.safeArea.left > 0 ? win.safeArea.left : 0;
+  const safeRight = (win.safeArea && windowWidth - (win.safeArea.right || windowWidth)) || 0;
+  const stripTop = Math.round(rect.bottom + (COUNTER_RPX * windowWidth) / 750 + STRIP_GAP);
+  const stripBottom = Math.round(stripTop + (STRIP_RPX * windowWidth) / 750);
   return {
     statusBarHeight,
     top: Math.round(rect.top),
@@ -36,8 +40,11 @@ function computeTopbar(win, menu) {
     right: Math.max(SIDE_MARGIN, Math.round(windowWidth - rect.left + GAP_TO_CAPSULE)),
     capsuleLeft: Math.round(rect.left),
     // Dynasty strip: clear of the capsule row and of the counters under the title; stripBottom includes its status line.
-    stripTop: Math.round(rect.bottom + (COUNTER_RPX * windowWidth) / 750 + STRIP_GAP),
-    stripBottom: Math.round(rect.bottom + (COUNTER_RPX * windowWidth) / 750 + STRIP_GAP + (STRIP_RPX * windowWidth) / 750),
+    stripTop,
+    stripBottom,
+    stripLeft: safeLeft + SIDE_MARGIN,
+    stripRight: safeRight + SIDE_MARGIN,
+    cloudTop: stripBottom + CLOUD_GAP,
     // Y below the whole bar, for content that must not slide under it.
     bottom: Math.round(rect.bottom),
   };

@@ -8,9 +8,13 @@
   "scripts": {
     "build": "node src/build.mjs",
     "verify": "node src/verify.mjs",
+    "snapshot": "node src/snapshot.mjs",
+    "werneror": "node src/werneror-report.mjs",
     "cloud-chars": "node src/cloud-chars.mjs",
     "relations": "node src/relations/cli.mjs",
-    "relations:wikidata": "node scripts/fetch-wikidata-relations.mjs"
+    "relations:wikidata": "node scripts/fetch-wikidata-relations.mjs",
+    "collections": "node src/collections/cli.mjs",
+    "collections:extract": "node scripts/extract-collections.mjs"
   },
   "dependencies": {
     "opencc-js": "1.4.2"

@@ -73,10 +73,10 @@
       "additionalProperties": false,
       "required": ["id", "kind", "name", "path", "bytes", "sha256", "poets", "poems", "complete", "hasCatalog"],
       "properties": {
-        "id": { "type": "string", "pattern": "^(famous-selected|famous-full|dynasty-(xianqin|hanwei|tang|wudai|song|yuan|qing))$" },
+        "id": { "type": "string", "pattern": "^(famous-selected|famous-full|dynasty-[a-z]+)$" },
         "kind": { "enum": ["selected", "famous", "dynasty"] },
         "name": { "type": "string", "minLength": 1 },
-        "dynasty": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "dynasty": { "type": "integer", "minimum": 0, "maximum": 15 },
         "path": { "$ref": "#/$defs/relPath" },
         "bytes": { "type": "integer", "minimum": 1 },
         "sha256": { "$ref": "#/$defs/sha256" },

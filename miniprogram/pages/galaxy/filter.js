@@ -1,4 +1,4 @@
-// Dynasty views of the galaxy page. The selection (a 7-bit mask) picks which dynasties' poets make up the star
+// Dynasty views of the galaxy page. The selection (one bit per dynasty) picks which dynasties' poets make up the star
 // map: the engine lays exactly those poets out as a complete galaxy of their own (services/viewLayout.js),
 // fades the others out and the camera settles on the new galaxy. The top counters follow the selection.
 // Mixed into Page() like journey.js and cloud.js.
@@ -7,6 +7,7 @@ const C = require('../../shared/constants');
 const data = require('../../data/index');
 const { createFilterPrefs } = require('../../services/filterPrefs');
 const { getView } = require('../../services/viewLayout');
+const { loadCollections } = require('../../services/collections');
 
 // Taps in quick succession make one change of view.
 const APPLY_DELAY_MS = 220;
@@ -18,6 +19,7 @@ const filterData = {
   filterActive: false,
   filterChips: [],
   filterSummary: '',
+  collectionId: '',
 };
 
 const filterMethods = {
@@ -57,7 +59,7 @@ const filterMethods = {
   filterRefresh() {
     const mask = this.currentFilterMask();
     const stats = this.filterStats();
-    const totals = sel.totalsOf(mask, stats);
+    const totals = this.collection ? this.collection.totals(mask) : sel.totalsOf(mask, stats);
     this.setData({
       filterMask: mask,
       filterActive: !sel.isAll(mask),
@@ -75,7 +77,7 @@ const filterMethods = {
     const famous = [];
     const others = [];
     for (let i = 0; i < stars.count && famous.length < LABEL_FAMOUS; i++) {
-      if (!sel.hasDynasty(mask, stars.dynasty[i])) continue;
+      if (!sel.hasDynasty(mask, stars.dynasty[i]) || (this.collection && !this.collection.has(i))) continue;
       if (stars.flags[i] & C.POET_FLAG.FAMOUS) famous.push(i);
       else if (others.length < LABEL_FAMOUS) others.push(i);
     }
@@ -153,10 +155,17 @@ const filterMethods = {
   },
 
   onFilterToggle(e) {
+    this.collection && this.collection.clear(this);
     this.applyFilterMask(sel.toggleMask(this.currentFilterMask(), e.detail.code));
   },
 
+  // 选本 / 主题 chip or search entry: pkg-data/collections-lib.js does the work.
+  onQuick(e) {
+    return loadCollections().then((c) => (c ? c.apply(this, e.detail) : this.whisperText('选本暂时无法加载')));
+  },
+
   onFilterAll() {
+    this.collection && this.collection.clear(this);
     this.applyFilterMask(sel.ALL_MASK);
   },
 

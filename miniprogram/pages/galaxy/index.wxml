@@ -60,7 +60,7 @@
     <view class="spinner"></view>
     <text>正在点亮星空…</text>
   </view>
-  <view class="overlay" wx:if="{{status === 'error'}}">
+  <view class="overlay" wx:if="{{status === 'error'}}" bindtap="retryInit">
     <text class="error-title">星空没能亮起来</text>
     <text class="error-text">{{errorMessage}}</text>
   </view>
@@ -70,7 +70,7 @@
     away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
     guide="{{status === 'ready' && !showOnboarding && !dailyVisible}}"
     captions="{{dockCaptions}}"
-    top="{{bar.bottom + 12}}"
+    top="{{bar.cloudTop}}"
     bind:toggle="toggleCloud"
   />
 
@@ -80,6 +80,10 @@
     summary="{{filterSummary}}"
     away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen || cloudOn || favOpen}}"
     top="{{bar.stripTop}}"
+    left="{{bar.stripLeft}}"
+    right="{{bar.stripRight}}"
+    pick="{{collectionId}}"
+    bind:quick="onQuick"
     bind:toggle="onFilterToggle"
     bind:all="onFilterAll"
   />
@@ -88,7 +92,7 @@
     count="{{favCount}}"
     show="{{cloudOn}}"
     away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen}}"
-    top="{{bar.bottom + 12}}"
+    top="{{bar.cloudTop}}"
     bind:open="openFavorites"
   />
 
@@ -124,6 +128,7 @@
   <poet-sheet
     poet-index="{{poetIndex}}"
     focus-poem-index="{{focusPoemIndex}}"
+    collection="{{collectionId}}"
     bind:close="onSheetClose"
     bind:requestpack="onRequestPack"
     bind:requestmode="onRequestMode"
@@ -163,6 +168,8 @@
   <favorites-panel open="{{favOpen}}" haptic="{{fishHaptic}}" bind:close="closeFavorites" bind:gopoet="onFavGoPoet" bind:haptic="onFavHaptic" />
 
   <poster-card open="{{posterOpen}}" spec="{{posterSpec}}" bind:ready="onPosterReady" bind:close="onPosterClose" />
+
+  <bgm-toggle away="{{status !== 'ready' || poetIndex !== -1 || journeyOpen || posterOpen || favOpen || fishVisible || dailyVisible || showOnboarding}}" />
 
   <view class="modal-mask" wx:if="{{showOnboarding}}" catchtouchmove="noop">
     <view class="modal">

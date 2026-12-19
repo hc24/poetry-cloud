@@ -9,6 +9,7 @@ attribute float aSize;
 attribute float aSeed;
 attribute float aDyn;
 attribute float aLit;
+attribute float aOff;
 uniform float uMorph;
 uniform float uMul;
 uniform mat4 uView;
@@ -18,7 +19,7 @@ uniform float uSizeScale;
 uniform float uTwinkle;
 uniform float uMinPoint;
 uniform float uMaxPoint;
-uniform float uDim[8];
+uniform float uDim[9];
 uniform vec4 uShowA;
 uniform vec4 uShowB;
 uniform float uUnlit;
@@ -27,7 +28,7 @@ uniform float uBoost;
 uniform float uCalm;
 varying vec3 vColor;
 varying float vAlpha;
-// Opacity of a dynasty, 0..1 (the dust is always 1): uShowA holds dynasties 0..3, uShowB 4..6. No uniform array indexing.
+// Opacity of a dynasty, 0..1 (the dust is always 1): uShowA holds dynasties 0..3, uShowB 4..7. No uniform array indexing.
 float showOf(float d) {
   if (d < 0.5) return uShowA.x;
   if (d < 1.5) return uShowA.y;
@@ -36,7 +37,8 @@ float showOf(float d) {
   if (d < 4.5) return uShowB.x;
   if (d < 5.5) return uShowB.y;
   if (d < 6.5) return uShowB.z;
-  return 1.0;
+  if (d < 7.5) return uShowB.w;
+  return 1.0; // dust
 }
 void main() {
   // Dynasty filter: hidden stars leave the clip volume.
@@ -58,13 +60,14 @@ void main() {
   float level = mix(uUnlit, 1.0, lit) * boost;
   // A sparser galaxy (a single dynasty) makes its small stars bigger so it does not look empty; big stars keep their size.
   float grow = aDyn > 6.5 ? 1.0 : mix(uMul, 1.0, smoothstep(3.0, 8.0, aSize));
-  float size = aSize * grow * (1.0 + 0.35 * aLit) * (0.6 + 0.4 * show) * uSizeScale / max(-mv.z, 0.1);
+  float mem = aDyn > 6.5 ? 1.0 : 1.0 - 0.88 * aOff; // aOff: 1 = not in the chosen collection
+  float size = aSize * grow * (1.0 + 0.35 * aLit) * (0.6 + 0.4 * show) * (0.7 + 0.3 * mem) * uSizeScale / max(-mv.z, 0.1);
   gl_PointSize = clamp(size, uMinPoint, uMaxPoint);
   float tw = mix(1.0, 0.72 + 0.28 * sin(uTime * 0.7 + aSeed * 6.2832), uTwinkle);
   float dim = uDim[int(aDyn + 0.5)];
   // In a sparse galaxy (uMul > 1) the stars glow a little more and the background dust steps back.
   float view = aDyn > 6.5 ? 1.0 / (uMul * uMul * uMul) : 1.0 + 0.3 * (uMul - 1.0);
-  vColor = aColor * uTint * dim * level * uBoost * view * (1.0 - 0.42 * uCalm);
+  vColor = aColor * uTint * dim * level * mem * uBoost * view * (1.0 - 0.42 * uCalm);
   vAlpha = tw * clamp(size / uMinPoint, 0.35, 1.0) * show;
 }
 `;
@@ -138,6 +141,12 @@ varying float vGlyph;
 varying float vPick;
 void main() {
   float k = clamp((uProgress - aSeed * 0.45) / 0.55, 0.0, 1.0);
+  // Clip staggered particles before doing orbit math or sampling a fully transparent sprite.
+  if (k <= 0.0) {
+    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    gl_PointSize = 1.0;
+    return;
+  }
   k = k * k * (3.0 - 2.0 * k);
   float r = uRadius * (0.28 + 0.72 * aOrbit.x);
   float ang = aOrbit.y + uCloudTime * 0.045 * (0.55 + aSeed) / (0.35 + aOrbit.x);

@@ -20,7 +20,8 @@ function offlineError(code, message) {
  * @param {object} deps
  * @param {any} deps.wx
  * @param {{POETRY_BASE_URL:string, DATA_VERSION:number, SMALL_PACK_MAX_BYTES:number, RANGE_CHUNK_BYTES:number, SINGLE_CACHE_LIMIT_BYTES:number}} deps.config
- * @param {() => import('../types/contracts').StarsData} deps.getStars
+ * @param {() => (import('../types/contracts').StarsData|null)} deps.getStars - null until loaded
+ * @param {() => Promise<import('../types/contracts').StarsData>} [deps.loadStars]
  * @param {() => Promise<Uint8Array>} deps.getSelectedPack
  * @param {{ decompress(b: Uint8Array): Uint8Array }} deps.fzstd
  * @returns {import('../types/contracts').OfflineStore & { getCatalogs(): Promise<any[]>, releaseCatalogs(): void, hasServer(): boolean,
@@ -467,7 +468,8 @@ function createOfflineStore(deps) {
   /** @returns {Promise<import('../types/contracts').PoetPoemsResult>} */
   async function getPoetPoems(poetIndex, opts = {}) {
     await init();
-    const stars = deps.getStars();
+    const stars = deps.getStars() || (deps.loadStars ? await deps.loadStars() : null);
+    if (!stars) throw new Error('stars not loaded');
     const hash = stars.poetIdHash[poetIndex];
     const poetId = stars.poetIdAt(poetIndex);
     const dynasty = stars.dynasty[poetIndex];
@@ -581,6 +583,7 @@ function getOfflineStore() {
       wx,
       config: require('../config'),
       getStars: data.getStars,
+      loadStars: data.loadStars,
       getSelectedPack: data.getSelectedPack,
       fzstd: require('../vendor/fzstd'),
     });

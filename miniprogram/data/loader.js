@@ -30,23 +30,28 @@ function checkMagic(bytes, magic) {
   }
 }
 
-function checkVersion(dataVersion) {
-  if (dataVersion !== DATA_VERSION) {
-    const err = new Error(`dataVersion ${dataVersion} != ${DATA_VERSION}`);
+function checkVersion(dataVersion, expected = DATA_VERSION) {
+  if (dataVersion !== expected) {
+    const err = new Error(`dataVersion ${dataVersion} != ${expected}`);
     err.code = 'VERSION';
     throw err;
   }
 }
 
-/** @returns {import('../types/contracts').StarsData} */
-function parseStars(input) {
+/**
+ * @param {Uint8Array} input
+ * @param {{ expectedVersion?: number }} [options] - only the pipeline passes a version, to
+ *   read an older build when comparing snapshots; the app always expects the shipped one.
+ * @returns {import('../types/contracts').StarsData}
+ */
+function parseStars(input, { expectedVersion = DATA_VERSION } = {}) {
   const bytes = bytesOf(input);
   const view = viewOf(bytes);
   checkMagic(bytes, F.MAGIC.STARS);
   if (view.getUint16(4, true) !== F.FORMAT_VERSION.STARS) throw corrupt('unsupported stars format');
   const N = view.getUint32(8, true);
   const dataVersion = view.getUint32(12, true);
-  checkVersion(dataVersion);
+  checkVersion(dataVersion, expectedVersion);
   const namesBytes = view.getUint32(16, true);
   const overrideCount = view.getUint32(20, true);
   const L = F.starsLayout(N, overrideCount);
@@ -130,8 +135,8 @@ function parseSearchMeta(input) {
   return meta;
 }
 
-/** Decodes the fixed 32-byte pack header. */
-function decodePackHeader(input) {
+/** Decodes the fixed 32-byte pack header. `expectedVersion` is for the pipeline only. */
+function decodePackHeader(input, { expectedVersion = DATA_VERSION } = {}) {
   const bytes = bytesOf(input);
   if (bytes.length < F.PACK_HEADER_BYTES) throw corrupt('pack header truncated');
   const view = viewOf(bytes);
@@ -150,15 +155,15 @@ function decodePackHeader(input) {
     catalogBytes: view.getUint32(24, true),
     poemCount: view.getUint32(28, true),
   };
-  checkVersion(header.dataVersion);
+  checkVersion(header.dataVersion, expectedVersion);
   header.headBytes = header.indexOffset + header.poetCount * F.PACK_INDEX_ENTRY_BYTES;
   return header;
 }
 
 /** Header plus binary-searchable index. Pass at least header.headBytes bytes from the file start. */
-function decodePackHead(input) {
+function decodePackHead(input, options) {
   const bytes = bytesOf(input);
-  const header = decodePackHeader(bytes);
+  const header = decodePackHeader(bytes, options);
   if (bytes.length < header.headBytes) throw corrupt('pack index truncated');
   const view = viewOf(bytes);
   const n = header.poetCount;

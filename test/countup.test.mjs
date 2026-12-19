@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { installRuntime } from './support/mp-runtime.mjs';
 
 const require = createRequire(import.meta.url);
-const MP = new URL('../miniprogram/', import.meta.url).pathname;
+const MP = fileURLToPath(new URL('../miniprogram/', import.meta.url));
 const { valueAt, formatInt, durationFor, easeOutCubic, createCountUp } = require('../miniprogram/shared/countup.js');
 
 function fakeClock() {

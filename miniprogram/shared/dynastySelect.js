@@ -1,11 +1,11 @@
 // Dynasty selection for the star map: the mask rules, the chip rows and the status line. Pure, no wx.
-// One state (a 7-bit mask, bit i = dynasty code i) drives the strip on the galaxy page, the legend in the
+// One state (one bit per dynasty, bit i = dynasty code i) drives the strip on the galaxy page, the legend in the
 // progress panel and the engine's filter. Never empty: the empty set means all.
 
-const { DYNASTIES } = require('./constants');
+const { DYNASTIES, DYNASTIES_BY_TIME, ALL_DYNASTY_MASK } = require('./constants');
 const { formatInt } = require('./countup');
 
-const ALL_MASK = 0x7f;
+const ALL_MASK = ALL_DYNASTY_MASK;
 const MAX_NAMED = 3;
 
 function normalize(mask) {
@@ -15,17 +15,12 @@ function normalize(mask) {
 
 const hasDynasty = (mask, code) => (normalize(mask) & (1 << code)) !== 0;
 const isAll = (mask) => normalize(mask) === ALL_MASK;
-const codesOf = (mask) => DYNASTIES.filter((d) => hasDynasty(mask, d.code)).map((d) => d.code);
+const codesOf = (mask) => DYNASTIES_BY_TIME.filter((d) => hasDynasty(mask, d.code)).map((d) => d.code);
 
-/**
- * Tapping a dynasty: from "all" it picks that dynasty alone, afterwards it adds or removes it, and removing
- * the last one goes back to all.
- */
+/** Tapping a dynasty picks it alone (every capsule is exclusive); tapping the one chosen goes back to all. */
 function toggleMask(mask, code) {
-  const m = normalize(mask);
   const bit = 1 << code;
-  if (m === ALL_MASK) return bit;
-  return normalize(m ^ bit);
+  return normalize(mask) === bit ? ALL_MASK : bit;
 }
 
 /** The mask with a dynasty added (used when a poet from a hidden dynasty is opened). */
@@ -53,7 +48,7 @@ function totalsOf(mask, stats) {
 /** One entry per dynasty for the strip and the panel legend. */
 function chipsOf(mask, stats) {
   const active = !isAll(mask);
-  return DYNASTIES.map((d) => {
+  return DYNASTIES_BY_TIME.map((d) => {
     const on = hasDynasty(mask, d.code);
     return {
       code: d.code,

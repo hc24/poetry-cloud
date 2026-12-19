@@ -161,6 +161,7 @@ function getSearch() {
   if (!instance) {
     const data = require('../data/index');
     const store = require('./offlineStore').getOfflineStore();
+    // The page awaits data.loadStars() before calling getSearch().
     instance = createSearch({
       stars: data.getStars(),
       meta: data.getSearchMeta(),

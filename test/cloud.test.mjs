@@ -3,13 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const MP = new URL('../miniprogram/', import.meta.url).pathname;
+const MP = fileURLToPath(new URL('../miniprogram/', import.meta.url));
 const Q = require('../miniprogram/shared/quatrain.js');
 const K = require('../miniprogram/shared/cloud.js');
 const { renderAtlas, ATLAS_SIZE, CELL } = require('../miniprogram/shared/cloudAtlas.js');
 const { CLOUD_CHARS, CORPUS_DISTINCT } = require('../miniprogram/shared/cloud-chars.js');
+const { cloudData, cloudMethods } = require('../miniprogram/pages/galaxy/cloud.js');
 const progressMod = require('../miniprogram/services/progress.js');
 const read = (p) => readFileSync(MP + p, 'utf8');
 
@@ -145,6 +147,85 @@ test('cloud characters: 256 distinct Han characters from the corpus, most freque
   assert.ok(chars.includes('月') && chars.includes('云'));
 });
 
+function cloudPage() {
+  return {
+    ...cloudMethods,
+    data: { ...cloudData },
+    setData(patch) { Object.assign(this.data, patch); },
+    engine: { setCloudMode() {}, highlightCloud() {} },
+    filterAfterCloud() {},
+    fishToken: 0,
+  };
+}
+
+test('atlas warms in batches, resumes on an early tap, and stops on unload', (t) => {
+  const original = globalThis.wx;
+  t.after(() => { if (original) globalThis.wx = original; else delete globalThis.wx; });
+  const glyphs = [];
+  globalThis.wx = {
+    createOffscreenCanvas: () => ({
+      getContext: () => ({
+        clearRect() {},
+        fillText(ch) { glyphs.push(ch); },
+        getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      }),
+    }),
+  };
+  for (const scenario of ['normal', 'early', 'unload']) {
+    glyphs.length = 0;
+    const page = cloudPage();
+    const calls = [];
+    let next;
+    page.canvas = {
+      requestAnimationFrame(cb) { next = cb; return 0; },
+      cancelAnimationFrame() { next = null; },
+    };
+    const frame = () => { const cb = next; next = null; cb(); };
+    page.engine.setCloudAtlas = () => calls.push('atlas');
+    page.engine.setCloudMode = () => calls.push('mode');
+    page.cloudReady();
+    assert.equal(glyphs.length, 0);
+    frame();
+    assert.ok(glyphs.length > 0 && glyphs.length < 256);
+    if (scenario === 'unload') {
+      page.cloudUnload();
+      assert.equal(next, null);
+      assert.deepEqual(calls, []);
+      continue;
+    }
+    if (scenario === 'normal') {
+      while (next) frame();
+      assert.deepEqual(calls, ['atlas']);
+    }
+    page.toggleCloud();
+    if (next) frame();
+    assert.equal(glyphs.join(''), CLOUD_CHARS);
+    assert.deepEqual(calls, ['atlas', 'mode']);
+    page.cloudUnload();
+  }
+});
+
+test('fishing waits for the transition, cancelling pending work on reversal or unload', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = cloudPage();
+  let builds = 0;
+  page.ensureFishIndex = () => { builds++; };
+  page.toggleCloud();
+  t.mock.timers.tick(K.TRANSITION_MS - 1);
+  assert.equal(builds, 0);
+  page.toggleCloud();
+  t.mock.timers.tick(K.TRANSITION_MS);
+  assert.equal(builds, 0);
+  page.toggleCloud();
+  t.mock.timers.tick(K.TRANSITION_MS);
+  assert.equal(builds, 1);
+  page.toggleCloud();
+  page.toggleCloud();
+  page.cloudUnload();
+  t.mock.timers.tick(K.TRANSITION_MS);
+  assert.equal(builds, 1);
+});
+
 test('poems read: counted once per poem, persisted, counts as activity', () => {
   const store = new Map();
   const storage = { get: (k) => (store.has(k) ? JSON.parse(store.get(k)) : null), set: (k, v) => store.set(k, JSON.stringify(v)) };
@@ -168,9 +249,9 @@ test('poems read: counted once per poem, persisted, counts as activity', () => {
   assert.equal(progressMod.createProgress({ storage }).getSummary().poemsRead, 2, 'corrupt entries are dropped');
 });
 
-test('markup: toggle sits under the capsule at the right, the counter is centred, neither touches the other or the dock', () => {
+test('markup: toggle sits at the right on its own row below the strip, the counter is centred, neither touches the other or the dock', () => {
   const galaxy = read('pages/galaxy/index.wxml');
-  assert.match(galaxy, /<cloud-toggle[\s\S]*?top="\{\{bar\.bottom \+ 12\}\}"[\s\S]*?bind:toggle="toggleCloud"/);
+  assert.match(galaxy, /<cloud-toggle[\s\S]*?top="\{\{bar\.cloudTop\}\}"[\s\S]*?bind:toggle="toggleCloud"/);
   assert.match(galaxy, /class="cloud-counter [^"]*"[^>]*wx:if="\{\{cloudShow\}\}" style="top: \{\{bar\.bottom \+ 24\}\}px;"/);
   const toggleCss = read('components/cloud-toggle/index.wxss');
   const counterCss = read('pages/galaxy/index.wxss').match(/\.cloud-counter \{([^}]*)\}/)[1];

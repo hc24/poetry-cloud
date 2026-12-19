@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 
 const projectConfig = readJson(join(ROOT, 'project.config.json'));
@@ -197,4 +198,14 @@ test('every require into pkg-data or data points at a file that exists after a c
   assert.ok(checked >= 8, `${checked} requires checked`);
   // A subpackage file may only be reached from outside through a path that stays inside the subpackage root.
   for (const t of tracked) if (t.startsWith('miniprogram/pkg-data/') && t.endsWith('.js') && !t.includes('placeholder')) assert.ok(!/miniprogram\/(?!pkg-data)/.test(t.slice('miniprogram/pkg-data/'.length)));
+});
+
+
+test('galaxy page has no stale references into the filter module', () => {
+  // The page mixes in filter.js; it must not reach for the `sel` alias that only
+  // filter.js defines. v2 once shipped such a line and the loading spinner hung forever
+  // on devices that started in 诗 mode with no downloaded dynasties.
+  const page = readFileSync(join(MP, 'pages/galaxy/index.js'), 'utf8');
+  assert.doesNotMatch(page, /\bsel\./, 'use C.ALL_DYNASTY_MASK, as filter.js does');
+  assert.match(page, /retryInit/, 'the error overlay must offer a retry');
 });
