@@ -511,7 +511,9 @@ function syncBarHeight() {
   if (h > 0) document.documentElement.style.setProperty('--bar-h', `${h}px`);
 }
 
-function openQr() {  $('qr-panel').hidden = false;
+function openQr() {
+  $('qr-tip').hidden = true;
+  $('qr-panel').hidden = false;
   $('qr-close').focus({ preventScroll: true });
 }
 
@@ -846,7 +848,6 @@ async function main() {
   playBgm();
   $('fish-close').addEventListener('click', hideFish);
   $('qr').addEventListener('click', openQr);
-  $('mini-tip').addEventListener('click', openQr);
   $('qr-close').addEventListener('click', closeQr);
   $('qr-panel').addEventListener('click', (e) => {
     if (e.target === $('qr-panel')) closeQr();

@@ -66,7 +66,7 @@ canvas#galaxy:active { cursor: grabbing; }
 .tool svg { flex: 0 0 auto; opacity: 0.92; }
 .tool:hover { border-color: var(--accent-dim); }
 
-/* 诗云模式：开关样式，和「小程序码」「GitHub」这类动作按钮区分开 */
+/* 诗云模式：开关样式，和「小程序」「GitHub」这类动作按钮区分开 */
 .switch { gap: 9px; padding: 8px 14px 8px 10px; letter-spacing: 0.08em; }
 .switch .track {
   position: relative; width: 34px; height: 18px; border-radius: 999px;
@@ -82,6 +82,29 @@ canvas#galaxy:active { cursor: grabbing; }
 .switch[aria-checked='true'] .track { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 16px rgba(243, 213, 138, 0.45); }
 .switch[aria-checked='true'] .knob { transform: translateX(16px); background: #12131f; }
 .switch[aria-checked='true'] .switch-label { color: var(--accent); }
+
+/* 小程序入口：按钮下方挂一枚轻微呼吸的提示气泡，点开后就不再出现 */
+.qr-tool { position: relative; display: inline-flex; flex: 0 0 auto; }
+.qr-tip {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 1; padding: 6px 11px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--panel-solid); color: rgba(243, 213, 138, 0.92);
+  font-size: 11.5px; letter-spacing: 0.08em; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 14px 26px -18px rgba(0, 0, 0, 0.95);
+  animation: qr-tip-breathe 2.8s ease-in-out infinite;
+}
+.qr-tip[hidden] { display: none; }
+.qr-tip::before {
+  content: ''; position: absolute; top: -5px; right: 15px; width: 8px; height: 8px;
+  background: var(--panel-solid); border-left: 1px solid var(--line); border-top: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+@keyframes qr-tip-breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-tip { animation: none; opacity: 1; }
+}
 
 /* 背景音乐：三条声波，开着时起伏并亮成金色，关掉时并成静默的短线 */
 .music { gap: 9px; padding: 8px 14px 8px 12px; letter-spacing: 0.08em; }
@@ -210,25 +233,14 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
 #fish-lines mark { background: none; color: var(--accent); text-shadow: 0 0 12px rgba(243, 213, 138, 0.55); }
 
 /* ---------- bottom chrome ---------- */
-/* 提示块挂在 .bottom-right 里：桌面用 fixed 钉到左下角，窄屏回到流里排在页脚上方 */
-.hintbox {
-  position: fixed; left: 22px; bottom: 16px; z-index: 12; display: flex; flex-direction: column;
-  align-items: flex-start; gap: 6px; pointer-events: none;
-}
 .hint {
-  margin: 0; color: var(--muted); font-size: 11.5px; letter-spacing: 0.04em; pointer-events: none;
+  position: fixed; left: 22px; bottom: 18px; z-index: 12; margin: 0; color: var(--muted); font-size: 11.5px;
+  letter-spacing: 0.04em; pointer-events: none;
 }
 .hint kbd {
   font-family: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 10.5px;
   color: #cfcade; background: rgba(255, 255, 255, 0.04);
 }
-.mini-tip {
-  display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none;
-  color: rgba(243, 213, 138, 0.66); font-family: inherit; font-size: 11.5px; letter-spacing: 0.06em;
-  cursor: pointer; pointer-events: auto; transition: color 0.2s;
-}
-.mini-tip svg { flex: 0 0 auto; }
-.mini-tip:hover { color: var(--accent); }
 .bottom-right {
   position: fixed; right: 22px; bottom: 16px; z-index: 12; display: flex; flex-direction: column;
   align-items: flex-end; gap: 4px;
@@ -284,8 +296,6 @@ body.cloud .strip { opacity: 0.35; pointer-events: none; }
   .sheet { left: 10px; right: 10px; width: auto; top: auto; height: min(66vh, 560px); bottom: 10px; padding: 0 18px 14px; }
   .bio { -webkit-line-clamp: 3; line-clamp: 3; }
   .hint { display: none; }
-  /* 窄屏没有鼠标操作可提示，小程序引导留在页面流里，居中排在页脚上方 */
-  .hintbox { position: static; }
   .fps { display: none; }
   .bottom-right { left: 12px; right: 12px; bottom: 8px; align-items: center; }
   .foot { font-size: 10px; align-items: center; text-align: center; }
