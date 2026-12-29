@@ -111,7 +111,7 @@ test('star-dock: captions play once when first shown, then go away', () => {
     assert.equal(dock.data.intro, false, 'not while something else (onboarding, the daily card) is in the way');
     dock.setProp('guide', true);
     assert.equal(dock.data.intro, true);
-    assert.deepEqual(dock.data.items.map((i) => i.label), ['今日之星', '我的星图', '真诗还是云诗']);
+    assert.deepEqual(dock.data.items.map((i) => i.label), ['今日之星', '我的星图', '飞花令']);
     const delays = dock.data.items.map((i) => i.delay);
     assert.deepEqual(delays, [...delays].sort((a, b) => a - b), 'icons introduce themselves in sequence');
     assert.ok(dock.data.items.every((i) => Number(i.life) > 5 && i.delay + Number(i.life) === 11), 'captions all end together');
