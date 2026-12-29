@@ -201,52 +201,57 @@ after(() => {
 
 async function play(page, picks) {
   page.start();
-  assert.ok(await until(() => page.data.phase === 'asking'), 'first question appears');
   for (let i = 0; i < picks.length; i++) {
-    assert.ok(await until(() => page.data.phase === 'asking' && page.data.index === i), `question ${i}`);
+    assert.ok(await until(() => (page.data.phase === 'ai_turn' || page.data.phase === 'asking') && page.data.index === i, 8000), `round ${i}`);
+    if (page.data.phase === 'ai_turn') page.skipAi();
+    assert.ok(await until(() => page.data.phase === 'asking' && page.data.index === i), `asking ${i}`);
     assert.ok(await until(() => page.data.stageIn), 'stage fades in');
-    const q = page.questions[i];
-    const other = q.realSide === 'a' ? 'b' : 'a';
-    page.choose({ currentTarget: { dataset: { side: picks[i] ? q.realSide : other } } });
+    const round = page.session.rounds[i];
+    const wrong = round.answerIndex === 0 ? 1 : 0;
+    page.choose({ currentTarget: { dataset: { index: picks[i] ? round.answerIndex : wrong } } });
     assert.equal(page.data.phase, 'revealed');
     assert.equal(page.data.correct, picks[i]);
-    assert.match(page.data.note, new RegExp(q.real.poet));
-    page.choose({ currentTarget: { dataset: { side: other } } });
+    assert.equal(page.data.note, round.note);
+    assert.ok(page.data.options.every((opt) => opt.note), 'reveal shows a note on every option');
+    page.choose({ currentTarget: { dataset: { index: wrong } } });
     assert.equal(page.data.pips.filter((p) => p === 'hit' || p === 'miss').length, i + 1, 'second tap does not answer twice');
     page.next();
   }
-  assert.ok(await until(() => page.data.phase === 'result'), 'result appears');
+  assert.ok(await until(() => page.data.phase === 'result', 8000), 'result appears');
 }
 
 test('page: full run records one result, share card reflects the score, replay is practice', { skip }, async () => {
   const progress = require(join(MP, 'services/progress.js'));
+  const feihua = require(join(MP, 'services/feihuaCore.js'));
   const page = rt.loadPage(join(MP, 'pages/game/index.js'));
   page.onLoad({});
-  assert.ok(await until(() => page.data.phase === 'intro'));
+  assert.ok(await until(() => page.data.phase === 'intro', 8000));
   assert.equal(page.data.practice, false);
-  assert.equal(page.data.lines.length, 0);
+  assert.equal(page.data.options.length, 0);
+  assert.ok(page.data.char);
+  assert.ok(page.data.customChars.length > 0);
+  assert.equal(page.data.customChars.includes('酒'), false, '酒 is not in the live custom pool');
   assert.ok(calls.some(([n]) => n === 'showShareMenu'));
-  assert.equal(page.onShareAppMessage().title, core.SHARE_TITLE_IDLE);
+  assert.match(page.onShareAppMessage().title, /飞花令/);
 
-  await play(page, [true, true, false, true, false]);
-  assert.equal(page.data.score, 3);
-  assert.equal(page.data.tierName, core.scoreTier(3, 5).name);
-  assert.equal(page.data.history.plays, 1);
-  assert.equal(page.data.history.rate, 60);
+  await play(page, [true, true, false, true, false, true, true]);
+  assert.equal(page.data.score, 5);
+  assert.equal(page.data.tierName, feihua.scoreFeihua(5, 7).name);
+  assert.match(page.data.history.text, /1 局/);
 
   const summary = progress.getSummary();
   assert.equal(summary.game.plays, 1);
-  assert.equal(summary.game.today.correct, 3);
-  assert.equal(summary.game.today.total, 5);
+  assert.equal(summary.game.today.correct, 5);
+  assert.equal(summary.game.today.total, 7);
   assert.equal(summary.streak.activeToday, true, 'game counts as activity');
   assert.ok(storage.has('shiyun:progress:v1'));
 
-  assert.equal(page.onShareAppMessage().title, '我在诗云里找到了 3/5 首真诗，你能分辨吗？');
+  assert.equal(page.onShareAppMessage().title, `我在诗云飞花令「${page.data.char}」里接住了 5/7 句，你来试试？`);
   assert.equal(page.onShareAppMessage().path, '/pages/game/index');
-  assert.equal(page.onShareTimeline().title, '我在诗云里找到了 3/5 首真诗，你能分辨吗？');
+  assert.equal(page.onShareTimeline().title, `我在诗云飞花令「${page.data.char}」里接住了 5/7 句，你来试试？`);
 
-  await play(page, [true, true, true, true, true]);
-  assert.equal(page.data.score, 5);
+  await play(page, [true, true, true, true, true, true, true]);
+  assert.equal(page.data.score, 7);
   assert.equal(progress.getSummary().game.plays, 1, 'replaying the same set is not recorded again');
 
   page.goGalaxy();
@@ -254,11 +259,30 @@ test('page: full run records one result, share card reflects the score, replay i
   page.onUnload();
 });
 
+test('page: custom-char practice does not overwrite today\'s daily score', { skip }, async () => {
+  const progress = require(join(MP, 'services/progress.js'));
+  const page = rt.loadPage(join(MP, 'pages/game/index.js'));
+  page.onLoad({});
+  assert.ok(await until(() => page.data.phase === 'intro', 8000));
+  const other = page.data.customChars.find((ch) => ch !== page.data.dailyChar);
+  assert.ok(other, 'custom pool has another live char');
+  page.pickChar({ currentTarget: { dataset: { char: other } } });
+  assert.ok(await until(() => page.data.phase === 'intro' && page.data.custom && page.data.char === other, 8000));
+  const before = progress.getSummary().game;
+  await play(page, [true, true, true, true, true, true, true]);
+  assert.equal(page.data.score, 7);
+  const after = progress.getSummary().game;
+  assert.equal(after.plays, before.plays, 'custom practice is not recorded');
+  assert.equal(after.today.correct, before.today.correct);
+  assert.equal(after.today.total, before.today.total);
+  page.onUnload();
+});
+
 test('page: coming back the same day shows today\'s score and starts in practice mode', { skip }, async () => {
   const page = rt.loadPage(join(MP, 'pages/game/index.js'));
   page.onLoad({});
-  assert.ok(await until(() => page.data.phase === 'intro'));
+  assert.ok(await until(() => page.data.phase === 'intro', 8000));
   assert.equal(page.data.practice, true);
-  assert.match(page.data.playedToday, /3\/5/);
+  assert.match(page.data.playedToday, /5\/7/);
   page.onUnload();
 });

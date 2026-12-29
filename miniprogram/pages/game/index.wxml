@@ -17,62 +17,104 @@
       <view class="link" hover-class="touch" bindtap="retry" aria-role="button">再试一次</view>
     </view>
 
-    <view class="center" wx:if="{{phase === 'intro'}}">
-      <text class="eyebrow">{{dateText}} · 今日诗云</text>
-      <text class="title">真诗还是云诗</text>
+    <view class="center intro" wx:if="{{phase === 'intro'}}">
+      <text class="eyebrow">{{dateText}} · {{custom ? '自选令字' : '今日令字'}}</text>
+      <view class="seal">
+        <text class="seal-char">{{char}}</text>
+      </view>
+      <text class="title">飞花令</text>
       <view class="blurb">
-        <text>两句诗，一句出自人手</text>
-        <text>一句由云织成</text>
-        <text>找出那句真诗</text>
+        <text>诗云先出一句</text>
+        <text>你从三句里接上含令字的真诗</text>
       </view>
-      <text class="played" wx:if="{{playedToday}}">{{playedToday}}，再走一遍不再计入</text>
-      <view class="enter" hover-class="touch" bindtap="start" aria-role="button" aria-label="开始今日题目">
+      <text class="played" wx:if="{{playedToday && !custom}}">{{playedToday}}，再战今日令字不再计入</text>
+      <text class="played" wx:if="{{custom}}">自选练习不计入今日成绩</text>
+      <view class="enter" hover-class="touch" bindtap="start" aria-role="button" aria-label="{{startLabel}}">
         <view class="enter-star"></view>
-        <text class="enter-text">走进诗云</text>
+        <text class="enter-text">{{startLabel}}</text>
       </view>
+      <view class="intro-actions">
+        <view class="link" hover-class="touch" bindtap="togglePicker" aria-role="button">{{picking ? '收起令字' : '自选令字'}}</view>
+        <view class="link dim" wx:if="{{custom}}" hover-class="touch" bindtap="useDaily" aria-role="button">回到今日令字</view>
+      </view>
+      <scroll-view wx:if="{{picking}}" class="picker" scroll-y="true">
+        <view class="picker-grid">
+          <view
+            wx:for="{{customChars}}"
+            wx:key="*this"
+            class="pick {{item === char ? 'on' : ''}} {{item === dailyChar ? 'daily' : ''}}"
+            hover-class="touch"
+            data-char="{{item}}"
+            bindtap="pickChar"
+            aria-role="button"
+          >{{item}}</view>
+        </view>
+      </scroll-view>
     </view>
 
-    <view class="board" wx:if="{{phase === 'asking' || phase === 'revealed'}}">
+    <view class="board" wx:if="{{phase === 'ai_turn' || phase === 'asking' || phase === 'revealed'}}">
+      <view class="seal compact">
+        <text class="seal-char">{{char}}</text>
+      </view>
       <view class="pips">
         <view wx:for="{{pips}}" wx:key="index" class="pip {{item}}"></view>
       </view>
-      <view class="prompts">
-        <text class="prompt ask {{phase === 'asking' ? 'on' : ''}}">哪一句，是人写下的？</text>
-        <text class="prompt verdict {{phase === 'revealed' ? 'on' : ''}} {{correct ? 'good' : 'miss'}}">{{correct ? '你找到了这颗星' : '云骗过了你'}}</text>
+
+      <view class="chain" bindtap="skipAi">
+        <text class="who">诗云</text>
+        <view class="bubble ai">
+          <view class="chars">
+            <text
+              wx:for="{{aiChars}}"
+              wx:for-item="c"
+              wx:key="index"
+              class="ch {{c.hit ? 'hit' : ''}}"
+            >{{c.ch}}</text>
+          </view>
+          <text class="note on">{{aiNote}}</text>
+        </view>
       </view>
 
-      <view class="lines {{phase}}">
+      <view class="prompts">
+        <text class="prompt ask {{phase === 'ai_turn' ? 'on' : ''}}">诗云出句，且听这一字</text>
+        <text class="prompt ask {{phase === 'asking' ? 'on' : ''}}">哪一句，含着今日令字？</text>
+        <text class="prompt verdict {{phase === 'revealed' ? 'on' : ''}} {{correct ? 'good' : 'miss'}}">{{correct ? '令字接住了' : '这句没有接上'}}</text>
+      </view>
+
+      <view class="choices {{phase}}" wx:if="{{phase === 'asking' || phase === 'revealed'}}">
         <view
-          wx:for="{{lines}}"
-          wx:key="side"
-          class="line {{item.kind}} {{picked === item.side ? 'picked' : ''}}"
+          wx:for="{{options}}"
+          wx:key="index"
+          class="choice {{picked === item.index ? 'picked' : ''}} {{phase === 'revealed' && item.kind === 'real' ? 'real' : ''}} {{phase === 'revealed' && item.kind !== 'real' ? 'cloud' : ''}}"
           hover-class="{{phase === 'asking' ? 'touch' : 'none'}}"
           hover-stay-time="160"
-          data-side="{{item.side}}"
+          data-index="{{item.index}}"
           bindtap="choose"
           aria-role="button"
         >
           <view class="glow"></view>
           <view class="chars">
-            <view
+            <text
               wx:for="{{item.chars}}"
               wx:for-item="c"
               wx:key="index"
-              class="ch"
-              style="--dx: {{c.dx}}rpx; --dy: {{c.dy}}rpx; --r: {{c.rot}}deg; --d: {{c.delay}}ms;"
-            >{{c.ch}}</view>
+              class="ch {{c.hit ? 'hit' : ''}}"
+            >{{c.ch}}</text>
           </view>
-          <text class="note">{{item.kind === 'real' ? note : '云织成的句子，散作星尘'}}</text>
+          <text class="note">{{item.note}}</text>
         </view>
       </view>
 
       <view class="next {{phase === 'revealed' ? 'on' : ''}}" hover-class="touch" bindtap="next" aria-role="button">
-        <text>{{last ? '看看这一夜' : '继续'}}</text>
+        <text>{{last ? '看看这一局' : '继续'}}</text>
       </view>
     </view>
 
     <view class="center result" wx:if="{{phase === 'result'}}">
-      <text class="eyebrow">{{dateText}} · 这一夜</text>
+      <text class="eyebrow">{{dateText}} · {{custom ? '自选练习' : '今日飞花令'}}</text>
+      <view class="seal compact result-seal">
+        <text class="seal-char">{{char}}</text>
+      </view>
       <view class="score">
         <text class="score-num">{{score}}</text>
         <text class="score-of">/ {{total}}</text>
@@ -84,8 +126,9 @@
       </view>
       <text class="history">{{history.text}}</text>
       <view class="actions">
-        <button class="link share" open-type="share" hover-class="touch">分享这一夜</button>
-        <view class="link" hover-class="touch" bindtap="start" aria-role="button">再走一遍</view>
+        <button class="link share" open-type="share" hover-class="touch">分享这一局</button>
+        <view class="link" hover-class="touch" bindtap="replayDaily" aria-role="button">再战今日令字</view>
+        <view class="link" hover-class="touch" bindtap="changeChar" aria-role="button">换个令字练练</view>
         <view class="link dim" hover-class="touch" bindtap="goGalaxy" aria-role="button">回到星空</view>
       </view>
     </view>
