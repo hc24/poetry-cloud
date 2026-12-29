@@ -1,7 +1,7 @@
-// Daily game "真诗还是云诗": five questions, same set for everyone on a local date.
+// Daily 飞花令: 诗云 opens with a 令字 line, the player answers 3选1, seven rounds.
 // All motion is CSS (transform/opacity) switched by class changes, so each step costs one setData.
 
-const core = require('../../services/gameCore');
+const feihua = require('../../services/feihuaCore');
 const gameData = require('../../services/gameData');
 const progress = require('../../services/progress');
 const share = require('../../shared/share');
@@ -9,6 +9,7 @@ const share = require('../../shared/share');
 const GAME_PATH = '/pages/game/index';
 const LEAVE_MS = 520;
 const ENTER_DELAY_MS = 60;
+const AI_HOLD_MS = 880;
 
 function dateText(dateKey) {
   const [, m, d] = dateKey.split('-').map(Number);
@@ -22,8 +23,33 @@ function pipsFor(answers, index, total, active) {
   });
 }
 
-function toChars(text, drift) {
-  return drift.map((d) => ({ ch: d.ch, dx: d.dx, dy: d.dy, rot: d.rot, delay: d.delay }));
+/** Split a line so the 令字 can be painted gold without exposing attribution. */
+function paintLine(text, ling) {
+  return Array.from(text || '').map((ch) => ({ ch, hit: ch === ling }));
+}
+
+function optionNote(opt, roundNote) {
+  if (!opt) return '';
+  if (opt.kind === 'real') return roundNote || '';
+  if (opt.kind === 'cloud') return '云织成的句子';
+  if (opt.kind === 'variant') return '改过令字的句子';
+  if (opt.kind === 'offchar') return '这句没有令字';
+  return '';
+}
+
+function describeHistory(game) {
+  if (!game || !game.plays) return { empty: true, text: '这是你的第一局飞花令' };
+  const rate = game.total > 0 ? Math.round((game.correct / game.total) * 100) : 0;
+  const best = Math.round((game.bestRate || 0) * 100);
+  return { empty: false, text: `已走过 ${game.plays} 局 · 平均 ${rate}% · 最好 ${best}%` };
+}
+
+function shareTitleIdle(char) {
+  return char ? `今日飞花令「${char}」，来接一句` : '今日飞花令，来接一句';
+}
+
+function shareTitleScore(char, correct, total) {
+  return `我在诗云飞花令「${char}」里接住了 ${correct}/${total} 句，你来试试？`;
 }
 
 Page({
@@ -31,11 +57,19 @@ Page({
     phase: 'loading',
     stageIn: false,
     dateText: '',
-    total: core.QUESTIONS_PER_DAY,
+    char: '',
+    dailyChar: '',
+    custom: false,
+    picking: false,
+    chars: [],
+    customChars: [],
+    total: feihua.ROUNDS_PER_DAY,
     index: 0,
     pips: [],
-    lines: [],
-    picked: '',
+    aiChars: [],
+    aiNote: '',
+    options: [],
+    picked: -1,
     correct: false,
     note: '',
     last: false,
@@ -46,15 +80,17 @@ Page({
     tierLine: '',
     history: { empty: true, text: '' },
     errorText: '',
+    startLabel: '走进诗云',
   },
 
   onLoad() {
     share.enableMenu();
     this.timers = [];
-    this.questions = [];
+    this.session = null;
     this.answers = [];
     this.dateKey = progress.dateKey(new Date());
-    this.load();
+    this.customChar = '';
+    this.loadIntro();
   },
 
   onUnload() {
@@ -70,26 +106,6 @@ Page({
     this.timers.push(id);
   },
 
-  load() {
-    this.setData({ phase: 'loading', errorText: '' });
-    gameData
-      .loadDailyQuestions(this.dateKey)
-      .then((questions) => {
-        this.questions = questions;
-        const today = progress.getSummary().game.today;
-        this.setData({
-          phase: 'intro',
-          dateText: dateText(this.dateKey),
-          total: questions.length,
-          practice: today.plays > 0,
-          playedToday: today.plays > 0 ? `今天你已找到 ${today.correct}/${today.total} 首真诗` : '',
-          pips: pipsFor([], 0, questions.length, false),
-        });
-        this.reveal();
-      })
-      .catch(() => this.setData({ phase: 'error', errorText: '诗云暂时没有回应，稍后再来看看。' }));
-  },
-
   /** Fades the current stage in: one frame after the content is in place, so the CSS transition runs. */
   reveal() {
     this.setData({ stageIn: false });
@@ -97,50 +113,145 @@ Page({
   },
 
   retry() {
-    this.load();
+    this.loadIntro();
+  },
+
+  loadIntro(opts) {
+    const picking = !!(opts && opts.picking);
+    this.setData({ phase: 'loading', errorText: '', picking: false });
+    this.dateKey = progress.dateKey(new Date());
+    const customChar = this.customChar || undefined;
+    gameData
+      .loadDailyFeihua(this.dateKey, customChar)
+      .then((session) => {
+        this.session = session;
+        const today = progress.getSummary().game.today;
+        const dailyDone = today.plays > 0;
+        this.setData({
+          phase: 'intro',
+          dateText: dateText(this.dateKey),
+          char: session.char,
+          dailyChar: session.dailyChar,
+          custom: session.custom,
+          picking,
+          chars: session.chars,
+          customChars: session.customChars,
+          total: session.rounds.length,
+          practice: dailyDone && !session.custom,
+          playedToday: dailyDone ? `今天你已接住 ${today.correct}/${today.total} 句` : '',
+          startLabel: session.custom ? '开始练习' : dailyDone ? '再走一遍' : '走进诗云',
+          pips: pipsFor([], 0, session.rounds.length, false),
+        });
+        this.reveal();
+      })
+      .catch(() => this.setData({ phase: 'error', errorText: '诗云暂时没有回应，稍后再来看看。' }));
+  },
+
+  togglePicker() {
+    this.setData({ picking: !this.data.picking });
+  },
+
+  pickChar(e) {
+    const char = e.currentTarget.dataset.char;
+    if (!char || !this.data.customChars.includes(char)) return;
+    this.customChar = char === this.data.dailyChar ? '' : char;
+    this.setData({ picking: false, stageIn: false });
+    this.after(LEAVE_MS, () => this.loadIntro());
+  },
+
+  useDaily() {
+    if (!this.customChar && !this.data.custom) return;
+    this.customChar = '';
+    this.setData({ picking: false, stageIn: false });
+    this.after(LEAVE_MS, () => this.loadIntro());
   },
 
   start() {
-    this.answers = [];
     this.dateKey = progress.dateKey(new Date());
     this.setData({ stageIn: false });
-    this.after(LEAVE_MS, () => this.showQuestion(0));
+    this.after(LEAVE_MS, () => {
+      const customChar = this.customChar || undefined;
+      gameData
+        .loadDailyFeihua(this.dateKey, customChar)
+        .then((session) => {
+          this.session = session;
+          this.answers = [];
+          this.showAiTurn(0);
+        })
+        .catch(() => this.setData({ phase: 'error', errorText: '诗云暂时没有回应，稍后再来看看。' }));
+    });
   },
 
-  showQuestion(i) {
-    const q = this.questions[i];
-    const realFirst = q.realSide === 'a';
-    const real = { side: realFirst ? 'a' : 'b', kind: 'real', chars: toChars(q.real.text, core.driftFor(q.real.text)) };
-    const cloud = { side: realFirst ? 'b' : 'a', kind: 'cloud', chars: toChars(q.cloud.text, core.driftFor(q.cloud.text)) };
-    const lines = realFirst ? [real, cloud] : [cloud, real];
+  showAiTurn(i) {
+    const round = this.session.rounds[i];
+    const ling = this.session.char;
+    const ai = round.aiLine;
+    this.setData({
+      phase: 'ai_turn',
+      stageIn: false,
+      index: i,
+      aiChars: paintLine(ai.text, ling),
+      aiNote: `${ai.dynasty ? `${ai.dynasty} · ` : ''}${ai.poet}《${ai.title}》`,
+      options: [],
+      picked: -1,
+      correct: false,
+      note: '',
+      last: i === this.session.rounds.length - 1,
+      pips: pipsFor(this.answers, i, this.session.rounds.length, true),
+    });
+    this.after(ENTER_DELAY_MS, () => this.setData({ stageIn: true }));
+    this.after(AI_HOLD_MS, () => {
+      if (this.data.phase === 'ai_turn' && this.data.index === i) this.showAsking(i);
+    });
+  },
+
+  skipAi() {
+    if (this.data.phase !== 'ai_turn') return;
+    this.showAsking(this.data.index);
+  },
+
+  showAsking(i) {
+    const round = this.session.rounds[i];
+    const ling = this.session.char;
     this.setData({
       phase: 'asking',
       stageIn: false,
       index: i,
-      lines,
-      picked: '',
+      options: round.options.map((opt, index) => ({
+        index,
+        chars: paintLine(opt.text, ling),
+        kind: opt.kind,
+        note: '',
+      })),
+      picked: -1,
       correct: false,
       note: '',
-      last: i === this.questions.length - 1,
-      pips: pipsFor(this.answers, i, this.questions.length, true),
+      last: i === this.session.rounds.length - 1,
+      pips: pipsFor(this.answers, i, this.session.rounds.length, true),
     });
     this.after(ENTER_DELAY_MS, () => this.setData({ stageIn: true }));
   },
 
   choose(e) {
     if (this.data.phase !== 'asking') return;
-    const side = e.currentTarget.dataset.side;
+    const picked = Number(e.currentTarget.dataset.index);
     const i = this.data.index;
-    const q = this.questions[i];
-    const correct = core.isCorrect(q, side);
+    const round = this.session.rounds[i];
+    if (!Number.isInteger(picked) || picked < 0 || picked >= round.options.length) return;
+    const correct = picked === round.answerIndex;
     this.answers.push(correct);
-    const attribution = `${q.real.dynasty ? q.real.dynasty + ' · ' : ''}${q.real.poet}《${q.real.title}》`;
     this.setData({
       phase: 'revealed',
-      picked: side,
+      picked,
       correct,
-      note: attribution,
-      pips: pipsFor(this.answers, i, this.questions.length, false),
+      note: round.note,
+      options: round.options.map((opt, index) => ({
+        index,
+        chars: paintLine(opt.text, this.session.char),
+        kind: opt.kind,
+        note: optionNote(opt, round.note),
+      })),
+      pips: pipsFor(this.answers, i, this.session.rounds.length, false),
     });
   },
 
@@ -148,25 +259,60 @@ Page({
     if (this.data.phase !== 'revealed') return;
     this.setData({ stageIn: false });
     const i = this.data.index + 1;
-    this.after(LEAVE_MS, () => (i >= this.questions.length ? this.finish() : this.showQuestion(i)));
+    this.after(LEAVE_MS, () => (i >= this.session.rounds.length ? this.finish() : this.showAiTurn(i)));
   },
 
   finish() {
-    const total = this.questions.length;
+    const total = this.session.rounds.length;
     const correct = this.answers.filter(Boolean).length;
-    if (!this.data.practice) progress.recordGameResult({ correct, total, date: this.dateKey });
-    const tier = core.scoreTier(correct, total);
+    const today = progress.getSummary().game.today;
+    // Custom practice and daily replays must not overwrite today's recorded score.
+    const firstDaily = !this.session.custom && today.plays === 0;
+    if (firstDaily) progress.recordGameResult({ correct, total, date: this.dateKey });
+    const tier = feihua.scoreFeihua(correct, total);
     this.setData({
       phase: 'result',
       stageIn: false,
       score: correct,
+      total,
       tierName: tier.name,
       tierLine: tier.line,
-      history: core.describeHistory(progress.getSummary().game),
+      history: describeHistory(progress.getSummary().game),
       practice: true,
       pips: pipsFor(this.answers, 0, total, false),
     });
     this.after(ENTER_DELAY_MS, () => this.setData({ stageIn: true }));
+  },
+
+  replayDaily() {
+    this.customChar = '';
+    this.setData({ stageIn: false, picking: false });
+    this.after(LEAVE_MS, () => {
+      this.loadIntroThenStart();
+    });
+  },
+
+  changeChar() {
+    this.setData({ stageIn: false });
+    this.after(LEAVE_MS, () => this.loadIntro({ picking: true }));
+  },
+
+  loadIntroThenStart() {
+    this.dateKey = progress.dateKey(new Date());
+    gameData
+      .loadDailyFeihua(this.dateKey)
+      .then((session) => {
+        this.session = session;
+        this.setData({
+          char: session.char,
+          dailyChar: session.dailyChar,
+          custom: false,
+          total: session.rounds.length,
+        });
+        this.answers = [];
+        this.showAiTurn(0);
+      })
+      .catch(() => this.setData({ phase: 'error', errorText: '诗云暂时没有回应，稍后再来看看。' }));
   },
 
   goGalaxy() {
@@ -175,10 +321,11 @@ Page({
   },
 
   shareCard() {
+    const char = this.data.char || this.data.dailyChar;
     if (this.data.phase === 'result') {
-      return { title: core.shareTitle(this.data.score, this.data.total), path: GAME_PATH, imageUrl: share.COVER };
+      return { title: shareTitleScore(char, this.data.score, this.data.total), path: GAME_PATH, imageUrl: share.COVER };
     }
-    return { title: core.SHARE_TITLE_IDLE, path: GAME_PATH, imageUrl: share.COVER };
+    return { title: shareTitleIdle(char), path: GAME_PATH, imageUrl: share.COVER };
   },
 
   onShareAppMessage() {
