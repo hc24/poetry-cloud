@@ -5,7 +5,7 @@
 const ITEMS = [
   { key: 'daily', label: '今日之星', icon: '/assets/icon-dock-daily.png', delay: 0.9 },
   { key: 'progress', label: '我的星图', icon: '/assets/icon-dock-progress.png', delay: 2.4 },
-  { key: 'game', label: '真诗还是云诗', icon: '/assets/icon-dock-game.png', delay: 3.9 },
+  { key: 'game', label: '飞花令', icon: '/assets/icon-dock-game.png', delay: 3.9 },
 ];
 const CAPTION_END_S = 11;
 const HINT_MS = 9000;
